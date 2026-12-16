@@ -1,5 +1,6 @@
 //! UEP Native Network Transport, Registry Server, Provider Server, Runtime Server, and TCP Client.
 
+pub mod fabric;
 pub mod tls;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
