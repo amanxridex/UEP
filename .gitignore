@@ -32,3 +32,4 @@ Thumbs.db
 *credentials*.json
 *oauth*.json
 *service_account*.json
+formal/*_TTrace_*

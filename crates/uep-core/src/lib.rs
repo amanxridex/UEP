@@ -9,6 +9,7 @@ pub mod context_engine;
 pub mod error;
 pub mod exec_memory;
 pub mod experimental_privacy;
+pub mod intent_compiler;
 pub mod lexer;
 pub mod math_opt;
 pub mod optimiser;

@@ -40,6 +40,19 @@ fn main() {
         "bench-p2" => run_phase2_benchmarks(),
         "bench-pqc" => run_pqc_benchmarks(),
         "bench-p3" => run_phase3_benchmarks(),
+        "eval-intent" => {
+            if args.get(2).map(String::as_str) == Some("--readonly") {
+                let script = args
+                    .get(3)
+                    .expect("Usage: uep-cli eval-intent [--readonly] \"<intent>\"");
+                run_eval_intent_with_token(script, "tok_readonly");
+            } else {
+                let script = args
+                    .get(2)
+                    .expect("Usage: uep-cli eval-intent [--readonly] \"<intent>\"");
+                run_eval_intent_with_token(script, "tok_admin");
+            }
+        }
         "eval" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -304,6 +317,49 @@ fn run_eval_with_token(script: &str, token: &str) {
     println!("{}", encode_response_uctf(&resp));
     if resp.status != ExecutionStatus::Completed {
         std::process::exit(1);
+    }
+}
+
+fn run_eval_intent_with_token(raw_intent: &str, token: &str) {
+    use uep_core::intent_compiler::{IntentCompileOutcome, SemanticCatalogHints};
+
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_intent".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: token.into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+
+    let hints = SemanticCatalogHints::with_default_demo();
+    let (outcome, maybe_resp) = rt.execute_intent(&ack.session_id, raw_intent, &hints);
+    match outcome {
+        IntentCompileOutcome::Compiled(c) => {
+            let resp = maybe_resp.expect("executed response missing");
+            println!(
+                "@intent primitives={} norms={} caps={}",
+                c.primitives_used.len(),
+                c.normalizations.len(),
+                c.resolved_capabilities.len()
+            );
+            println!("@lowered {}", c.canonical_script.replace('\n', "; "));
+            println!("{}", encode_response_uctf(&resp));
+            if resp.status != ExecutionStatus::Completed {
+                std::process::exit(1);
+            }
+        }
+        IntentCompileOutcome::ClarificationRequired(clar) => {
+            println!("@clarify op={} msg={}", clar.op_id, clar.message);
+            std::process::exit(2);
+        }
+        IntentCompileOutcome::Failed { kind, error, .. } => {
+            println!("@error {:?} {} {}", kind, error.code.as_str(), error.message);
+            std::process::exit(1);
+        }
     }
 }
 

@@ -642,6 +642,70 @@ impl UepRuntime {
         resp
     }
 
+    /// Compiles Adaptive Semantic Grammar or noisy UEP v0.1 through `UniversalIntentCompiler`
+    /// and executes the validated canonical program with deterministic postcondition verification.
+    pub fn execute_intent(
+        &self,
+        session_id: &str,
+        raw_intent: &str,
+        hints: &crate::intent_compiler::SemanticCatalogHints,
+    ) -> (
+        crate::intent_compiler::IntentCompileOutcome,
+        Option<ExecuteResponse>,
+    ) {
+        use crate::intent_compiler::{
+            IntentCompileOutcome, IntentFailureKind, UniversalIntentCompiler,
+        };
+        use crate::semantic::SemanticResolver;
+
+        let session = match self.sessions.read().ok().and_then(|g| g.get(session_id).cloned()) {
+            Some(s) => s,
+            None => {
+                let err = UepError::new(
+                    ErrorCode::Unauthenticated,
+                    "Unknown or expired UEP session_id",
+                );
+                return (
+                    IntentCompileOutcome::Failed {
+                        kind: IntentFailureKind::InvalidAuthorisation,
+                        error: err.clone(),
+                        normalizations: Vec::new(),
+                    },
+                    None,
+                );
+            }
+        };
+
+        let outcome = match self.registry.read() {
+            Ok(reg) => UniversalIntentCompiler::compile(raw_intent, &reg, &session.principal, hints),
+            Err(_) => {
+                return (
+                    IntentCompileOutcome::Failed {
+                        kind: IntentFailureKind::SemanticError,
+                        error: UepError::new(ErrorCode::ProviderError, "Registry lock poisoned"),
+                        normalizations: Vec::new(),
+                    },
+                    None,
+                );
+            }
+        };
+
+        match &outcome {
+            IntentCompileOutcome::Compiled(compiled) => {
+                let mut resp = self.execute(ExecuteRequest::new(session_id, &compiled.canonical_script));
+                if resp.status == ExecutionStatus::Completed && !compiled.postconditions.is_empty() {
+                    let v = resp.value.as_ref().unwrap_or(&Value::Null);
+                    if let Err(err) = SemanticResolver::verify_postconditions(&compiled.postconditions, v) {
+                        resp.status = ExecutionStatus::Failed;
+                        resp.error = Some(err);
+                    }
+                }
+                (outcome, Some(resp))
+            }
+            _ => (outcome, None),
+        }
+    }
+
     pub fn poll_execution(&self, execution_id: &str) -> UepResult<Option<ExecuteResponse>> {
         let guard = self.async_jobs.read().map_err(|_| {
             UepError::new(ErrorCode::ProviderError, "Async job store poisoned")
