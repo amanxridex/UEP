@@ -1249,6 +1249,102 @@ pub struct PqIdentityProof {
     pub signature: QuantumSignature,
 }
 
+impl PqIdentityProof {
+    pub fn encode(&self) -> Vec<u8> {
+        fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
+            out.extend_from_slice(&(b.len() as u32).to_be_bytes());
+            out.extend_from_slice(b);
+        }
+        let mut out = Vec::with_capacity(256);
+        out.extend_from_slice(b"UEP-PQID-V1");
+        put_bytes(&mut out, self.role.as_str().as_bytes());
+        put_bytes(&mut out, self.entity_id.as_bytes());
+        put_bytes(&mut out, self.tenant_id.as_bytes());
+        put_bytes(&mut out, self.cert_sha256_fp.as_bytes());
+        out.extend_from_slice(&self.policy_version.to_be_bytes());
+        out.push(self.scheme as u8);
+        out.push(self.public_key.scheme as u8);
+        put_bytes(&mut out, &self.public_key.bytes);
+        out.push(self.signature.scheme as u8);
+        put_bytes(&mut out, &self.signature.bytes);
+        out
+    }
+
+    pub fn decode(data: &[u8]) -> UepResult<Self> {
+        let mut pos = 0usize;
+        if data.len() < 11 || &data[..11] != b"UEP-PQID-V1" {
+            return Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Invalid PqIdentityProof header",
+            ));
+        }
+        pos += 11;
+        let read_bytes = |pos: &mut usize, max_len: usize| -> UepResult<Vec<u8>> {
+            if *pos + 4 > data.len() {
+                return Err(UepError::new(ErrorCode::MalformedFrame, "Truncated PQ proof length"));
+            }
+            let len = u32::from_be_bytes([data[*pos], data[*pos + 1], data[*pos + 2], data[*pos + 3]]) as usize;
+            *pos += 4;
+            if len > max_len || *pos + len > data.len() {
+                return Err(UepError::new(ErrorCode::MalformedFrame, "Invalid PQ proof field length"));
+            }
+            let slice = data[*pos..*pos + len].to_vec();
+            *pos += len;
+            Ok(slice)
+        };
+        let role_str = String::from_utf8(read_bytes(&mut pos, 64)?).map_err(|_| {
+            UepError::new(ErrorCode::MalformedFrame, "Invalid UTF-8 role in PqIdentityProof")
+        })?;
+        let role = UepCertRole::from_str(&role_str).ok_or_else(|| {
+            UepError::new(ErrorCode::MalformedFrame, "Unknown UepCertRole in PqIdentityProof")
+        })?;
+        let entity_id = String::from_utf8(read_bytes(&mut pos, 512)?).map_err(|_| {
+            UepError::new(ErrorCode::MalformedFrame, "Invalid UTF-8 entity_id")
+        })?;
+        let tenant_id = String::from_utf8(read_bytes(&mut pos, 512)?).map_err(|_| {
+            UepError::new(ErrorCode::MalformedFrame, "Invalid UTF-8 tenant_id")
+        })?;
+        let cert_sha256_fp = String::from_utf8(read_bytes(&mut pos, 256)?).map_err(|_| {
+            UepError::new(ErrorCode::MalformedFrame, "Invalid UTF-8 cert_sha256_fp")
+        })?;
+        if pos + 6 > data.len() {
+            return Err(UepError::new(ErrorCode::MalformedFrame, "Truncated PQ proof policy/scheme"));
+        }
+        let policy_version = u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]);
+        pos += 4;
+        let scheme = UepSigScheme::from_u8(data[pos])?;
+        pos += 1;
+        let pk_scheme = UepSigScheme::from_u8(data[pos])?;
+        pos += 1;
+        let pk_bytes = read_bytes(&mut pos, 65_536)?;
+        if pos + 1 > data.len() {
+            return Err(UepError::new(ErrorCode::MalformedFrame, "Truncated PQ signature scheme"));
+        }
+        let sig_scheme = UepSigScheme::from_u8(data[pos])?;
+        pos += 1;
+        let sig_bytes = read_bytes(&mut pos, 131_072)?;
+        if pos != data.len() {
+            return Err(UepError::new(ErrorCode::MalformedFrame, "Trailing bytes in PqIdentityProof"));
+        }
+        Ok(Self {
+            role,
+            entity_id,
+            tenant_id,
+            cert_sha256_fp,
+            policy_version,
+            scheme,
+            public_key: IdentityPublicKey {
+                scheme: pk_scheme,
+                bytes: pk_bytes,
+            },
+            signature: QuantumSignature {
+                scheme: sig_scheme,
+                bytes: sig_bytes,
+            },
+        })
+    }
+}
+
 fn sig_scheme_label(s: UepSigScheme) -> &'static str {
     match s {
         UepSigScheme::Ed25519 => "Ed25519",

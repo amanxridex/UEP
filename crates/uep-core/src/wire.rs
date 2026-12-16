@@ -63,6 +63,8 @@ pub const MSG_CONTROL_REVOKE_CERT: u8 = 0x1F;
 pub const MSG_CONTROL_ROTATE_EPOCH: u8 = 0x20;
 pub const MSG_CONTROL_HEALTH: u8 = 0x21;
 pub const MSG_CONTROL_ACK: u8 = 0x22;
+pub const MSG_PQ_IDENTITY_BIND: u8 = 0x23;
+pub const MSG_PQ_IDENTITY_ACK: u8 = 0x24;
 pub const MSG_ERROR: u8 = 0xFF;
 
 // Value tags in UBFv2
@@ -268,6 +270,8 @@ pub enum WireMessage {
         policy_version: u32,
         detail: String,
     },
+    PqIdentityBind(Vec<u8>),
+    PqIdentityAck(Vec<u8>),
     Error {
         error: UepError,
     },
@@ -309,6 +313,8 @@ impl WireMessage {
             Self::ControlRotateEpoch { .. } => MSG_CONTROL_ROTATE_EPOCH,
             Self::ControlHealth => MSG_CONTROL_HEALTH,
             Self::ControlAck { .. } => MSG_CONTROL_ACK,
+            Self::PqIdentityBind(_) => MSG_PQ_IDENTITY_BIND,
+            Self::PqIdentityAck(_) => MSG_PQ_IDENTITY_ACK,
             Self::Error { .. } => MSG_ERROR,
         }
     }
@@ -1323,7 +1329,9 @@ fn encode_body_v2(env: &WireEnvelope) -> UepResult<Vec<u8>> {
         }
         WireMessage::QuantumHello(b)
         | WireMessage::QuantumServerAuth(b)
-        | WireMessage::QuantumClientConfirm(b) => {
+        | WireMessage::QuantumClientConfirm(b)
+        | WireMessage::PqIdentityBind(b)
+        | WireMessage::PqIdentityAck(b) => {
             write_varuint(&mut out, b.len() as u64);
             out.extend_from_slice(b);
         }
@@ -1739,6 +1747,14 @@ fn decode_body_v2(msg_type: u8, payload: &[u8]) -> UepResult<WireEnvelope> {
         MSG_QUANTUM_CONFIRM => {
             let n = cur.read_checked_count(1)?;
             WireMessage::QuantumClientConfirm(cur.read_bytes(n)?.to_vec())
+        }
+        MSG_PQ_IDENTITY_BIND => {
+            let n = cur.read_checked_count(1)?;
+            WireMessage::PqIdentityBind(cur.read_bytes(n)?.to_vec())
+        }
+        MSG_PQ_IDENTITY_ACK => {
+            let n = cur.read_checked_count(1)?;
+            WireMessage::PqIdentityAck(cur.read_bytes(n)?.to_vec())
         }
         MSG_QUANTUM_REKEY => WireMessage::QuantumRekey {
             next_epoch: cur.read_varuint()? as u32,

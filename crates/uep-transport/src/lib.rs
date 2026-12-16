@@ -1381,6 +1381,19 @@ impl QuantumGuardServerConfig {
     }
 }
 
+/// Mandatory channel-bound application-layer post-quantum (`ML-DSA`) identity gate.
+/// When configured on `RuntimeServer`, NO application operations (`Handshake`, `Discover`,
+/// `Execute`, `RefInspect`, `RefDrop`, `Control*`) are permitted until `PqIdentityBind` passes
+/// over the live RFC 8446 TLS 1.3 exporter transcript.
+#[derive(Clone)]
+pub struct PqAppIdentityPolicy {
+    pub local_pq_key: Arc<IdentityKeyPair>,
+    pub local_identity: UepCertIdentity,
+    pub policy_version: u32,
+    pub pinned_peer_keys: BTreeMap<String, IdentityPublicKey>,
+    pub require_pin: bool,
+}
+
 /// Standalone TCP Runtime server synchronizing remote providers from Registry and serving clients.
 pub struct RuntimeServer {
     listener: TcpListener,
@@ -1389,6 +1402,7 @@ pub struct RuntimeServer {
     running: Arc<AtomicBool>,
     quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
     mtls: Option<Arc<MtlsEndpointConfig>>,
+    pq_app_gate: Option<Arc<PqAppIdentityPolicy>>,
 }
 
 impl RuntimeServer {
@@ -1410,6 +1424,11 @@ impl RuntimeServer {
         mtls: Arc<MtlsEndpointConfig>,
     ) -> UepResult<Self> {
         Self::bind_internal(bind_addr, runtime, None, Some(mtls))
+    }
+
+    pub fn with_pq_app_identity_gate(mut self, policy: PqAppIdentityPolicy) -> Self {
+        self.pq_app_gate = Some(Arc::new(policy));
+        self
     }
 
     fn bind_internal(
@@ -1435,6 +1454,7 @@ impl RuntimeServer {
             running: Arc::new(AtomicBool::new(true)),
             quantum_cfg,
             mtls,
+            pq_app_gate: None,
         })
     }
 
@@ -1546,6 +1566,7 @@ impl RuntimeServer {
         let runtime = self.runtime;
         let qcfg = self.quantum_cfg;
         let mtls = self.mtls;
+        let pq_gate = self.pq_app_gate;
         let handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
             let srv_tls = mtls.as_ref().and_then(|m| m.build_server_config().ok());
@@ -1557,6 +1578,7 @@ impl RuntimeServer {
                         let qc = qcfg.clone();
                         let m = mtls.clone();
                         let sc = srv_tls.clone();
+                        let pg = pq_gate.clone();
                         thread::spawn(move || {
                             if let (Some(mcfg), Some(srv_cfg)) = (m, sc) {
                                 if let Ok(tx) = MtlsFrameTransport::accept_server(
@@ -1573,11 +1595,11 @@ impl RuntimeServer {
                                         peer,
                                         rev,
                                     };
-                                    let _ = serve_runtime_conn(&mut ch, &c, rt, qc);
+                                    let _ = serve_runtime_conn(&mut ch, &c, rt, qc, pg);
                                 }
                             } else if let Ok(tx) = TcpFrameTransport::from_stream(stream, &c) {
                                 let mut ch = TcpRuntimeChan { tx };
-                                let _ = serve_runtime_conn(&mut ch, &c, rt, qc);
+                                let _ = serve_runtime_conn(&mut ch, &c, rt, qc, pg);
                             }
                         });
                     }
@@ -1603,6 +1625,22 @@ trait RuntimeChannel: FrameTransport {
     fn custom_cipher_mut(&mut self) -> Option<&mut SessionCipher>;
     fn peer_cert(&self) -> Option<&UepCertIdentity>;
     fn revocations_ref(&self) -> Option<&Arc<tls::RevocationRegistry>>;
+    fn sign_pq_identity(&self, _pol: &PqAppIdentityPolicy) -> UepResult<Vec<u8>> {
+        Err(UepError::new(
+            ErrorCode::Unauthenticated,
+            "Channel-bound PQ identity proof requires TLS exporter (plaintext TCP rejected)",
+        ))
+    }
+    fn verify_pq_identity(
+        &mut self,
+        _proof: &PqIdentityProof,
+        _pinned: Option<&IdentityPublicKey>,
+    ) -> UepResult<()> {
+        Err(UepError::new(
+            ErrorCode::Unauthenticated,
+            "Channel-bound PQ identity proof requires TLS exporter (plaintext TCP rejected)",
+        ))
+    }
 }
 
 struct TcpRuntimeChan {
@@ -1669,6 +1707,21 @@ impl RuntimeChannel for MtlsRuntimeChan {
     fn revocations_ref(&self) -> Option<&Arc<tls::RevocationRegistry>> {
         Some(&self.rev)
     }
+    fn sign_pq_identity(&self, pol: &PqAppIdentityPolicy) -> UepResult<Vec<u8>> {
+        let proof = self.tx.sign_channel_bound_pq_identity(
+            &pol.local_pq_key,
+            &pol.local_identity,
+            pol.policy_version,
+        )?;
+        Ok(proof.encode())
+    }
+    fn verify_pq_identity(
+        &mut self,
+        proof: &PqIdentityProof,
+        pinned: Option<&IdentityPublicKey>,
+    ) -> UepResult<()> {
+        self.tx.verify_channel_bound_pq_identity(proof, pinned)
+    }
 }
 
 fn serve_runtime_conn<T: RuntimeChannel>(
@@ -1676,14 +1729,76 @@ fn serve_runtime_conn<T: RuntimeChannel>(
     cfg: &TransportConfig,
     rt: Arc<UepRuntime>,
     quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
+    pq_gate: Option<Arc<PqAppIdentityPolicy>>,
 ) -> UepResult<()> {
     let mut negotiated_codec = CodecKind::UbfV2;
     let mut active_session: Option<String> = None;
+    let mut pq_identity_verified = pq_gate.is_none();
 
     while let Some(env) = tx.recv_envelope()? {
         tx.add_credit(1);
         let corr = env.correlation_id;
+        if !pq_identity_verified
+            && !matches!(
+                env.msg,
+                WireMessage::PqIdentityBind(_) | WireMessage::Ping { .. } | WireMessage::Close { .. }
+            )
+        {
+            tx.send_envelope(
+                &WireEnvelope {
+                    correlation_id: corr,
+                    msg: WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::Unauthenticated,
+                            "Mandatory application-level PQ identity proof (PqIdentityBind) required before operations",
+                        ),
+                    },
+                },
+                negotiated_codec,
+            )?;
+            continue;
+        }
         match env.msg {
+            WireMessage::PqIdentityBind(bytes) => {
+                let reply = match (pq_gate.as_ref(), PqIdentityProof::decode(&bytes)) {
+                    (Some(pol), Ok(proof)) => {
+                        let pinned = pol.pinned_peer_keys.get(&proof.entity_id);
+                        if pol.require_pin && pinned.is_none() {
+                            WireMessage::Error {
+                                error: UepError::new(
+                                    ErrorCode::Unauthenticated,
+                                    format!("Unpinned entity '{}' rejected by PQ app identity gate", proof.entity_id),
+                                ),
+                            }
+                        } else {
+                            match tx.verify_pq_identity(&proof, pinned) {
+                                Ok(()) => match tx.sign_pq_identity(pol) {
+                                    Ok(srv_bytes) => {
+                                        pq_identity_verified = true;
+                                        WireMessage::PqIdentityAck(srv_bytes)
+                                    }
+                                    Err(error) => WireMessage::Error { error },
+                                },
+                                Err(error) => WireMessage::Error { error },
+                            }
+                        }
+                    }
+                    (None, _) => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::ValidationError,
+                            "RuntimeServer has no PqAppIdentityPolicy gate configured",
+                        ),
+                    },
+                    (_, Err(error)) => WireMessage::Error { error },
+                };
+                tx.send_envelope(
+                    &WireEnvelope {
+                        correlation_id: corr,
+                        msg: reply,
+                    },
+                    negotiated_codec,
+                )?;
+            }
             WireMessage::QuantumHello(hello_bytes) => {
                 let qcfg = match quantum_cfg.as_ref() {
                     Some(q) => {
@@ -2943,6 +3058,122 @@ impl UepMtlsClient {
             },
             report,
         ))
+    }
+
+    /// Connects with mutual Hybrid PQ TLS 1.3 AND enforces bidirectional channel-bound
+    /// ML-DSA application identity verification (`PqIdentityBind` / `PqIdentityAck`) prior to `Handshake`.
+    pub fn connect_with_pq_identity(
+        runtime_addr: &str,
+        runtime_san: &str,
+        endpoint_cfg: &MtlsEndpointConfig,
+        local_pq_key: &IdentityKeyPair,
+        policy_version: u32,
+        pinned_runtime_pq_key: Option<&IdentityPublicKey>,
+        req: HandshakeRequest,
+    ) -> UepResult<(Self, HandshakeAck, TransportSecurityReport)> {
+        let tls_cfg = endpoint_cfg.build_client_config(Some(UepCertRole::Runtime), None, None)?;
+        let mut tx = MtlsFrameTransport::connect_client(
+            runtime_addr,
+            runtime_san,
+            &TransportConfig::default(),
+            tls_cfg,
+            endpoint_cfg.revocations.clone(),
+            endpoint_cfg.require_pq_kx,
+        )?;
+        let proof = tx.sign_channel_bound_pq_identity(
+            local_pq_key,
+            &endpoint_cfg.credential.identity,
+            policy_version,
+        )?;
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::PqIdentityBind(proof.encode()),
+            },
+            req.requested_codec,
+        )?;
+        match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::PqIdentityAck(srv_bytes),
+                ..
+            }) => {
+                let srv_proof = PqIdentityProof::decode(&srv_bytes)?;
+                tx.verify_channel_bound_pq_identity(&srv_proof, pinned_runtime_pq_key)?;
+            }
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::Unauthenticated,
+                    "Expected PqIdentityAck over mTLS",
+                ))
+            }
+        }
+        let report = tx.security_report().clone();
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: 2,
+                msg: WireMessage::Handshake {
+                    client_id: req.client_id,
+                    supported_versions: req.supported_versions,
+                    auth_token: req.auth_token,
+                    requested_codec: req.requested_codec,
+                    initial_credits: 64,
+                    session_id: req.session_id,
+                },
+            },
+            req.requested_codec,
+        )?;
+        let ack = match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::HandshakeAck {
+                        session_id,
+                        negotiated_version,
+                        negotiated_codec,
+                        principal_id,
+                        granted_scopes,
+                        manifest_digest,
+                        ..
+                    },
+                ..
+            }) => HandshakeAck {
+                session_id,
+                negotiated_version,
+                negotiated_codec,
+                principal_id,
+                granted_scopes,
+                manifest_digest,
+            },
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::MalformedFrame,
+                    "Expected HandshakeAck after PQ identity bind",
+                ))
+            }
+        };
+        let codec = ack.negotiated_codec;
+        Ok((Self { tx, codec, corr: 3 }, ack, report))
+    }
+
+    pub fn raw_exchange(&mut self, msg: WireMessage) -> UepResult<WireEnvelope> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg,
+            },
+            self.codec,
+        )?;
+        self.tx.recv_envelope()?.ok_or_else(|| {
+            UepError::new(ErrorCode::MalformedFrame, "Peer closed stream during raw exchange")
+        })
     }
 
     fn next_corr(&mut self) -> u64 {
