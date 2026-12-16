@@ -3,7 +3,12 @@ name = "uep-providers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Native Phase 1 validation providers for UEP (memdb, sandboxed fs, dataset, math)."
+description = "Native UEP providers (PostgreSQL over PGv3 wire, Supabase-compatible, hardened filesystem/document, object storage, Google Drive contract, plus core memdb/dataset/math)."
 
 [dependencies]
 uep-core = { path = "../uep-core" }
+postgres-protocol = "0.6"
+bytes = "1"
+fallible-iterator = "0.2"
+sha2 = "0.11"
+hmac = "0.13"

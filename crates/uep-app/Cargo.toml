@@ -1,0 +1,11 @@
+[package]
+name = "uep-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Standalone Native UEP Application (IP Portfolio & Compliance Workbench) built directly on uep-sdk without MCP or REST/OpenAPI."
+
+[dependencies]
+uep-core = { path = "../uep-core" }
+uep-sdk = { path = "../uep-sdk" }
+uep-transport = { path = "../uep-transport" }

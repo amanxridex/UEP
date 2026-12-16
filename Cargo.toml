@@ -5,6 +5,7 @@ members = [
     "crates/uep-sdk",
     "crates/uep-providers",
     "crates/uep-transport",
+    "crates/uep-app",
     "crates/uep-cli",
 ]
 
