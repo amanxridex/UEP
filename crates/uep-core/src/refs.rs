@@ -6,12 +6,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use aes_gcm::{
+    aead::{Aead, KeyInit, Payload},
+    Aes256Gcm,
+};
+use hkdf::Hkdf;
+use sha2::Sha384;
+use zeroize::{Zeroize, ZeroizeOnDrop};
+
 use crate::ast::{BinOp, Expr, ExprKind, PipeOp};
 use crate::budget::BudgetController;
 use crate::error::{ErrorCode, UepError, UepResult};
+use crate::quantum::{constant_time_eq, os_random_32, sha384_commit};
 use crate::security::{PermissionEngine, Principal};
 use crate::transforms::{apply_pipe, eval_row_expr, into_table, TrackedValue};
 use crate::value::{RefHandle, TableData, UepType, Value};
+use crate::wire::{decode_value_from_slice, encode_value_to_vec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefMutability {
@@ -26,6 +36,8 @@ pub struct RefProvenance {
     pub transforms_applied: Vec<String>,
     pub created_at_ms: u64,
     pub snapshot_seq: u64,
+    /// Domain-separated SHA-384 dataset snapshot commitment verifying content & tenant binding.
+    pub snapshot_commitment: Option<[u8; 48]>,
 }
 
 #[derive(Debug, Clone)]
@@ -34,6 +46,8 @@ pub struct ReferencePolicy {
     pub max_ttl_secs: u64,
     pub max_refs_per_principal: usize,
     pub max_bytes_per_principal: usize,
+    /// Encrypt materialized reference payloads at rest using AES-256-GCM + per-tenant HKDF subkeys.
+    pub encrypt_at_rest: bool,
 }
 
 impl Default for ReferencePolicy {
@@ -43,13 +57,180 @@ impl Default for ReferencePolicy {
             max_ttl_secs: 3_600,
             max_refs_per_principal: 128,
             max_bytes_per_principal: 256 * 1024 * 1024, // 256 MiB for 100k-1M row benchmarks
+            encrypt_at_rest: false,
         }
+    }
+}
+
+impl ReferencePolicy {
+    /// Post-quantum / Quantum Guard reference storage policy with AES-256-GCM encryption at rest.
+    pub fn quantum_protected() -> Self {
+        Self {
+            encrypt_at_rest: true,
+            ..Self::default()
+        }
+    }
+}
+
+#[derive(Zeroize, ZeroizeOnDrop)]
+struct RefKeyring {
+    master_key: [u8; 32],
+    #[zeroize(skip)]
+    key_epoch: u32,
+    #[zeroize(skip)]
+    nonce_seq: u64,
+}
+
+impl RefKeyring {
+    fn new_random() -> UepResult<Self> {
+        Ok(Self {
+            master_key: os_random_32()?,
+            key_epoch: 1,
+            nonce_seq: 0,
+        })
+    }
+
+    fn derive_subkey(&self, epoch: u32, tenant: &str, ref_id: &str) -> UepResult<[u8; 32]> {
+        let mut info = Vec::with_capacity(tenant.len() + ref_id.len() + 16);
+        info.extend_from_slice(b"UEP-REF-SUBKEY-v1|");
+        info.extend_from_slice(&epoch.to_be_bytes());
+        info.push(b'|');
+        info.extend_from_slice(tenant.as_bytes());
+        info.push(b'|');
+        info.extend_from_slice(ref_id.as_bytes());
+        let hk = Hkdf::<Sha384>::new(Some(b"UEP-REF-SALT-v1"), &self.master_key);
+        let mut out = [0u8; 32];
+        hk.expand(&info, &mut out)
+            .map_err(|_| UepError::new(ErrorCode::CryptographicError, "HKDF ref subkey failed"))?;
+        Ok(out)
+    }
+
+    fn seal_value(
+        &mut self,
+        ref_id: &str,
+        owner_principal: &str,
+        tenant: &str,
+        val: &Value,
+    ) -> UepResult<(Vec<u8>, [u8; 12], u32, [u8; 48])> {
+        let encoded = encode_value_to_vec(val);
+        let commitment = sha384_commit(
+            b"UEP-REF-SNAP-v1",
+            &[
+                ref_id.as_bytes(),
+                owner_principal.as_bytes(),
+                tenant.as_bytes(),
+                &encoded,
+            ],
+        );
+        let epoch = self.key_epoch;
+        let seq = self.nonce_seq;
+        self.nonce_seq = seq.checked_add(1).ok_or_else(|| {
+            UepError::new(ErrorCode::CryptographicError, "Reference nonce overflow; rotate key")
+        })?;
+        let mut nonce = [0u8; 12];
+        nonce[..4].copy_from_slice(&epoch.to_be_bytes());
+        nonce[4..].copy_from_slice(&seq.to_be_bytes());
+
+        let mut subkey = self.derive_subkey(epoch, tenant, ref_id)?;
+        let cipher = Aes256Gcm::new(&subkey.into());
+        let aad = sha384_commit(
+            b"UEP-REF-AAD-v1",
+            &[
+                ref_id.as_bytes(),
+                owner_principal.as_bytes(),
+                tenant.as_bytes(),
+                &epoch.to_be_bytes(),
+                &commitment,
+            ],
+        );
+        let ct = cipher
+            .encrypt(
+                &nonce.into(),
+                Payload {
+                    msg: &encoded,
+                    aad: &aad,
+                },
+            )
+            .map_err(|_| UepError::new(ErrorCode::CryptographicError, "Reference encryption failed"))?;
+        subkey.zeroize();
+        Ok((ct, nonce, epoch, commitment))
+    }
+
+    fn open_value(
+        &self,
+        ref_id: &str,
+        owner_principal: &str,
+        tenant: &str,
+        ciphertext: &[u8],
+        nonce: [u8; 12],
+        key_epoch: u32,
+        commitment: &[u8; 48],
+    ) -> UepResult<Value> {
+        if key_epoch != self.key_epoch {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                format!(
+                    "Reference key epoch {} mismatch against active epoch {}",
+                    key_epoch, self.key_epoch
+                ),
+            ));
+        }
+        let mut subkey = self.derive_subkey(key_epoch, tenant, ref_id)?;
+        let cipher = Aes256Gcm::new(&subkey.into());
+        let aad = sha384_commit(
+            b"UEP-REF-AAD-v1",
+            &[
+                ref_id.as_bytes(),
+                owner_principal.as_bytes(),
+                tenant.as_bytes(),
+                &key_epoch.to_be_bytes(),
+                commitment,
+            ],
+        );
+        let pt = cipher
+            .decrypt(
+                &nonce.into(),
+                Payload {
+                    msg: ciphertext,
+                    aad: &aad,
+                },
+            )
+            .map_err(|_| {
+                UepError::new(
+                    ErrorCode::CryptographicError,
+                    "Reference AEAD authentication or tenant binding failed",
+                )
+            })?;
+        subkey.zeroize();
+
+        let recomputed = sha384_commit(
+            b"UEP-REF-SNAP-v1",
+            &[
+                ref_id.as_bytes(),
+                owner_principal.as_bytes(),
+                tenant.as_bytes(),
+                &pt,
+            ],
+        );
+        if !constant_time_eq(&recomputed, commitment) {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Reference snapshot commitment verification failed",
+            ));
+        }
+        decode_value_from_slice(&pt)
     }
 }
 
 #[derive(Debug, Clone)]
 enum StoredContent {
     Materialized(Value),
+    EncryptedMaterialized {
+        ciphertext: Vec<u8>,
+        nonce: [u8; 12],
+        key_epoch: u32,
+        commitment: [u8; 48],
+    },
     LazyPlan {
         base_ref_id: String,
         ops: Vec<PipeOp>,
@@ -94,22 +275,30 @@ pub struct ReferenceManager {
     revoked_refs: RwLock<HashSet<String>>,
     revoked_principals: RwLock<HashSet<String>>,
     snapshot_seq: AtomicU64,
+    keyring: RwLock<RefKeyring>,
 }
 
 impl ReferenceManager {
     pub fn new(policy: ReferencePolicy) -> Self {
+        let keyring = RefKeyring::new_random().expect("OS CSPRNG must succeed for RefKeyring");
         Self {
             policy,
             entries: RwLock::new(HashMap::new()),
             revoked_refs: RwLock::new(HashSet::new()),
             revoked_principals: RwLock::new(HashSet::new()),
             snapshot_seq: AtomicU64::new(1),
+            keyring: RwLock::new(keyring),
         }
+    }
+
+    pub fn new_encrypted(mut policy: ReferencePolicy) -> Self {
+        policy.encrypt_at_rest = true;
+        Self::new(policy)
     }
 
     fn next_opaque_id(&self) -> UepResult<String> {
         let mut bytes = [0u8; 16];
-        getrandom::getrandom(&mut bytes).map_err(|e| {
+        getrandom::fill(&mut bytes).map_err(|e| {
             UepError::new(
                 ErrorCode::ProviderError,
                 format!("OS CSPRNG failed generating reference ID: {}", e),
@@ -192,6 +381,36 @@ impl ReferenceManager {
         self.gc_and_enforce_quota(&mut guard, principal, byte_size, now);
 
         let id = self.next_opaque_id()?;
+        let (content, commitment) = if self.policy.encrypt_at_rest {
+            let mut kr = self.keyring.write().map_err(|_| {
+                UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+            })?;
+            let (ciphertext, nonce, key_epoch, commitment) =
+                kr.seal_value(&id, &principal.id, &principal.tenant, &value)?;
+            (
+                StoredContent::EncryptedMaterialized {
+                    ciphertext,
+                    nonce,
+                    key_epoch,
+                    commitment,
+                },
+                commitment,
+            )
+        } else {
+            let encoded = encode_value_to_vec(&value);
+            let commitment = sha384_commit(
+                b"UEP-REF-SNAP-v1",
+                &[
+                    id.as_bytes(),
+                    principal.id.as_bytes(),
+                    principal.tenant.as_bytes(),
+                    &encoded,
+                ],
+            );
+            (StoredContent::Materialized(value), commitment)
+        };
+        provenance.snapshot_commitment = Some(commitment);
+
         let entry = StoredRef {
             id: id.clone(),
             owner_principal: principal.id.clone(),
@@ -203,7 +422,7 @@ impl ReferenceManager {
             byte_size,
             mutability,
             provenance,
-            content: StoredContent::Materialized(value),
+            content,
             expires_at: now + Duration::from_secs(ttl),
             last_accessed: now,
         };
@@ -358,6 +577,9 @@ impl ReferenceManager {
                 format!("Reference '{}' is immutable", ref_id),
             ));
         }
+        let entry_id = entry.id.clone();
+        let entry_owner = entry.owner_principal.clone();
+        let entry_tenant = entry.tenant.clone();
         match &mut entry.content {
             StoredContent::Materialized(Value::Table(t)) => {
                 let width = t.columns.len();
@@ -367,7 +589,65 @@ impl ReferenceManager {
                     t.rows.push(r);
                 }
                 entry.row_count = t.rows.len();
-                entry.byte_size = Value::Table(t.clone()).estimated_bytes();
+                let updated = Value::Table(t.clone());
+                entry.byte_size = updated.estimated_bytes();
+                let encoded = encode_value_to_vec(&updated);
+                entry.provenance.snapshot_commitment = Some(sha384_commit(
+                    b"UEP-REF-SNAP-v1",
+                    &[
+                        entry_id.as_bytes(),
+                        entry_owner.as_bytes(),
+                        entry_tenant.as_bytes(),
+                        &encoded,
+                    ],
+                ));
+                entry.provenance.snapshot_seq = self.snapshot_seq.fetch_add(1, Ordering::Relaxed);
+                entry.last_accessed = now;
+                Ok(entry.to_handle(now))
+            }
+            StoredContent::EncryptedMaterialized {
+                ciphertext,
+                nonce,
+                key_epoch,
+                commitment,
+            } => {
+                let mut kr = self.keyring.write().map_err(|_| {
+                    UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+                })?;
+                let val = kr.open_value(
+                    &entry_id,
+                    &entry_owner,
+                    &entry_tenant,
+                    ciphertext,
+                    *nonce,
+                    *key_epoch,
+                    commitment,
+                )?;
+                let mut t = match val {
+                    Value::Table(t) => t,
+                    _ => {
+                        return Err(UepError::new(
+                            ErrorCode::TypeError,
+                            "mutate_append requires a Table reference",
+                        ))
+                    }
+                };
+                let width = t.columns.len();
+                for row in new_rows {
+                    let mut r = row;
+                    r.resize(width, Value::Null);
+                    t.rows.push(r);
+                }
+                entry.row_count = t.rows.len();
+                let updated = Value::Table(t);
+                entry.byte_size = updated.estimated_bytes();
+                let (new_ct, new_nonce, new_epoch, new_comm) =
+                    kr.seal_value(&entry_id, &entry_owner, &entry_tenant, &updated)?;
+                *ciphertext = new_ct;
+                *nonce = new_nonce;
+                *key_epoch = new_epoch;
+                *commitment = new_comm;
+                entry.provenance.snapshot_commitment = Some(new_comm);
                 entry.provenance.snapshot_seq = self.snapshot_seq.fetch_add(1, Ordering::Relaxed);
                 entry.last_accessed = now;
                 Ok(entry.to_handle(now))
@@ -518,6 +798,26 @@ impl ReferenceManager {
             let handle = entry.to_handle(now);
             match &entry.content {
                 StoredContent::Materialized(val) => Step::Ready(val.clone(), scopes, handle),
+                StoredContent::EncryptedMaterialized {
+                    ciphertext,
+                    nonce,
+                    key_epoch,
+                    commitment,
+                } => {
+                    let kr = self.keyring.read().map_err(|_| {
+                        UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+                    })?;
+                    let val = kr.open_value(
+                        &entry.id,
+                        &entry.owner_principal,
+                        &entry.tenant,
+                        ciphertext,
+                        *nonce,
+                        *key_epoch,
+                        commitment,
+                    )?;
+                    Step::Ready(val, scopes, handle)
+                }
                 StoredContent::LazyPlan { base_ref_id, ops } => Step::Lazy(
                     base_ref_id.clone(),
                     ops.clone(),
@@ -619,6 +919,97 @@ impl ReferenceManager {
         }
         PermissionEngine::check_all_scopes(principal, &entry.inherited_scopes)?;
         Ok(entry.to_handle(now))
+    }
+
+    /// Verifies that the stored reference matches its cryptographic snapshot commitment
+    /// and is intact under encryption & tenant binding.
+    pub fn verify_snapshot_commitment(&self, principal: &Principal, ref_id: &str) -> UepResult<[u8; 48]> {
+        let (val, _, _) = self.resolve(principal, ref_id)?;
+        let encoded = encode_value_to_vec(&val);
+        let recomputed = sha384_commit(
+            b"UEP-REF-SNAP-v1",
+            &[
+                ref_id.as_bytes(),
+                principal.id.as_bytes(),
+                principal.tenant.as_bytes(),
+                &encoded,
+            ],
+        );
+        let guard = self.entries.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Reference store lock poisoned")
+        })?;
+        let entry = guard.get(ref_id).ok_or_else(|| {
+            UepError::new(
+                ErrorCode::ReferenceNotFound,
+                format!("Reference '{}' not found", ref_id),
+            )
+        })?;
+        if let Some(expected) = entry.provenance.snapshot_commitment {
+            if !constant_time_eq(&recomputed, &expected) {
+                return Err(UepError::new(
+                    ErrorCode::CryptographicError,
+                    "Dataset snapshot commitment mismatch",
+                ));
+            }
+        }
+        Ok(recomputed)
+    }
+
+    /// Rotates the AES-256-GCM master encryption key, re-encrypts every active encrypted
+    /// reference under `epoch + 1`, and zeroizes the previous master key material.
+    pub fn rotate_master_key(&self) -> UepResult<u32> {
+        let mut guard = self.entries.write().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Reference store lock poisoned")
+        })?;
+        let mut kr = self.keyring.write().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+        })?;
+
+        let mut decrypted: Vec<(String, Value)> = Vec::new();
+        for (id, entry) in guard.iter() {
+            if let StoredContent::EncryptedMaterialized {
+                ciphertext,
+                nonce,
+                key_epoch,
+                commitment,
+            } = &entry.content
+            {
+                let val = kr.open_value(
+                    id,
+                    &entry.owner_principal,
+                    &entry.tenant,
+                    ciphertext,
+                    *nonce,
+                    *key_epoch,
+                    commitment,
+                )?;
+                decrypted.push((id.clone(), val));
+            }
+        }
+
+        let new_master = os_random_32()?;
+        let next_epoch = kr.key_epoch.checked_add(1).ok_or_else(|| {
+            UepError::new(ErrorCode::CryptographicError, "Reference key epoch overflow")
+        })?;
+        kr.master_key.zeroize();
+        kr.master_key = new_master;
+        kr.key_epoch = next_epoch;
+        kr.nonce_seq = 0;
+
+        for (id, val) in decrypted {
+            if let Some(entry) = guard.get_mut(&id) {
+                let (ct, nonce, epoch, comm) =
+                    kr.seal_value(&id, &entry.owner_principal, &entry.tenant, &val)?;
+                entry.provenance.snapshot_commitment = Some(comm);
+                entry.content = StoredContent::EncryptedMaterialized {
+                    ciphertext: ct,
+                    nonce,
+                    key_epoch: epoch,
+                    commitment: comm,
+                };
+            }
+        }
+        Ok(next_epoch)
     }
 
     /// Immediately revokes a reference (and removes it from storage).

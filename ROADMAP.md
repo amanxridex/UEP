@@ -18,6 +18,16 @@
 - [x] Formal conformance suite (`conformance/vectors.json`) & independent Python 3 TCP client (`clients/python/uep_client.py`, `CONFORMANCE.md`)
 - [x] Cryptographic HMAC-SHA256 tokens, SHA-256 fingerprints, hash-chained audit logs, rate limiting, and property/fuzz testing (`THREAT_MODEL.md`, `BENCHMARKS.md`)
 
+## Phase 2 Addendum: UEP Quantum Guard Security & Mathematical Assurance (Complete)
+- [x] Threat modeling & mathematical foundations (`QUANTUM_SECURITY.md`, `CRYPTOGRAPHY.md`, `MATHEMATICAL_FOUNDATIONS.md`, updated `THREAT_MODEL.md` & `DECISIONS.md`)
+- [x] Post-quantum agility & `UEP Quantum Handshake` using FIPS 203 ML-KEM-768/1024, FIPS 204 ML-DSA-65/87, FIPS 205 SLH-DSA, X25519/Ed25519 Hybrid, AES-256-GCM, SHA-384/512, SHAKE256, HKDF (`uep-core::quantum`, `uep-transport`)
+- [x] Cryptographic Execution Authority binding canonical SHA-384 AST plan digests (`uep-core::authority`, `EXECUTION_AUTHORITY.md`)
+- [x] Quantum-resistant encrypted persistent references (`AES-256-GCM` at rest, HKDF subkeys, key rotation, snapshot commitments) (`uep-core::refs`)
+- [x] Verifiable execution receipts & domain-tagged SHA-384 `MerkleAuditLog` (`uep-core::receipts`, `VERIFIABLE_EXECUTION.md`)
+- [x] TLA+ specification & exhaustive state-space + runtime correspondence verifier checking all 10 safety invariants (`formal/UEPQuantumGuard.tla`, `FORMAL_VERIFICATION.md`, `formal_invariants.rs`)
+- [x] Adversarial PQC regression suite (`quantum_adversarial_tests.rs`, `network_tests.rs`)
+- [x] PQC security benchmarks (`bench-pqc`, `SECURITY_BENCHMARKS.md`) & separated quantum/privacy research track (`QUANTUM_RESEARCH.md`, `uep-core::experimental_privacy`)
+
 ## Phase 3: Production Evaluation & Ecosystem Connectors
 - Multi-model live LLM evaluation harness (OpenAI, Claude, Gemini, local LLMs) comparing task accuracy and real BPE token counts against MCP (`2026-07-28`) and Cloudflare Code Mode
 - TLS 1.3 / QUIC / HTTP/3 transport bindings over `FrameTransport`

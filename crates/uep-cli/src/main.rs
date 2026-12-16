@@ -38,6 +38,7 @@ fn main() {
         "net-demo" => run_net_demo(),
         "bench" => run_benchmarks(),
         "bench-p2" => run_phase2_benchmarks(),
+        "bench-pqc" => run_pqc_benchmarks(),
         "eval" => {
             let script = args.get(2).expect("Usage: uep-cli eval \"<script>\"");
             run_eval(script);
@@ -1330,4 +1331,396 @@ fn run_phase2_benchmarks() {
     rt_handle.shutdown();
     p_handle.shutdown();
     reg.shutdown();
+}
+
+fn bench_samples_us<F: FnMut()>(iters: usize, mut f: F) -> (f64, f64, f64, f64) {
+    let mut lats = Vec::with_capacity(iters);
+    for _ in 0..iters {
+        let t = Instant::now();
+        f();
+        lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    percentiles_f64(&mut lats)
+}
+
+fn run_pqc_benchmarks() {
+    use std::collections::BTreeSet;
+    use uep_core::ast::Effect;
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::parser::parse_program;
+    use uep_core::quantum::{
+        run_in_memory_handshake, CryptoPolicy, EphemeralKemSecret, IdentityKeyPair, KemScheme,
+        ReplayCache, SecurityProfile, SignatureScheme,
+    };
+    use uep_core::receipts::{
+        commit_inputs, commit_output, AuthDecision, CapabilityAttestation, ExecutionReceipt,
+        MerkleAuditLog, ReceiptIssueSpec, ReceiptOutcome, ReceiptResources,
+    };
+    use uep_core::refs::ReferenceManager;
+    use uep_transport::QuantumGuardServerConfig;
+
+    println!("==========================================================================");
+    println!(" UEP Quantum Guard Security & Performance Benchmarks (release, host-local)");
+    println!(" Note: All times measured in microseconds (us) unless labeled ms.");
+    println!("==========================================================================");
+
+    // 1. KEM Keygen, Encapsulate, Decapsulate (50 iters; 10 for slower if needed)
+    println!("\n[1] Key Encapsulation (Keygen / Encapsulate / Decapsulate, 50 iters):");
+    for (label, scheme) in [
+        ("X25519 (ClassicalBaseline)", KemScheme::X25519),
+        ("ML-KEM-768 (FIPS 203)", KemScheme::MlKem768),
+        ("ML-KEM-1024 (FIPS 203)", KemScheme::MlKem1024),
+        ("Hybrid X25519+ML-KEM-768", KemScheme::HybridX25519MlKem768),
+    ] {
+        let (_, k_p50, k_p95, k_p99) = bench_samples_us(50, || {
+            let _ = EphemeralKemSecret::generate(scheme).unwrap();
+        });
+        let eph_sample = EphemeralKemSecret::generate(scheme).unwrap();
+        let pub_k = eph_sample.public_key();
+        let mut ct_bytes = 0usize;
+        let (_, e_p50, e_p95, _e_p99) = bench_samples_us(50, || {
+            let (ct, _) = pub_k.encapsulate().unwrap();
+            ct_bytes = ct.bytes.len();
+        });
+        let (ct_fixed, _) = pub_k.encapsulate().unwrap();
+        let (_, d_p50, _d_p95, d_p99) = bench_samples_us(50, || {
+            let sec = EphemeralKemSecret::generate(scheme).unwrap();
+            let p = sec.public_key();
+            let (c, _) = p.encapsulate().unwrap();
+            let _ = sec.decapsulate(&c).unwrap();
+        });
+        let _ = ct_fixed;
+        println!(
+            "  {:<28} pk={}B ct={}B | keygen p50={:.1}us p95={:.1}us p99={:.1}us | encaps p50={:.1}us p95={:.1}us | full-roundtrip p50={:.1}us p99={:.1}us",
+            label, pub_k.bytes.len(), ct_bytes, k_p50, k_p95, k_p99, e_p50, e_p95, d_p50, d_p99
+        );
+    }
+
+    // 2. Signature Keygen, Sign, Verify
+    println!("\n[2] Digital Signatures (Keygen / Sign / Verify):");
+    let sample_msg = b"UEP-EXEC-AUTHORITY-AND-TRANSCRIPT-BENCHMARK-PAYLOAD";
+    for (label, scheme, iters) in [
+        ("Ed25519 (ClassicalBaseline)", SignatureScheme::Ed25519, 50),
+        ("ML-DSA-65 (FIPS 204)", SignatureScheme::MlDsa65, 30),
+        ("ML-DSA-87 (FIPS 204)", SignatureScheme::MlDsa87, 30),
+        ("Hybrid Ed25519+ML-DSA-65", SignatureScheme::HybridEd25519MlDsa65, 30),
+        ("SLH-DSA-SHAKE-128f (FIPS 205)", SignatureScheme::SlhDsaShake128f, 10),
+    ] {
+        let (_, k_p50, k_p95, k_p99) = bench_samples_us(iters, || {
+            let _ = IdentityKeyPair::generate(scheme).unwrap();
+        });
+        let sk = IdentityKeyPair::generate(scheme).unwrap();
+        let pk = sk.public_key();
+        let mut sig_len = 0usize;
+        let (_, s_p50, s_p95, s_p99) = bench_samples_us(iters, || {
+            let sig = sk.sign(sample_msg).unwrap();
+            sig_len = sig.bytes.len();
+        });
+        let sig = sk.sign(sample_msg).unwrap();
+        let (_, v_p50, v_p95, v_p99) = bench_samples_us(iters, || {
+            pk.verify(sample_msg, &sig).unwrap();
+        });
+        println!(
+            "  {:<30} vk={}B sig={}B | keygen p50={:.1}us p95={:.1}us p99={:.1}us | sign p50={:.1}us p95={:.1}us p99={:.1}us | verify p50={:.1}us p95={:.1}us p99={:.1}us",
+            label, pk.bytes.len(), sig_len, k_p50, k_p95, k_p99, s_p50, s_p95, s_p99, v_p50, v_p95, v_p99
+        );
+    }
+
+    // 3. Handshake Latency, Payload Size, AEAD Session Throughput & Key Rotation
+    println!("\n[3] Full Mutual Handshake & AES-256-GCM Traffic Throughput (30 iters):");
+    for (label, prof, pol) in [
+        ("ClassicalBaseline (X25519+Ed25519)", SecurityProfile::ClassicalBaseline, CryptoPolicy::classical_benchmark_only()),
+        ("PqStandard (ML-KEM-768+ML-DSA-65)", SecurityProfile::PqStandard, CryptoPolicy::pq_default()),
+        ("PqHybrid (Hybrid KEM+Dual Sig)", SecurityProfile::PqHybrid, CryptoPolicy {
+            allowed_profiles: vec![SecurityProfile::PqHybrid],
+            required_min_profile: SecurityProfile::PqHybrid,
+            ..CryptoPolicy::pq_default()
+        }),
+        ("PqHighAssurance (1024 + 87)", SecurityProfile::PqHighAssurance, CryptoPolicy::pq_high_assurance()),
+    ] {
+        let cli_id = IdentityKeyPair::generate(prof.signature_scheme()).unwrap();
+        let srv_id = IdentityKeyPair::generate(prof.signature_scheme()).unwrap();
+        let mut wire_bytes = 0usize;
+        let (_, hs_p50, hs_p95, hs_p99) = bench_samples_us(30, || {
+            let (_, _, b) = run_in_memory_handshake("c", "t", &cli_id, &srv_id, pol.clone(), pol.clone()).unwrap();
+            wire_bytes = b;
+        });
+        println!(
+            "  {:<36} handshake_bytes={} B | p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+            label, wire_bytes, hs_p50 / 1000.0, hs_p95 / 1000.0, hs_p99 / 1000.0
+        );
+    }
+
+    // AES-256-GCM frame seal/open + rekey
+    let cli_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let srv_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let (mut cli_ch, mut srv_ch, _) = run_in_memory_handshake(
+        "c", "t", &cli_id, &srv_id, CryptoPolicy::pq_default(), CryptoPolicy::pq_default(),
+    ).unwrap();
+    let frame_4k = vec![0xABu8; 4096];
+    let mut enc_lats = Vec::with_capacity(500);
+    let mut dec_lats = Vec::with_capacity(500);
+    for _ in 0..500 {
+        let t1 = Instant::now();
+        let sealed = cli_ch.seal(&frame_4k).unwrap();
+        enc_lats.push(t1.elapsed().as_secs_f64() * 1_000_000.0);
+        let t2 = Instant::now();
+        let _ = srv_ch.open(&sealed).unwrap();
+        dec_lats.push(t2.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, e50, e95, e99) = percentiles_f64(&mut enc_lats);
+    let (_, d50, d95, d99) = percentiles_f64(&mut dec_lats);
+    let (_, rk50, rk95, rk99) = bench_samples_us(50, || {
+        let _ = cli_ch.rekey(true).unwrap();
+        let _ = srv_ch.rekey(false).unwrap();
+    });
+    println!(
+        "  AES-256-GCM 4KiB seal p50={:.1}us p95={:.1}us p99={:.1}us | open p50={:.1}us p95={:.1}us p99={:.1}us | Rekey pair p50={:.1}us p95={:.1}us p99={:.1}us",
+        e50, e95, e99, d50, d95, d99, rk50, rk95, rk99
+    );
+
+    // 4. Execution Authority & Verifiable Execution Receipts + Merkle Inclusion
+    println!("\n[4] Cryptographic Execution Authority & Verifiable Receipts (30 iters):");
+    let prog = parse_program(r#"return read memdb.query(table="users") | filter(country == "DE") | count()"#).unwrap();
+    let digest = canonical_plan_digest(&prog);
+    let auth_key = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let auth_pk = auth_key.public_key();
+    let rec_key = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let rec_pk = rec_key.public_key();
+
+    let mut auth_issue_lats = Vec::with_capacity(30);
+    let mut auth_verify_lats = Vec::with_capacity(30);
+    for _ in 0..30 {
+        let t1 = Instant::now();
+        let auth = ExecutionAuthority::issue(
+            AuthorityGrantSpec {
+                request_id: "r".into(),
+                client_id: "c".into(),
+                tenant_id: "t".into(),
+                plan_digest: digest,
+                authorized_providers: ["memdb"].iter().map(|s| s.to_string()).collect(),
+                permitted_capabilities: ["memdb.query"].iter().map(|s| s.to_string()).collect(),
+                allow_read: true,
+                allow_write: false,
+                data_scopes: ["memdb:read"].iter().map(|s| s.to_string()).collect(),
+                ref_scopes: BTreeSet::new(),
+                max_budget: BudgetSpec::default(),
+                requires_approval: false,
+                approved_by: None,
+                ttl_secs: 60,
+                policy_version: 1,
+            },
+            &auth_key,
+        ).unwrap();
+        auth_issue_lats.push(t1.elapsed().as_secs_f64() * 1_000_000.0);
+
+        let mut rc = ReplayCache::default();
+        let t2 = Instant::now();
+        auth.verify_for_program(&auth_pk, 1, "c", "t", &prog, |_| vec!["memdb:read".into()], &BudgetSpec::default(), Some(&mut rc)).unwrap();
+        auth_verify_lats.push(t2.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, ai50, ai95, ai99) = percentiles_f64(&mut auth_issue_lats);
+    let (_, av50, av95, av99) = percentiles_f64(&mut auth_verify_lats);
+    println!(
+        "  CEA (ML-DSA-65): issue p50={:.1}us p95={:.1}us p99={:.1}us | verify_for_program p50={:.1}us p95={:.1}us p99={:.1}us",
+        ai50, ai95, ai99, av50, av95, av99
+    );
+
+    let in_c = commit_inputs(&BTreeMap::new()).unwrap();
+    let out_c = commit_output(Some(&Value::Int(7)), None).unwrap();
+    let mut rec_log = MerkleAuditLog::default();
+    let mut rec_gen_lats = Vec::with_capacity(30);
+    let mut rec_ver_lats = Vec::with_capacity(30);
+    let mut receipts = Vec::with_capacity(30);
+    for i in 0..30usize {
+        let t1 = Instant::now();
+        let rec = ExecutionReceipt::issue(
+            ReceiptIssueSpec {
+                execution_id: format!("e{}", i),
+                request_id: format!("r{}", i),
+                plan_digest: digest,
+                capabilities_used: vec![CapabilityAttestation {
+                    cap_id: "memdb.query".into(),
+                    cap_digest: "d".into(),
+                    effect: Effect::Read,
+                    provider_id: "memdb".into(),
+                }],
+                authorization_decision: AuthDecision::Allowed,
+                authority_digest: Some(digest),
+                input_commitment: in_c,
+                output_commitment: out_c,
+                provider_identities: vec!["memdb".into()],
+                outcome: ReceiptOutcome::Succeeded,
+                error_code: None,
+                resources: ReceiptResources {
+                    ops_executed: 3,
+                    elapsed_ms: 1,
+                    input_bytes: 80,
+                    output_bytes: 12,
+                    approx_output_tokens: 3,
+                    refs_created: 0,
+                },
+                policy_version: 1,
+                started_at_ms: 1000,
+                completed_at_ms: 1001,
+            },
+            &rec_key,
+        ).unwrap();
+        rec_log.append_verified(&rec, &rec_pk).unwrap();
+        rec_gen_lats.push(t1.elapsed().as_secs_f64() * 1_000_000.0);
+        receipts.push(rec);
+    }
+    let root = rec_log.root();
+    for (i, rec) in receipts.iter().enumerate() {
+        let proof = rec_log.inclusion_proof(i).unwrap();
+        let t2 = Instant::now();
+        rec.verify(&rec_pk).unwrap();
+        MerkleAuditLog::verify_inclusion(&root, rec, &proof).unwrap();
+        rec_ver_lats.push(t2.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, rg50, rg95, rg99) = percentiles_f64(&mut rec_gen_lats);
+    let (_, rv50, rv95, rv99) = percentiles_f64(&mut rec_ver_lats);
+    println!(
+        "  Receipts+Merkle: issue+append p50={:.1}us p95={:.1}us p99={:.1}us | verify+proof p50={:.1}us p95={:.1}us p99={:.1}us",
+        rg50, rg95, rg99, rv50, rv95, rv99
+    );
+
+    // 5. Reference Security Overhead (10,000 rows Plain vs AES-256-GCM Encrypted + Key Rotation)
+    println!("\n[5] Persistent Reference Overhead (10,000 rows, Plain vs AES-256-GCM Encrypted):");
+    let rows: Vec<Vec<Value>> = (0..10_000i64)
+        .map(|i| vec![Value::Int(i), Value::Text(format!("rec_{}", i)), Value::Float((i % 100) as f64)])
+        .collect();
+    let big_tbl = Value::Table(TableData::new(
+        vec!["id".into(), "name".into(), "score".into()],
+        rows,
+    ));
+    let p_owner = Principal::new("bench_u", "tenant_b", ["dataset:read"]);
+    let rm_plain = ReferenceManager::new(ReferencePolicy::default());
+    let rm_enc = ReferenceManager::new_encrypted(ReferencePolicy::quantum_protected());
+
+    let t_ps = Instant::now();
+    let h_p = rm_plain.store(&p_owner, "s", big_tbl.clone(), BTreeSet::new(), Some(60)).unwrap();
+    let ps_ms = t_ps.elapsed().as_secs_f64() * 1000.0;
+    let t_pr = Instant::now();
+    let _ = rm_plain.resolve(&p_owner, &h_p.id).unwrap();
+    let pr_ms = t_pr.elapsed().as_secs_f64() * 1000.0;
+
+    let t_es = Instant::now();
+    let h_e = rm_enc.store(&p_owner, "s", big_tbl, BTreeSet::new(), Some(60)).unwrap();
+    let es_ms = t_es.elapsed().as_secs_f64() * 1000.0;
+    let t_er = Instant::now();
+    let _ = rm_enc.resolve(&p_owner, &h_e.id).unwrap();
+    let er_ms = t_er.elapsed().as_secs_f64() * 1000.0;
+    let t_rk = Instant::now();
+    let _ = rm_enc.rotate_master_key().unwrap();
+    let rk_ms = t_rk.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "  Plain 10k rows: store={:.2}ms resolve={:.2}ms | AES-256-GCM Encrypted 10k rows: store={:.2}ms resolve={:.2}ms | master rekey={:.2}ms",
+        ps_ms, pr_ms, es_ms, er_ms, rk_ms
+    );
+
+    // 6. Concurrent TCP Authenticated Connections + Session Reuse vs Fresh Handshake (4 workers x 25 reqs)
+    println!("\n[6] Concurrent TCP PQ Hybrid Sessions (Session Reuse vs Fresh Handshake):");
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into()],
+            vec![
+                vec![Value::Int(1), Value::Text("DE".into())],
+                vec![Value::Int(2), Value::Text("IN".into())],
+            ],
+        ),
+    );
+    let mut rt = UepRuntime::new(ReferencePolicy::quantum_protected());
+    rt.register_provider(memdb).unwrap();
+    let rt = Arc::new(rt);
+
+    let srv_id = IdentityKeyPair::generate(SignatureScheme::HybridEd25519MlDsa65).unwrap();
+    let srv_fp = srv_id.public_key().fingerprint();
+    let qcfg = Arc::new(QuantumGuardServerConfig::new("bench-srv", srv_id, CryptoPolicy::pq_default()));
+    let rt_srv = RuntimeServer::bind_with_quantum_guard("127.0.0.1:0", rt, qcfg.clone()).unwrap();
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+
+    let mut trusted = BTreeSet::new();
+    trusted.insert(srv_fp);
+    let cli_shared = Arc::new(IdentityKeyPair::generate(SignatureScheme::HybridEd25519MlDsa65).unwrap());
+    qcfg.register_trusted_client(
+        cli_shared.public_key().fingerprint(),
+        Principal::new("bench_q", "t1", ["memdb:read"]),
+    );
+
+    // Pooled / reused sessions (4 concurrent TLS/PQ streams x 25 encrypted queries = 100 requests)
+    let mut pooled_lats = Vec::with_capacity(100);
+    let t_pool = Instant::now();
+    let handles: Vec<_> = (0..4)
+        .map(|_| {
+            let addr = rt_addr.clone();
+            let cli = cli_shared.clone();
+            let tr = trusted.clone();
+            thread::spawn(move || {
+                let (mut c, ack, _) = UepTcpClient::connect_quantum(
+                    &addr, "bench_q", "t1", &cli, CryptoPolicy::pq_default(), Some(&tr), TransportConfig::default(),
+                ).unwrap();
+                let mut lats = Vec::with_capacity(25);
+                for _ in 0..25 {
+                    let t = Instant::now();
+                    let resp = c.execute(ExecuteRequest::new(
+                        &ack.session_id,
+                        r#"return read memdb.query(table="users") | filter(country == "IN") | count()"#,
+                    )).unwrap();
+                    assert_eq!(resp.value, Some(Value::Int(1)));
+                    lats.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let _ = c.close();
+                lats
+            })
+        })
+        .collect();
+    for h in handles {
+        pooled_lats.extend(h.join().unwrap());
+    }
+    let pool_ms = t_pool.elapsed().as_secs_f64() * 1000.0;
+    let (_, p50_r, p95_r, p99_r) = percentiles_f64(&mut pooled_lats);
+
+    // Fresh PQ Hybrid handshake per request (20 requests across 4 workers)
+    let mut fresh_lats = Vec::with_capacity(20);
+    let handles2: Vec<_> = (0..4)
+        .map(|_| {
+            let addr = rt_addr.clone();
+            let cli = cli_shared.clone();
+            let tr = trusted.clone();
+            thread::spawn(move || {
+                let mut lats = Vec::with_capacity(5);
+                for _ in 0..5 {
+                    let t = Instant::now();
+                    let (mut c, ack, _) = UepTcpClient::connect_quantum(
+                        &addr, "bench_q", "t1", &cli, CryptoPolicy::pq_default(), Some(&tr), TransportConfig::default(),
+                    ).unwrap();
+                    let _ = c.execute(ExecuteRequest::new(
+                        &ack.session_id,
+                        r#"return read memdb.query(table="users") | count()"#,
+                    )).unwrap();
+                    let _ = c.close();
+                    lats.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                lats
+            })
+        })
+        .collect();
+    for h in handles2 {
+        fresh_lats.extend(h.join().unwrap());
+    }
+    let (_, f50, f95, f99) = percentiles_f64(&mut fresh_lats);
+    println!(
+        "  TCP Session Reuse (100 req / 4 PQ Hybrid conns): total={:.2}ms | p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        pool_ms, p50_r, p95_r, p99_r
+    );
+    println!(
+        "  TCP Fresh PQ Hybrid Handshake + Query (20 req / 4 threads): p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        f50, f95, f99
+    );
+
+    rt_handle.shutdown();
 }

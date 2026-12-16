@@ -1,6 +1,6 @@
 //! UEP Native Network Transport, Registry Server, Provider Server, Runtime Server, and TCP Client.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufReader, BufWriter};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -14,12 +14,17 @@ use uep_core::protocol::{
     CodecKind, DiscoverRequest, DiscoverResponse, ExecuteRequest, ExecuteResponse,
     ExecutionMetrics, ExecutionStatus, HandshakeAck, HandshakeRequest, PROTOCOL_VERSION,
 };
+use uep_core::quantum::{
+    begin_client_handshake, client_finish_handshake, server_accept_handshake,
+    server_verify_confirm, CryptoPolicy, IdentityKeyPair, QuantumClientConfirm, QuantumHello,
+    QuantumServerAuth, ReplayCache, SecurityProfile, SessionCipher,
+};
 use uep_core::runtime::UepRuntime;
-use uep_core::security::{PermissionEngine, TokenAuthority};
+use uep_core::security::{PermissionEngine, Principal, TokenAuthority};
 use uep_core::value::Value;
 use uep_core::wire::{
-    read_frame, write_frame, ProviderCapabilityWire, RegisteredProviderEndpoint, WireEnvelope,
-    WireMessage,
+    read_maybe_sealed_frame, write_maybe_sealed_frame, ProviderCapabilityWire,
+    RegisteredProviderEndpoint, WireEnvelope, WireMessage,
 };
 
 /// Transport configuration shared across client, runtime, registry, and provider endpoints.
@@ -52,13 +57,15 @@ pub trait FrameTransport: Send {
     fn recv_envelope(&mut self) -> UepResult<Option<WireEnvelope>>;
 }
 
-/// Concrete TCP framed transport with explicit timeouts, credit-based flow control, and compression.
+/// Concrete TCP framed transport with explicit timeouts, credit-based flow control,
+/// optional AES-256-GCM Quantum Guard session cipher, and compression.
 pub struct TcpFrameTransport {
     reader: BufReader<TcpStream>,
     writer: BufWriter<TcpStream>,
     peer_addr: SocketAddr,
     credits_available: AtomicU32,
     allow_compress: bool,
+    cipher: Option<SessionCipher>,
 }
 
 impl TcpFrameTransport {
@@ -82,7 +89,20 @@ impl TcpFrameTransport {
             peer_addr,
             credits_available: AtomicU32::new(cfg.initial_credits),
             allow_compress: true,
+            cipher: None,
         })
+    }
+
+    pub fn attach_cipher(&mut self, cipher: SessionCipher) {
+        self.cipher = Some(cipher);
+    }
+
+    pub fn cipher(&self) -> Option<&SessionCipher> {
+        self.cipher.as_ref()
+    }
+
+    pub fn cipher_mut(&mut self) -> Option<&mut SessionCipher> {
+        self.cipher.as_mut()
     }
 
     pub fn connect(addr: &str, cfg: &TransportConfig) -> UepResult<Self> {
@@ -120,6 +140,10 @@ impl FrameTransport for TcpFrameTransport {
                 | WireMessage::Close { .. }
                 | WireMessage::Handshake { .. }
                 | WireMessage::HandshakeAck { .. }
+                | WireMessage::QuantumHello(_)
+                | WireMessage::QuantumServerAuth(_)
+                | WireMessage::QuantumClientConfirm(_)
+                | WireMessage::QuantumRekey { .. }
         ) {
             let cur = self.credits_available.load(Ordering::SeqCst);
             if cur == 0 {
@@ -131,11 +155,17 @@ impl FrameTransport for TcpFrameTransport {
             }
             self.credits_available.fetch_sub(1, Ordering::SeqCst);
         }
-        write_frame(&mut self.writer, env, codec, self.allow_compress)
+        write_maybe_sealed_frame(
+            &mut self.writer,
+            self.cipher.as_mut(),
+            env,
+            codec,
+            self.allow_compress,
+        )
     }
 
     fn recv_envelope(&mut self) -> UepResult<Option<WireEnvelope>> {
-        read_frame(&mut self.reader)
+        read_maybe_sealed_frame(&mut self.reader, self.cipher.as_mut())
     }
 }
 
@@ -663,16 +693,69 @@ fn invoke_remote_once(
 // Standalone UEP Runtime Server
 // ============================================================================
 
+/// Quantum Guard configuration for `RuntimeServer`.
+pub struct QuantumGuardServerConfig {
+    pub server_id: String,
+    pub server_identity: Arc<IdentityKeyPair>,
+    pub policy: CryptoPolicy,
+    pub trusted_clients: Option<BTreeSet<[u8; 32]>>,
+    pub principal_directory: RwLock<HashMap<[u8; 32], Principal>>,
+    pub replay_cache: Mutex<ReplayCache>,
+    /// When true, unencrypted cleartext handshakes are rejected.
+    pub require_quantum_handshake: bool,
+}
+
+impl QuantumGuardServerConfig {
+    pub fn new(
+        server_id: impl Into<String>,
+        server_identity: IdentityKeyPair,
+        policy: CryptoPolicy,
+    ) -> Self {
+        Self {
+            server_id: server_id.into(),
+            server_identity: Arc::new(server_identity),
+            policy,
+            trusted_clients: None,
+            principal_directory: RwLock::new(HashMap::new()),
+            replay_cache: Mutex::new(ReplayCache::default()),
+            require_quantum_handshake: true,
+        }
+    }
+
+    pub fn register_trusted_client(&self, client_fp: [u8; 32], principal: Principal) {
+        if let Ok(mut dir) = self.principal_directory.write() {
+            dir.insert(client_fp, principal);
+        }
+    }
+}
+
 /// Standalone TCP Runtime server synchronizing remote providers from Registry and serving clients.
 pub struct RuntimeServer {
     listener: TcpListener,
     addr: SocketAddr,
     runtime: Arc<UepRuntime>,
     running: Arc<AtomicBool>,
+    quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
 }
 
 impl RuntimeServer {
     pub fn bind(bind_addr: &str, runtime: Arc<UepRuntime>) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, runtime, None)
+    }
+
+    pub fn bind_with_quantum_guard(
+        bind_addr: &str,
+        runtime: Arc<UepRuntime>,
+        quantum_cfg: Arc<QuantumGuardServerConfig>,
+    ) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, runtime, Some(quantum_cfg))
+    }
+
+    fn bind_internal(
+        bind_addr: &str,
+        runtime: Arc<UepRuntime>,
+        quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
+    ) -> UepResult<Self> {
         let listener = TcpListener::bind(bind_addr).map_err(|e| {
             UepError::new(
                 ErrorCode::ProviderError,
@@ -688,6 +771,7 @@ impl RuntimeServer {
             addr,
             runtime,
             running: Arc::new(AtomicBool::new(true)),
+            quantum_cfg,
         })
     }
 
@@ -740,6 +824,7 @@ impl RuntimeServer {
         let r_flag = running.clone();
         let listener = self.listener;
         let runtime = self.runtime;
+        let qcfg = self.quantum_cfg;
         let handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
             while r_flag.load(Ordering::SeqCst) {
@@ -747,8 +832,9 @@ impl RuntimeServer {
                     Ok((stream, _)) => {
                         let rt = runtime.clone();
                         let c = cfg.clone();
+                        let qc = qcfg.clone();
                         thread::spawn(move || {
-                            let _ = handle_runtime_conn(stream, &c, rt);
+                            let _ = handle_runtime_conn(stream, &c, rt, qc);
                         });
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -770,6 +856,7 @@ fn handle_runtime_conn(
     stream: TcpStream,
     cfg: &TransportConfig,
     rt: Arc<UepRuntime>,
+    quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
 ) -> UepResult<()> {
     let mut tx = TcpFrameTransport::from_stream(stream, cfg)?;
     let mut negotiated_codec = CodecKind::UbfV2;
@@ -779,6 +866,151 @@ fn handle_runtime_conn(
         tx.add_credits(1);
         let corr = env.correlation_id;
         match env.msg {
+            WireMessage::QuantumHello(hello_bytes) => {
+                let qcfg = match quantum_cfg.as_ref() {
+                    Some(q) => q,
+                    None => {
+                        tx.send_envelope(
+                            &WireEnvelope {
+                                correlation_id: corr,
+                                msg: WireMessage::Error {
+                                    error: UepError::new(
+                                        ErrorCode::UnsupportedVersion,
+                                        "Quantum Guard is not configured on this runtime server",
+                                    ),
+                                },
+                            },
+                            negotiated_codec,
+                        )?;
+                        continue;
+                    }
+                };
+
+                let step = (|| -> UepResult<(QuantumHello, QuantumServerAuth, SessionCipher, Vec<u8>)> {
+                    let hello = QuantumHello::decode(&hello_bytes)?;
+                    let mut cache = qcfg.replay_cache.lock().map_err(|_| {
+                        UepError::new(ErrorCode::ProviderError, "Replay cache lock poisoned")
+                    })?;
+                    let (srv_auth, cipher, salt) = server_accept_handshake(
+                        &hello,
+                        &qcfg.server_id,
+                        &qcfg.server_identity,
+                        qcfg.trusted_clients.as_ref(),
+                        &qcfg.policy,
+                        &mut cache,
+                    )?;
+                    Ok((hello, srv_auth, cipher, salt))
+                })();
+
+                match step {
+                    Ok((hello, srv_auth, mut cipher, salt)) => {
+                        let auth_bytes = srv_auth.encode();
+                        tx.send_envelope(
+                            &WireEnvelope {
+                                correlation_id: corr,
+                                msg: WireMessage::QuantumServerAuth(auth_bytes),
+                            },
+                            negotiated_codec,
+                        )?;
+                        match tx.recv_envelope()? {
+                            Some(WireEnvelope {
+                                correlation_id: c_corr,
+                                msg: WireMessage::QuantumClientConfirm(conf_bytes),
+                            }) => {
+                                let confirm = QuantumClientConfirm::decode(&conf_bytes)?;
+                                server_verify_confirm(&mut cipher, &confirm, &salt)?;
+                                let q_session_id = cipher.session_id.clone();
+                                let client_fp = hello.client_pub_key.fingerprint();
+                                let principal = qcfg
+                                    .principal_directory
+                                    .read()
+                                    .ok()
+                                    .and_then(|d| d.get(&client_fp).cloned())
+                                    .unwrap_or_else(|| Principal {
+                                        id: hello.client_id.clone(),
+                                        tenant: hello.tenant_id.clone(),
+                                        scopes: ["memdb:read", "math:read", "dataset:read"]
+                                            .iter()
+                                            .map(|s| s.to_string())
+                                            .collect(),
+                                        budget_ceiling: Default::default(),
+                                    });
+                                let manifest_digest = rt.register_quantum_session(
+                                    q_session_id.clone(),
+                                    principal.clone(),
+                                    CodecKind::UbfV2,
+                                )?;
+                                tx.attach_cipher(cipher);
+                                active_session = Some(q_session_id.clone());
+                                tx.send_envelope(
+                                    &WireEnvelope {
+                                        correlation_id: c_corr,
+                                        msg: WireMessage::HandshakeAck {
+                                            session_id: q_session_id,
+                                            negotiated_version: PROTOCOL_VERSION.to_string(),
+                                            negotiated_codec: CodecKind::UbfV2,
+                                            principal_id: principal.id,
+                                            granted_scopes: principal.scopes.into_iter().collect(),
+                                            manifest_digest,
+                                            manifest_revision: rt.manifest_revision(),
+                                            granted_credits: cfg.initial_credits,
+                                        },
+                                    },
+                                    negotiated_codec,
+                                )?;
+                            }
+                            _ => {
+                                return Err(UepError::new(
+                                    ErrorCode::Unauthenticated,
+                                    "Expected QuantumClientConfirm after QuantumServerAuth",
+                                ));
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        tx.send_envelope(
+                            &WireEnvelope {
+                                correlation_id: corr,
+                                msg: WireMessage::Error { error },
+                            },
+                            negotiated_codec,
+                        )?;
+                    }
+                }
+            }
+            WireMessage::QuantumRekey { next_epoch } => {
+                if let Some(c) = tx.cipher_mut() {
+                    let rotated = c.rekey(false)?;
+                    if rotated != next_epoch {
+                        return Err(UepError::new(
+                            ErrorCode::CryptographicError,
+                            "Rekey epoch mismatch",
+                        ));
+                    }
+                    tx.send_envelope(
+                        &WireEnvelope {
+                            correlation_id: corr,
+                            msg: WireMessage::QuantumRekey {
+                                next_epoch: rotated,
+                            },
+                        },
+                        negotiated_codec,
+                    )?;
+                } else {
+                    tx.send_envelope(
+                        &WireEnvelope {
+                            correlation_id: corr,
+                            msg: WireMessage::Error {
+                                error: UepError::new(
+                                    ErrorCode::Unauthenticated,
+                                    "Cannot rekey unencrypted session",
+                                ),
+                            },
+                        },
+                        negotiated_codec,
+                    )?;
+                }
+            }
             WireMessage::Handshake {
                 client_id,
                 supported_versions,
@@ -787,6 +1019,24 @@ fn handle_runtime_conn(
                 initial_credits,
                 session_id,
             } => {
+                if quantum_cfg
+                    .as_ref()
+                    .map_or(false, |q| q.require_quantum_handshake)
+                {
+                    tx.send_envelope(
+                        &WireEnvelope {
+                            correlation_id: corr,
+                            msg: WireMessage::Error {
+                                error: UepError::new(
+                                    ErrorCode::DowngradeRejected,
+                                    "Server requires UEP Quantum Handshake; cleartext Handshake rejected",
+                                ),
+                            },
+                        },
+                        negotiated_codec,
+                    )?;
+                    continue;
+                }
                 negotiated_codec = requested_codec;
                 if initial_credits > 0 {
                     tx.add_credits(initial_credits);
@@ -1081,6 +1331,142 @@ impl UepTcpClient {
             session_id: None,
             corr: AtomicU64::new(1),
         })
+    }
+
+    /// Connects to a Quantum Guard runtime server and executes the mutual PQ/Hybrid
+    /// `QuantumHello -> QuantumServerAuth -> QuantumClientConfirm` handshake over TCP.
+    pub fn connect_quantum(
+        addr: &str,
+        client_id: &str,
+        tenant_id: &str,
+        client_identity: &IdentityKeyPair,
+        policy: CryptoPolicy,
+        trusted_servers: Option<&BTreeSet<[u8; 32]>>,
+        cfg: TransportConfig,
+    ) -> UepResult<(Self, HandshakeAck, SecurityProfile)> {
+        let mut client = Self::connect(addr, cfg)?;
+        let (hello, pending) =
+            begin_client_handshake(client_id, tenant_id, client_identity, policy)?;
+        let corr1 = client.next_corr();
+        client.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr1,
+                msg: WireMessage::QuantumHello(hello.encode()),
+            },
+            CodecKind::UbfV2,
+        )?;
+        let srv_auth_bytes = match client.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::QuantumServerAuth(b),
+                ..
+            }) => b,
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::MalformedFrame,
+                    "Expected QuantumServerAuth",
+                ))
+            }
+        };
+        let srv_auth = QuantumServerAuth::decode(&srv_auth_bytes)?;
+        let profile = srv_auth.selected_profile;
+        let (confirm, cipher) = client_finish_handshake(pending, &srv_auth, trusted_servers)?;
+        let corr2 = client.next_corr();
+        client.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr2,
+                msg: WireMessage::QuantumClientConfirm(confirm.encode()),
+            },
+            CodecKind::UbfV2,
+        )?;
+        client.tx.attach_cipher(cipher);
+
+        let ack = match client.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::HandshakeAck {
+                        session_id,
+                        negotiated_version,
+                        negotiated_codec,
+                        principal_id,
+                        granted_scopes,
+                        manifest_digest,
+                        granted_credits,
+                        ..
+                    },
+                ..
+            }) => {
+                client.tx.add_credits(granted_credits);
+                client.codec = negotiated_codec;
+                client.session_id = Some(session_id.clone());
+                HandshakeAck {
+                    session_id,
+                    negotiated_version,
+                    negotiated_codec,
+                    principal_id,
+                    granted_scopes,
+                    manifest_digest,
+                }
+            }
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::MalformedFrame,
+                    "Expected encrypted HandshakeAck after QuantumClientConfirm",
+                ))
+            }
+        };
+        Ok((client, ack, profile))
+    }
+
+    pub fn quantum_epoch(&self) -> Option<u32> {
+        self.tx.cipher().map(|c| c.epoch())
+    }
+
+    /// Performs forward-secret AEAD session key rotation mid-connection over encrypted transport.
+    pub fn rekey_quantum(&mut self) -> UepResult<u32> {
+        let next_epoch = self
+            .tx
+            .cipher()
+            .map(|c| c.epoch() + 1)
+            .ok_or_else(|| UepError::new(ErrorCode::Unauthenticated, "No active Quantum Guard session"))?;
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::QuantumRekey { next_epoch },
+            },
+            self.codec,
+        )?;
+        if let Some(c) = self.tx.cipher_mut() {
+            let rotated = c.rekey(true)?;
+            if rotated != next_epoch {
+                return Err(UepError::new(
+                    ErrorCode::CryptographicError,
+                    "Client rekey epoch mismatch",
+                ));
+            }
+        }
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::QuantumRekey { next_epoch: ack_ep },
+                ..
+            }) if ack_ep == next_epoch => Ok(ack_ep),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Unexpected response during QuantumRekey",
+            )),
+        }
     }
 
     fn next_corr(&self) -> u64 {

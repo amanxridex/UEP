@@ -120,3 +120,54 @@ This document records the foundational architectural decisions for the **Univers
 - **Status:** Accepted
 - **Decision:** Phase 1 benchmarks must report **measured local metrics** (instruction byte sizes, token-proxy / whitespace & BPE-style counts, parse latency, DAG execution latency, parallel speedup, memory/payload framing sizes vs. equivalent JSON-RPC MCP and JS Code Mode payloads) using reproducible harnesses.
 - **Guardrail:** Targets (e.g., "99% reduction") are never reported as measured results; cross-LLM token counts are explicitly labeled with the exact tokenization/measurement method used.
+
+---
+
+## ADR-011: Post-Quantum Cryptographic Agility via Versioned Security Profiles (`UEP Quantum Guard`)
+
+- **Status:** Accepted
+- **Context:** Classical `X25519`/`Ed25519` authentication and key exchange are broken by Shor's algorithm, while Harvest-Now-Decrypt-Later (HNDL) threatens recorded UEP transcripts and persistent dataset references today. Conversely, relying on a single hardcoded PQ algorithm prevents rapid migration if cryptanalytic advances occur.
+- **Decision:** Introduce `SecurityProfile` agility in `uep-core::quantum`:
+  - `PqStandard` (`ML-KEM-768` + `ML-DSA-65` + `AES-256-GCM` + `SHA-384` / `HKDF-SHA384`).
+  - `PqHighAssurance` (`ML-KEM-1024` + `ML-DSA-87` / optional `SLH-DSA` + `AES-256-GCM` + `SHA-512` / `SHAKE256` / `HKDF-SHA512`).
+  - `PqHybrid` (`X25519 + ML-KEM-768` dual KEM + `Ed25519 + ML-DSA-65` dual signature + `AES-256-GCM` + `SHA-384`).
+  - `ClassicalBaseline` (`X25519` + `Ed25519` + `AES-256-GCM` + `SHA-384`) — restricted exclusively to non-PQ policy comparisons and benchmarks; **strictly forbidden** (`DowngradeRejected`) when PQ policy is active.
+  - `ResearchExperimental` — isolated module gate for Track B privacy experiments.
+- **Rationale:** Combines NIST FIPS 203/204/205 pure-Rust implementations from RustCrypto with downgrade-resistant profile negotiation and zero custom cryptographic primitives.
+
+---
+
+## ADR-012: Deterministic Epoch-Counter Nonces & Forward-Secret Session Ratcheting
+
+- **Status:** Accepted
+- **Context:** AES-256-GCM suffers catastrophic confidentiality and integrity failure (`Joux` GHASH key recovery) if a 96-bit `(key, nonce)` pair is ever repeated.
+- **Decision:** Construct AES-256-GCM session nonces deterministically from `[epoch: u32 BE || seq: u64 BE]` with explicit overflow guards forcing rekey or teardown before exhaustion, and implement forward-secret `Rekey` ratcheting that advances `epoch`, derives fresh directional traffic keys via `HKDF`, resets `seq = 0`, and wipes prior keys using `zeroize::ZeroizeOnDrop`.
+- **Rationale:** Eliminates birthday-bound collision risk of random 96-bit nonces at high wire throughput and bounds key compromise blast radius across epochs.
+
+---
+
+## ADR-013: Cryptographic Execution Authority Binding Compiled Plan Digests
+
+- **Status:** Accepted
+- **Context:** Even with encrypted transport, a compromised client proxy or prompt-injected payload could alter the compiled DAG or widen capability permissions unless the exact execution plan is bound to signed authorization metadata.
+- **Decision:** Define `ExecutionAuthority` signed by a trusted `ML-DSA-65/87` (or `SLH-DSA` / hybrid) authority key over canonical length-prefixed fields binding `request_id`, `client_id`, `tenant_id`, `plan_digest` (SHA-384 of canonical parsed UEP AST), `authorized_providers`, `permitted_capabilities`, `allow_read`/`allow_write` flags, `data_scopes`, `ref_scopes`, `budget`, `requires_approval`, `policy_version`, `issued_at`, `expires_at`, and single-use `replay_nonce`. Both `UepRuntime` and `ProviderServer` independently validate the token before dispatch.
+- **Rationale:** Untrusted model text or tampered transport requests cannot expand capability scope, switch read-only plans to writes, bypass budgets, or replay write operations.
+
+---
+
+## ADR-014: Encrypted-at-Rest Persistent References & Verifiable Merkle Execution Receipts
+
+- **Status:** Accepted
+- **Context:** Large datasets retained across steps via `@ref(...)` can expose sensitive tenant data in runtime heap/disk stores, while audit logs need compact cryptographic verification.
+- **Decision:**
+  1. Encrypt stored reference payloads at rest using `AES-256-GCM` under tenant-isolated, HKDF-rotatable keys (`RefEncryptionKey`), paired with domain-separated SHA-384 snapshot/provenance commitments that prevent cross-tenant reuse and reference substitution.
+  2. Emit ML-DSA signed `ExecutionReceipt` attestations containing canonical SHA-384/512 commitments to plan digest, capability IDs/versions, auth decision, inputs, outputs, provider identity, outcome, resource usage, timestamps, and policy version, aggregated in a domain-tagged (`0x00`/`0x01`) SHA-384 Merkle log.
+- **Guardrail:** Explicitly document that receipts prove attestation origin and audit log integrity—**not** external computational correctness of remote third-party providers.
+
+---
+
+## ADR-015: Hybrid Formal Verification Strategy (TLA+ Specification + Exhaustive Rust State-Space Prover)
+
+- **Status:** Accepted
+- **Decision:** Specify the core protocol state machine and 10 safety invariants formally in TLA+ (`formal/UEPQuantumGuard.tla`) AND pair it with an automated, deterministic exhaustive finite-state & symbolic property verifier inside `crates/uep-core/tests/formal_invariants.rs` that runs in standard CI (`cargo test`) without requiring external proprietary provers.
+- **Rationale:** Ensures formal invariants are continuously machine-checked on every code change under explicitly documented cryptographic assumptions.

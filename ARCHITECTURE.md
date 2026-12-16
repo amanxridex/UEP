@@ -67,19 +67,29 @@ UEP/
 │   │       ├── planner.rs      # Execution Graph (DAG) builder & wave scheduler
 │   │       ├── security.rs     # Principal identity, scopes, PermissionEngine
 │   │       ├── budget.rs       # Atomic BudgetController (ops, ms, rows, bytes, tokens)
-│   │       ├── refs.rs         # Secure ReferenceManager (TTL, owner, scope taint, LRU)
+│   │       ├── refs.rs         # Secure ReferenceManager (AES-256-GCM optional, TTL, owner, scope taint, LRU)
+│   │       ├── quantum.rs      # UEP Quantum Guard: PQ agility, ML-KEM/ML-DSA/SLH-DSA, AEAD & Handshake
+│   │       ├── authority.rs    # Cryptographic Execution Authority binding AST SHA-384 plan digests
+│   │       ├── receipts.rs     # Signed ExecutionReceipt attestations & SHA-384 MerkleAuditLog
+│   │       ├── experimental_privacy.rs # Isolated Research Track B (SHAKE256 commitments + DP)
 │   │       ├── transforms.rs   # Deterministic pipe/join/compare engine
-│   │       └── runtime.rs      # Top-level UepRuntime orchestrator & parallel executor
-│   ├── uep-providers/          # Native test providers for Phase 1 validation
+│   │       └── runtime.rs      # Top-level UepRuntime orchestrator, Quantum Guard verifier & executor
+│   ├── uep-transport/          # Framed TCP/IPC network transport + Quantum Guard TCP sessions
+│   │   └── src/
+│   │       └── lib.rs
+│   ├── uep-providers/          # Native test providers for validation
 │   │   └── src/
 │   │       ├── lib.rs
 │   │       ├── memdb.rs        # In-memory database provider
 │   │       ├── fs.rs           # Sandboxed local directory provider
 │   │       ├── dataset.rs      # Structured dataset provider
 │   │       └── math.rs         # Mathematical & statistical aggregation provider
-│   └── uep-cli/                # CLI demonstration & reproducible benchmark runner
+│   └── uep-cli/                # CLI demonstration & reproducible benchmark runner (`bench`, `bench-p2`, `bench-pqc`)
 │       └── src/
 │           └── main.rs
+├── formal/
+│   ├── UEPQuantumGuard.tla     # TLA+ specification of the 10 mandatory safety invariants
+│   └── UEPQuantumGuard.cfg
 └── tests / examples / docs
 ```
 
@@ -117,6 +127,7 @@ UEP/
 3. Subsequent requests pass the `RefHandle` into `| filter(...)`, `| agg(...)`, `join(...)`, `compare(...)`, or `drop(...)`.
 4. `ReferenceManager` validates `principal_id`, `expires_at`, and `inherited_scopes` on every access.
 
-### Step 5: Result Encoding
+### Step 5: Result Encoding & Verifiable Receipts
 1. Final return values are bounded by `budget.rows`, `budget.bytes`, and `budget.tokens`.
-2. `ResultEncoder` formats the response envelope into UCTF (compact text), UBF (binary TLV), or diagnostic JSON, attaching execution metrics (`ops_executed`, `waves`, `elapsed_ms`, `bytes_out`, `approx_tokens`).
+2. `ResultEncoder` formats the response envelope into UCTF (compact text), UBFv2 (columnar binary TLV), or diagnostic JSON, attaching execution metrics (`ops_executed`, `waves`, `elapsed_ms`, `bytes_out`, `approx_tokens`).
+3. Under Quantum Guard execution (`execute_with_quantum_guard`), `UepRuntime` verifies the signed `ExecutionAuthority` AST digest prior to execution, signs an `ExecutionReceipt`, and appends it to the domain-tagged `SHA-384` `MerkleAuditLog`.

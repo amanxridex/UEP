@@ -19,6 +19,7 @@ UEP replaces tool-driven RPC wrappers (MCP), JSON-RPC/OpenAPI boilerplate, and i
 | **Large Datasets** | Raw payloads enter LLM context | Filtered in JS per call | **CSPRNG `Ref` handles with scope taint, provenance, TTL, lazy plans, & zero-copy scans** |
 | **Wire Format** | JSON-RPC 2.0 text | JSON-RPC + JS text | **Adaptive `UEP\x02` (`UBFv2` columnar/varint/dict/Zlib & `UCTF`)** |
 | **Cost & Resource Bounds** | Implementation-dependent | Implementation-dependent | **First-class `budget` (`tokens`, `ops`, `ms`, `bytes`, `rows`) enforced at runtime** |
+| **Security & Verifiability** | Optional OAuth / transport TLS | Host isolate only | **UEP Quantum Guard: FIPS 203/204/205 PQ transport, plan-bound CEA, encrypted refs, & Merkle receipts** |
 
 ---
 
@@ -99,20 +100,38 @@ return { ref_handle: saved, summary: report }
 
 ---
 
+## UEP Quantum Guard (Phase 2 Security Addendum)
+
+> **Security Note:** Security profile names (`PqStandard`, `PqHybrid`, `PqHighAssurance`) describe internal protocol configurations over NIST-standardized algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`, `AES-256-GCM`, `SHA-384/512`, `SHAKE256`). They do not imply external certifications; independent third-party cryptographic review is required before production deployment.
+
+1. **Post-Quantum Agility & UEP Quantum Handshake (`uep-core::quantum`, `uep-transport`)**
+   - Mutual authentication & forward-secret key establishment via FIPS 203 (`ML-KEM-768/1024`), FIPS 204 (`ML-DSA-65/87`), FIPS 205 (`SLH-DSA`), optional hybrid `X25519 + ML-KEM-768` / `Ed25519 + ML-DSA-65`, and `HKDF-SHA384/512`.
+   - Strict `SecurityProfile` downgrade rejection (`DowngradeRejected`), emergency algorithm revocation, deterministic `[epoch || seq]` `AES-256-GCM` nonces, `ZeroizeOnDrop` key hygiene, and mid-session epoch `rekey()` rotation over TCP.
+2. **Cryptographic Execution Authority (`uep-core::authority`)**
+   - Signs `ExecutionAuthority` tokens binding client/tenant identity, canonical `SHA-384` parsed AST `plan_digest`, authorized providers/capabilities, explicit `read`/`write` separation, data/ref scopes, budget limits, expiry, policy version, and single-use write replay nonces—enforced independently by runtime and providers.
+3. **Encrypted Persistent References & Verifiable Receipts (`uep-core::refs`, `uep-core::receipts`)**
+   - `ReferencePolicy::quantum_protected()` encrypts stored reference payloads at rest using `AES-256-GCM` with per-tenant HKDF subkeys, key rotation (`rotate_master_key`), and `SHA-384` snapshot commitments.
+   - Emits post-quantum signed `ExecutionReceipt` attestations with input/output commitments aggregated in domain-tagged (`0x00`/`0x01`) `SHA-384` `MerkleAuditLog` trees.
+4. **Formal Verification & Adversarial Suite**
+   - Formal TLA+ safety specification ([formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla)) paired with an automated exhaustive state-space + runtime correspondence verifier ([formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs)) validating 10 mandatory security invariants, plus adversarial regression tests ([quantum_adversarial_tests.rs](crates/uep-core/tests/quantum_adversarial_tests.rs)).
+
+---
+
 ## Repository Structure
 
 ```text
 UEP/
 ├── crates/
-│   ├── uep-core/         # Compiler, optimiser, DAG planner, ready-queue runtime, refs, security, UBFv2/UCTF
-│   ├── uep-providers/    # Native Phase 1/2 providers: memdb, sandboxed fs, ds (datasets), math
-│   ├── uep-transport/    # FrameTransport, TCP transport, RegistryServer, ProviderServer, RuntimeServer, Client
-│   └── uep-cli/          # CLI runner, local demo, 5-process net-demo, and reproducible benchmark suites
+│   ├── uep-core/         # Compiler, optimiser, DAG, runtime, refs, UBFv2/UCTF, Quantum Guard (quantum, authority, receipts)
+│   ├── uep-providers/    # Native providers: memdb, sandboxed fs, ds (datasets), math
+│   ├── uep-transport/    # FrameTransport, TCP transport + QuantumGuard TCP sessions, Registry/Provider/Runtime/Client
+│   └── uep-cli/          # CLI runner, demo, net-demo, and benchmarks (bench, bench-p2, bench-pqc)
+├── formal/               # TLA+ safety model (UEPQuantumGuard.tla / UEPQuantumGuard.cfg)
 ├── clients/
 │   └── python/           # Independent stdlib Python 3 UEP client & live conformance runner
 ├── conformance/          # Language-agnostic wire vectors and script conformance fixtures (vectors.json)
 ├── examples/             # Example UEP v0.1 scripts
-└── *.md                  # Full architecture, audit, specification, grammar, encoding, & benchmark docs
+└── *.md                  # Architecture, spec, quantum security, cryptography, formal verification & benchmarks docs
 ```
 
 ---
@@ -126,7 +145,7 @@ UEP/
 ### Build & Run Tests
 
 ```bash
-# Run all 30 Rust tests (core, audit regressions, conformance, fuzz/property, providers, network)
+# Run all 39 Rust tests (core, audit regressions, formal invariants, adversarial PQC, conformance, fuzz, providers, network)
 cargo test --workspace
 
 # Run local single-process demonstration
@@ -154,6 +173,9 @@ cargo run -p uep-cli --release -- bench
 
 # Phase 2 scale benchmarks (100k discovery, UBFv2 vs CBOR/JSON, 1M refs, TCP p50/p95/p99)
 cargo run -p uep-cli --release -- bench-p2
+
+# UEP Quantum Guard security & post-quantum cryptographic benchmarks
+cargo run -p uep-cli --release -- bench-pqc
 ```
 
 ---
@@ -167,6 +189,10 @@ All metrics below are directly measured locally via `uep-cli bench-p2` (detailed
   - `JSON`: `322,222 B` | `CBOR`: `219,720 B` | `UCTF`: `162,261 B` | `UBFv1`: `163,428 B` | **`UBFv2`: `18,974 B`** | **`UBFv2 + Zlib`: `9,225 B`**.
 - **Reference Intelligence (`1,000,000` records):** Stored in `44.75 ms` (`105.14 MiB` retained); zero-copy selective `filter + limit(50)` completed in `0.20 ms` (`240 B` wire output).
 - **Sustained Cross-Process TCP Throughput:** `200` requests across `8` concurrent client sockets completed in `140.50 ms` (`1,423 req/s`, `0` errors; `p50 = 5.60 ms`, `p95 = 6.83 ms`, `p99 = 7.83 ms`).
+- **UEP Quantum Guard (`bench-pqc`):**
+  - `ML-KEM-768` roundtrip `p50 = 54.8 µs` (vs `X25519` `142.9 µs`); `PqHybrid` handshake `p50 = 3.61 ms` (`13,360 B`), `AES-256-GCM` 4 KiB frame seal `p50 = 2.9 µs`.
+  - Session reuse over TCP `PqHybrid`: `p50 = 0.09 ms` (`p95 = 0.15 ms`, `p99 = 0.22 ms`) vs `17.64 ms` fresh handshake per request; **0 bytes** of cryptographic keys or receipts enter LLM context.
+  - See [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) for complete PQC primitive, Execution Authority, Merkle receipt, and encrypted reference metrics.
 
 ---
 
@@ -185,7 +211,13 @@ All metrics below are directly measured locally via `uep-cli bench-p2` (detailed
 | [CONFORMANCE.md](CONFORMANCE.md) | Cross-language conformance suite & Python client |
 | [AUDIT.md](AUDIT.md) | Phase 1 engineering audit findings & verified remediations |
 | [SECURITY.md](SECURITY.md) & [THREAT_MODEL.md](THREAT_MODEL.md) | Threat model, HMAC/CSPRNG controls, & trust boundaries |
-| [BENCHMARKS.md](BENCHMARKS.md) | Full benchmark methodology, results, & scope caveats |
+| [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) & [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) | UEP Quantum Guard architecture, FIPS 203/204/205 profiles, & handshake |
+| [MATHEMATICAL_FOUNDATIONS.md](MATHEMATICAL_FOUNDATIONS.md) | First-principles LWE/MLWE/MSIS, Shor/Grover, HKDF, AEAD, & Merkle math |
+| [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md) | Cryptographic Execution Authority binding SHA-384 AST plan digests |
+| [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) | Signed Execution Receipts & domain-tagged SHA-384 Merkle audit logs |
+| [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) & [UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) | Formal TLA+ model & exhaustive verifier for 10 mandatory safety invariants |
+| [QUANTUM_RESEARCH.md](QUANTUM_RESEARCH.md) | Physical quantum track (QKD/QRNG) & isolated experimental privacy research |
+| [BENCHMARKS.md](BENCHMARKS.md) & [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) | Core & Quantum Guard benchmark methodology, p50/p95/p99 results, & caveats |
 | [DECISIONS.md](DECISIONS.md) | Architectural Decision Records (ADRs) |
 | [CONTEXT.md](CONTEXT.md) | Background research and design evolution |
 | [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md) | Phased roadmap and release history |

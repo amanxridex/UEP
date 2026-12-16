@@ -153,6 +153,9 @@ Every registered capability declares:
 | `UEP-E300` | `Unauthenticated` | No | Missing or invalid principal credential |
 | `UEP-E301` | `PermissionDenied` | No | Missing required capability or ref scope |
 | `UEP-E302` | `ReferenceNotFound` | No | Unknown, expired, or dropped reference |
+| `UEP-E303` | `DowngradeRejected` | No | Peer/policy security profile below required minimum |
+| `UEP-E304` | `CryptographicError` | No | Signature, AEAD, KEM, or key-schedule validation failure |
+| `UEP-E305` | `ReplayDetected` | No | Replayed handshake nonce, AEAD sequence, or write nonce |
 | `UEP-E401` | `BudgetExceeded` | No | Exceeded `ops`, `rows`, `bytes`, or `tokens` budget |
 | `UEP-E402` | `Cancelled` | Yes | Execution cancelled by client/runtime |
 | `UEP-E403` | `Timeout` | Yes | Exceeded `ms` execution time budget |
@@ -176,3 +179,14 @@ Every registered capability declares:
 - **Idempotency & Retries:**
   - Read-only operations and `idempotent=true` capabilities may be safely retried on transient failures (`UEP-E500` with `retryable=true`, `UEP-E403`).
   - Mutating (`write`) requests supplying an `idempotency_key` are deduplicated within the session idempotency cache so retries return the original `ExecuteResponse` without re-applying side effects.
+
+---
+
+## 12. UEP Quantum Guard Protocol Extensions (`v0.2-pq`)
+
+See [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md), [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md), [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md), and [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) for normative specifications covering:
+
+- **Wire Frames:** `MSG_QUANTUM_HELLO (0x18)`, `MSG_QUANTUM_SERVER_AUTH (0x19)`, `MSG_QUANTUM_CONFIRM (0x1A)`, `MSG_QUANTUM_REKEY (0x1B)`, and `MSG_SEALED_ENVELOPE (0x1C)` (`FLAG_ENCRYPTED = 0x10`).
+- **Mutual Quantum Handshake:** Establishes AES-256-GCM traffic keys via `ML-KEM-768/1024` (or `X25519 + ML-KEM-768`), mutually authenticated via `ML-DSA-65/87`, `SLH-DSA`, or dual hybrid signatures with strict `SecurityProfile` anti-downgrade negotiation and epoch/sequence nonces.
+- **Cryptographic Execution Authority (`ExecutionAuthority`):** Signed plan-digest-bound authorization enforced independently by runtime and providers.
+- **Encrypted References & Merkle Receipts:** Optional AES-256-GCM at-rest reference storage with snapshot commitments plus signed `ExecutionReceipt` records aggregated into `0x00`/`0x01` domain-tagged `SHA-384` Merkle trees.

@@ -1,0 +1,2 @@
+[target.'cfg(all(windows, target_env = "gnu"))']
+rustflags = ["--cfg", "getrandom_backend=\"windows_legacy\""]

@@ -266,3 +266,97 @@ fn test_network_idempotent_retry_and_async_cancel() {
     p_handle.shutdown();
     reg.shutdown();
 }
+
+#[test]
+fn test_quantum_guard_tcp_handshake_downgrade_and_rekey() {
+    use std::collections::BTreeSet;
+    use uep_core::budget::BudgetSpec;
+    use uep_core::quantum::{CryptoPolicy, IdentityKeyPair, SecurityProfile, SignatureScheme};
+    use uep_transport::QuantumGuardServerConfig;
+
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into()],
+            vec![
+                vec![Value::Int(1), Value::Text("DE".into())],
+                vec![Value::Int(2), Value::Text("IN".into())],
+            ],
+        ),
+    );
+    let mut rt = UepRuntime::new(ReferencePolicy::quantum_protected());
+    rt.register_provider(memdb).unwrap();
+    let rt = Arc::new(rt);
+
+    let srv_id = IdentityKeyPair::generate(SignatureScheme::HybridEd25519MlDsa65).unwrap();
+    let cli_id = IdentityKeyPair::generate(SignatureScheme::HybridEd25519MlDsa65).unwrap();
+    let mut trusted_srv = BTreeSet::new();
+    trusted_srv.insert(srv_id.public_key().fingerprint());
+
+    let qcfg = Arc::new(QuantumGuardServerConfig::new(
+        "runtime-q1",
+        srv_id,
+        CryptoPolicy::pq_default(),
+    ));
+    qcfg.register_trusted_client(
+        cli_id.public_key().fingerprint(),
+        Principal {
+            id: "alice".into(),
+            tenant: "t1".into(),
+            scopes: ["memdb:read"].iter().map(|s| s.to_string()).collect(),
+            budget_ceiling: BudgetSpec::default(),
+        },
+    );
+
+    let srv = RuntimeServer::bind_with_quantum_guard("127.0.0.1:0", rt, qcfg).unwrap();
+    let addr = srv.addr().to_string();
+    let srv_handle = srv.spawn();
+
+    // 1. Cleartext Handshake must fail closed with DowngradeRejected
+    let mut cleartext = UepTcpClient::connect(&addr, TransportConfig::default()).unwrap();
+    let err = cleartext
+        .handshake("c1", "dummy-token", CodecKind::UbfV2)
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::DowngradeRejected);
+    let _ = cleartext.close();
+
+    // 2. Mutual Hybrid PQ+Classical Handshake over TCP
+    let (mut qclient, ack, negotiated) = UepTcpClient::connect_quantum(
+        &addr,
+        "alice",
+        "t1",
+        &cli_id,
+        CryptoPolicy::pq_default(),
+        Some(&trusted_srv),
+        TransportConfig::default(),
+    )
+    .unwrap();
+    assert_eq!(negotiated, SecurityProfile::PqHybrid);
+    assert_eq!(qclient.quantum_epoch(), Some(0));
+
+    // 3. Execute UEP query over AES-256-GCM encrypted wire stream
+    let resp = qclient
+        .execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read memdb.query(table="users") | filter(country == "IN")"#,
+        ))
+        .unwrap();
+    assert_eq!(resp.status, ExecutionStatus::Completed);
+    assert_eq!(resp.value.unwrap().row_count(), 1);
+
+    // 4. Mid-session key rotation (forward secrecy epoch advance)
+    assert_eq!(qclient.rekey_quantum().unwrap(), 1);
+    assert_eq!(qclient.quantum_epoch(), Some(1));
+
+    let resp2 = qclient
+        .execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read memdb.query(table="users") | count()"#,
+        ))
+        .unwrap();
+    assert_eq!(resp2.value, Some(Value::Int(2)));
+
+    let _ = qclient.close();
+    srv_handle.shutdown();
+}

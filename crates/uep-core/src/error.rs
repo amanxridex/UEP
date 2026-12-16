@@ -32,6 +32,9 @@ pub enum ErrorCode {
     Unauthenticated,
     PermissionDenied,
     ReferenceNotFound,
+    DowngradeRejected,
+    CryptographicError,
+    ReplayDetected,
     BudgetExceeded,
     Cancelled,
     Timeout,
@@ -51,6 +54,9 @@ impl ErrorCode {
             Self::Unauthenticated => "UEP-E300",
             Self::PermissionDenied => "UEP-E301",
             Self::ReferenceNotFound => "UEP-E302",
+            Self::DowngradeRejected => "UEP-E303",
+            Self::CryptographicError => "UEP-E304",
+            Self::ReplayDetected => "UEP-E305",
             Self::BudgetExceeded => "UEP-E401",
             Self::Cancelled => "UEP-E402",
             Self::Timeout => "UEP-E403",
@@ -63,7 +69,12 @@ impl ErrorCode {
         match self {
             Self::MalformedFrame | Self::UnsupportedVersion => "protocol",
             Self::LexError | Self::ParseError | Self::TypeError | Self::ValidationError => "compile",
-            Self::Unauthenticated | Self::PermissionDenied | Self::ReferenceNotFound => "security",
+            Self::Unauthenticated
+            | Self::PermissionDenied
+            | Self::ReferenceNotFound
+            | Self::DowngradeRejected
+            | Self::CryptographicError
+            | Self::ReplayDetected => "security",
             Self::BudgetExceeded | Self::Cancelled | Self::Timeout => "budget",
             Self::ProviderError | Self::SandboxViolation => "provider",
         }

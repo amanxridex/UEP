@@ -6,6 +6,7 @@ use std::sync::{mpsc, Arc, RwLock};
 use std::thread;
 
 use crate::ast::*;
+use crate::authority::{canonical_plan_digest, inspect_program_requirements, ExecutionAuthority};
 use crate::budget::BudgetController;
 use crate::capability::{
     CapabilityRegistry, DisclosureLevel, ProgressiveCapability, Provider,
@@ -14,6 +15,11 @@ use crate::error::{ErrorCode, UepError, UepResult};
 use crate::parser::parse_program;
 use crate::planner::{ExecutionPlan, Planner};
 use crate::protocol::*;
+use crate::quantum::{current_unix_secs, IdentityKeyPair, IdentityPublicKey, ReplayCache};
+use crate::receipts::{
+    commit_inputs, commit_output, AuthDecision, ExecutionReceipt, MerkleAuditLog, ReceiptIssueSpec,
+    ReceiptOutcome, ReceiptResources,
+};
 use crate::refs::{ReferenceManager, ReferencePolicy};
 use crate::security::{AuditLogger, Principal, RateLimiter, TokenAuthority};
 use crate::transforms::{
@@ -259,6 +265,257 @@ impl UepRuntime {
 
     pub fn refs_active_count(&self) -> usize {
         self.refs.active_count()
+    }
+
+    /// Registers a session established via an out-of-band UEP Quantum Handshake
+    /// and returns the caller-scoped manifest digest.
+    pub fn register_quantum_session(
+        &self,
+        session_id: String,
+        principal: Principal,
+        codec: CodecKind,
+    ) -> UepResult<String> {
+        let pid = principal.id.clone();
+        let tenant = principal.tenant.clone();
+        let manifest_digest = self
+            .registry
+            .read()
+            .map(|r| r.scoped_digest(&principal))
+            .unwrap_or_default();
+        if let Ok(mut guard) = self.sessions.write() {
+            guard.insert(
+                session_id.clone(),
+                Session {
+                    id: session_id.clone(),
+                    principal,
+                    _codec: codec,
+                },
+            );
+        }
+        self.audit
+            .record(&pid, &tenant, "quantum_handshake", &session_id, "ok");
+        Ok(manifest_digest)
+    }
+
+    /// Executes an authorized request under full Quantum Guard enforcement:
+    /// verifies the PQ-signed `ExecutionAuthority` against the parsed AST digest,
+    /// provider namespaces, capabilities, R/W effects, data/ref scopes, budget ceiling,
+    /// and replay nonce, executes the workflow, emits an ML-DSA signed `ExecutionReceipt`,
+    /// and appends the verified receipt into `audit_log`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn execute_with_quantum_guard(
+        &self,
+        req: ExecuteRequest,
+        authority: &ExecutionAuthority,
+        trusted_authority_key: &IdentityPublicKey,
+        receipt_signer: &IdentityKeyPair,
+        min_policy_version: u32,
+        replay_cache: &mut ReplayCache,
+        audit_log: &mut MerkleAuditLog,
+    ) -> (ExecuteResponse, UepResult<ExecutionReceipt>) {
+        let started_ms = current_unix_secs() * 1000;
+        let exec_id = format!("qexec_{}", self.seq.fetch_add(1, Ordering::Relaxed));
+
+        let session = match self.get_session(&req.session_id) {
+            Ok(s) => s,
+            Err(err) => {
+                let resp = failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+                let dummy_digest = [0u8; 48];
+                let r = Self::build_receipt(
+                    &resp,
+                    &req,
+                    dummy_digest,
+                    Vec::new(),
+                    AuthDecision::Denied,
+                    Some(authority.authority_digest()),
+                    min_policy_version,
+                    started_ms,
+                    receipt_signer,
+                    audit_log,
+                );
+                return (resp, r);
+            }
+        };
+
+        let program = match parse_program(&req.script) {
+            Ok(p) => p,
+            Err(err) => {
+                let resp = failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+                let r = Self::build_receipt(
+                    &resp,
+                    &req,
+                    authority.plan_digest,
+                    Vec::new(),
+                    AuthDecision::Denied,
+                    Some(authority.authority_digest()),
+                    min_policy_version,
+                    started_ms,
+                    receipt_signer,
+                    audit_log,
+                );
+                return (resp, r);
+            }
+        };
+
+        let plan_digest = canonical_plan_digest(&program);
+        let requested_budget = match (&req.budget_override, &program.budget) {
+            (Some(ov), Some(ast_b)) => session
+                .principal
+                .budget_ceiling
+                .clamp_min(ov)
+                .apply_ast(ast_b),
+            (Some(ov), None) => session.principal.budget_ceiling.clamp_min(ov),
+            (None, Some(ast_b)) => session.principal.budget_ceiling.apply_ast(ast_b),
+            (None, None) => session.principal.budget_ceiling,
+        };
+
+        let reg_guard = match self.registry.read() {
+            Ok(g) => g,
+            Err(_) => {
+                let err = UepError::new(ErrorCode::ProviderError, "Registry lock poisoned");
+                let resp = failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+                let r = Self::build_receipt(
+                    &resp,
+                    &req,
+                    plan_digest,
+                    Vec::new(),
+                    AuthDecision::Denied,
+                    Some(authority.authority_digest()),
+                    min_policy_version,
+                    started_ms,
+                    receipt_signer,
+                    audit_log,
+                );
+                return (resp, r);
+            }
+        };
+
+        let (invocations, _) = inspect_program_requirements(&program);
+        let mut cap_specs = Vec::new();
+        let mut provider_ids = Vec::new();
+        for inv in &invocations {
+            if let Some(spec) = reg_guard.get_spec(&inv.cap_id) {
+                cap_specs.push(spec.clone());
+                provider_ids.push(inv.provider_ns.clone());
+            }
+        }
+
+        let auth_res = authority.verify_for_program(
+            trusted_authority_key,
+            min_policy_version,
+            &session.principal.id,
+            &session.principal.tenant,
+            &program,
+            |cap_id| {
+                reg_guard
+                    .get_spec(cap_id)
+                    .map(|c| c.required_scope.clone())
+                    .filter(|s| !s.is_empty())
+                    .into_iter()
+                    .collect()
+            },
+            &requested_budget,
+            Some(replay_cache),
+        );
+        drop(reg_guard);
+
+        if let Err(err) = auth_res {
+            self.audit.record(
+                &session.principal.id,
+                &session.principal.tenant,
+                "quantum_execute",
+                &req.request_id,
+                "authority_denied",
+            );
+            let resp = failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+            let r = Self::build_receipt(
+                &resp,
+                &req,
+                plan_digest,
+                ExecutionReceipt::attest_capabilities(&cap_specs, &provider_ids),
+                AuthDecision::Denied,
+                Some(authority.authority_digest()),
+                min_policy_version,
+                started_ms,
+                receipt_signer,
+                audit_log,
+            );
+            return (resp, r);
+        }
+
+        let resp = self.execute(req.clone());
+        let r = Self::build_receipt(
+            &resp,
+            &req,
+            plan_digest,
+            ExecutionReceipt::attest_capabilities(&cap_specs, &provider_ids),
+            AuthDecision::Allowed,
+            Some(authority.authority_digest()),
+            min_policy_version,
+            started_ms,
+            receipt_signer,
+            audit_log,
+        );
+        (resp, r)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_receipt(
+        resp: &ExecuteResponse,
+        req: &ExecuteRequest,
+        plan_digest: [u8; 48],
+        capabilities_used: Vec<crate::receipts::CapabilityAttestation>,
+        authorization_decision: AuthDecision,
+        authority_digest: Option<[u8; 48]>,
+        policy_version: u32,
+        started_at_ms: u64,
+        receipt_signer: &IdentityKeyPair,
+        audit_log: &mut MerkleAuditLog,
+    ) -> UepResult<ExecutionReceipt> {
+        let in_commit = commit_inputs(&req.inputs)?;
+        let out_commit = commit_output(resp.value.as_ref(), resp.error.as_ref())?;
+        let provider_identities: Vec<String> = capabilities_used
+            .iter()
+            .map(|c| c.provider_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let outcome = match resp.status {
+            ExecutionStatus::Completed => ReceiptOutcome::Succeeded,
+            ExecutionStatus::Accepted => ReceiptOutcome::Partial,
+            ExecutionStatus::Failed | ExecutionStatus::Cancelled => ReceiptOutcome::Failed,
+        };
+        let completed_at_ms = current_unix_secs() * 1000;
+        let receipt = ExecutionReceipt::issue(
+            ReceiptIssueSpec {
+                execution_id: resp.execution_id.clone(),
+                request_id: resp.request_id.clone(),
+                plan_digest,
+                capabilities_used,
+                authorization_decision,
+                authority_digest,
+                input_commitment: in_commit,
+                output_commitment: out_commit,
+                provider_identities,
+                outcome,
+                error_code: resp.error.as_ref().map(|e| e.code.as_str().to_string()),
+                resources: ReceiptResources {
+                    ops_executed: resp.metrics.ops_executed,
+                    elapsed_ms: resp.metrics.elapsed_ms,
+                    input_bytes: req.script.len() as u64,
+                    output_bytes: resp.metrics.bytes_out as u64,
+                    approx_output_tokens: resp.metrics.approx_tokens as u64,
+                    refs_created: resp.created_refs.len() as u32,
+                },
+                policy_version,
+                started_at_ms,
+                completed_at_ms,
+            },
+            receipt_signer,
+        )?;
+        let signer_pk = receipt_signer.public_key();
+        audit_log.append_verified(&receipt, &signer_pk)?;
+        Ok(receipt)
     }
 
     /// Executes a UEP script synchronously (or spawns async execution when `async_mode=true`).
@@ -1139,6 +1396,9 @@ fn is_catchable(err: &UepError) -> bool {
         err.code,
         ErrorCode::Unauthenticated
             | ErrorCode::PermissionDenied
+            | ErrorCode::DowngradeRejected
+            | ErrorCode::CryptographicError
+            | ErrorCode::ReplayDetected
             | ErrorCode::BudgetExceeded
             | ErrorCode::Cancelled
             | ErrorCode::Timeout

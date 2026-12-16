@@ -13,6 +13,7 @@ use crate::budget::BudgetSpec;
 use crate::capability::{CapabilitySpec, DisclosureLevel, ParamSpec, ProgressiveCapability};
 use crate::error::{ErrorCode, UepError, UepResult};
 use crate::protocol::{CodecKind, ExecutionMetrics, ExecutionStatus};
+use crate::quantum::SessionCipher;
 use crate::value::{RefHandle, TableData, UepType, Value};
 
 pub const WIRE_MAGIC_V2: &[u8; 4] = b"UEP\x02";
@@ -25,6 +26,7 @@ pub const MODE_UBF_V2: u8 = 0x00;
 pub const MODE_UCTF: u8 = 0x01;
 pub const FLAG_COMPRESSED: u8 = 0x04;
 pub const FLAG_STREAM: u8 = 0x08;
+pub const FLAG_ENCRYPTED: u8 = 0x10;
 
 // Wire message type tags
 pub const MSG_HANDSHAKE: u8 = 0x01;
@@ -50,6 +52,11 @@ pub const MSG_PONG: u8 = 0x14;
 pub const MSG_CLOSE: u8 = 0x15;
 pub const MSG_REGISTRY_SYNC: u8 = 0x16;
 pub const MSG_REGISTRY_SYNC_RESP: u8 = 0x17;
+pub const MSG_QUANTUM_HELLO: u8 = 0x18;
+pub const MSG_QUANTUM_SERVER_AUTH: u8 = 0x19;
+pub const MSG_QUANTUM_CONFIRM: u8 = 0x1A;
+pub const MSG_QUANTUM_REKEY: u8 = 0x1B;
+pub const MSG_SEALED_ENVELOPE: u8 = 0x1C;
 pub const MSG_ERROR: u8 = 0xFF;
 
 // Value tags in UBFv2
@@ -222,6 +229,12 @@ pub enum WireMessage {
     Close {
         reason: String,
     },
+    QuantumHello(Vec<u8>),
+    QuantumServerAuth(Vec<u8>),
+    QuantumClientConfirm(Vec<u8>),
+    QuantumRekey {
+        next_epoch: u32,
+    },
     Error {
         error: UepError,
     },
@@ -253,6 +266,10 @@ impl WireMessage {
             Self::Ping { .. } => MSG_PING,
             Self::Pong { .. } => MSG_PONG,
             Self::Close { .. } => MSG_CLOSE,
+            Self::QuantumHello(_) => MSG_QUANTUM_HELLO,
+            Self::QuantumServerAuth(_) => MSG_QUANTUM_SERVER_AUTH,
+            Self::QuantumClientConfirm(_) => MSG_QUANTUM_CONFIRM,
+            Self::QuantumRekey { .. } => MSG_QUANTUM_REKEY,
             Self::Error { .. } => MSG_ERROR,
         }
     }
@@ -420,7 +437,50 @@ pub fn write_frame<W: Write>(
     codec: CodecKind,
     allow_compress: bool,
 ) -> UepResult<usize> {
-    let frame = encode_envelope(env, codec, allow_compress)?;
+    write_maybe_sealed_frame(writer, None, env, codec, allow_compress)
+}
+
+/// Encodes, optionally compresses, and seals a `WireEnvelope` using an active AES-256-GCM
+/// `SessionCipher` into a `FLAG_ENCRYPTED` frame (`MSG_SEALED_ENVELOPE`).
+pub fn encode_sealed_envelope(
+    cipher: &mut SessionCipher,
+    env: &WireEnvelope,
+    codec: CodecKind,
+    allow_compress: bool,
+) -> UepResult<Vec<u8>> {
+    let inner_plain = encode_envelope(env, codec, allow_compress)?;
+    let sealed = cipher.seal(&inner_plain)?;
+    if sealed.len() > MAX_WIRE_FRAME_BYTES {
+        return Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            format!(
+                "Sealed wire frame {} bytes exceeds max {}",
+                sealed.len(),
+                MAX_WIRE_FRAME_BYTES
+            ),
+        ));
+    }
+    let mut frame = Vec::with_capacity(10 + sealed.len());
+    frame.extend_from_slice(WIRE_MAGIC_V2);
+    frame.push(FLAG_ENCRYPTED);
+    frame.push(MSG_SEALED_ENVELOPE);
+    frame.extend_from_slice(&(sealed.len() as u32).to_be_bytes());
+    frame.extend_from_slice(&sealed);
+    Ok(frame)
+}
+
+/// Writes a wire envelope, encrypting with `SessionCipher` if active.
+pub fn write_maybe_sealed_frame<W: Write>(
+    writer: &mut W,
+    cipher: Option<&mut SessionCipher>,
+    env: &WireEnvelope,
+    codec: CodecKind,
+    allow_compress: bool,
+) -> UepResult<usize> {
+    let frame = match cipher {
+        Some(c) => encode_sealed_envelope(c, env, codec, allow_compress)?,
+        None => encode_envelope(env, codec, allow_compress)?,
+    };
     writer.write_all(&frame).map_err(|e| {
         UepError::new(
             ErrorCode::ProviderError,
@@ -434,6 +494,92 @@ pub fn write_frame<W: Write>(
         )
     })?;
     Ok(frame.len())
+}
+
+/// Reads a single wire envelope, enforcing decryption when a `SessionCipher` is active
+/// (preventing cleartext injection after a Quantum Guard handshake).
+pub fn read_maybe_sealed_frame<R: Read>(
+    reader: &mut R,
+    cipher: Option<&mut SessionCipher>,
+) -> UepResult<Option<WireEnvelope>> {
+    let mut hdr = [0u8; 10];
+    match reader.read_exact(&mut hdr) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => {
+            return Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                format!("Transport read header failed: {}", e),
+            ))
+        }
+    }
+    if &hdr[0..4] != WIRE_MAGIC_V2 {
+        return Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            "Invalid UEP wire magic header on stream",
+        ));
+    }
+    let flags = hdr[4];
+    let msg_type = hdr[5];
+    let payload_len = u32::from_be_bytes([hdr[6], hdr[7], hdr[8], hdr[9]]) as usize;
+    if payload_len > MAX_WIRE_FRAME_BYTES {
+        return Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            format!(
+                "Incoming frame length {} exceeds max {}",
+                payload_len, MAX_WIRE_FRAME_BYTES
+            ),
+        ));
+    }
+    let mut full = Vec::with_capacity(10 + payload_len);
+    full.extend_from_slice(&hdr);
+    full.resize(10 + payload_len, 0);
+    reader.read_exact(&mut full[10..]).map_err(|e| {
+        UepError::new(
+            ErrorCode::MalformedFrame,
+            format!("Transport read payload failed: {}", e),
+        )
+    })?;
+
+    match cipher {
+        Some(c) => {
+            if (flags & FLAG_ENCRYPTED) == 0 || msg_type != MSG_SEALED_ENVELOPE {
+                return Err(UepError::new(
+                    ErrorCode::Unauthenticated,
+                    "Cleartext frame rejected on active Quantum Guard encrypted session",
+                ));
+            }
+            let inner = c.open(&full[10..])?;
+            decode_envelope(&inner).map(Some)
+        }
+        None => {
+            if (flags & FLAG_ENCRYPTED) != 0 || msg_type == MSG_SEALED_ENVELOPE {
+                return Err(UepError::new(
+                    ErrorCode::Unauthenticated,
+                    "Encrypted frame received without established SessionCipher",
+                ));
+            }
+            decode_envelope(&full).map(Some)
+        }
+    }
+}
+
+pub fn encode_value_to_vec(val: &Value) -> Vec<u8> {
+    let mut out = Vec::new();
+    encode_value_v2(&mut out, val);
+    out
+}
+
+pub fn decode_value_from_slice(bytes: &[u8]) -> UepResult<Value> {
+    let mut cur = VCursor::new(bytes);
+    let val = decode_value_v2(&mut cur, 0)?;
+    if cur.remaining() != 0 {
+        return Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            "Trailing bytes decoding UBFv2 value",
+        ));
+    }
+    Ok(val)
 }
 
 // ============================================================================
@@ -1116,6 +1262,15 @@ fn encode_body_v2(env: &WireEnvelope) -> UepResult<Vec<u8>> {
         WireMessage::Close { reason } => {
             write_vstr(&mut out, reason);
         }
+        WireMessage::QuantumHello(b)
+        | WireMessage::QuantumServerAuth(b)
+        | WireMessage::QuantumClientConfirm(b) => {
+            write_varuint(&mut out, b.len() as u64);
+            out.extend_from_slice(b);
+        }
+        WireMessage::QuantumRekey { next_epoch } => {
+            write_varuint(&mut out, *next_epoch as u64);
+        }
         WireMessage::Error { error } => {
             write_vstr(&mut out, error.code.as_str());
             write_vstr(&mut out, &error.message);
@@ -1460,6 +1615,21 @@ fn decode_body_v2(msg_type: u8, payload: &[u8]) -> UepResult<WireEnvelope> {
         MSG_CLOSE => WireMessage::Close {
             reason: cur.read_vstr()?,
         },
+        MSG_QUANTUM_HELLO => {
+            let n = cur.read_checked_count(1)?;
+            WireMessage::QuantumHello(cur.read_bytes(n)?.to_vec())
+        }
+        MSG_QUANTUM_SERVER_AUTH => {
+            let n = cur.read_checked_count(1)?;
+            WireMessage::QuantumServerAuth(cur.read_bytes(n)?.to_vec())
+        }
+        MSG_QUANTUM_CONFIRM => {
+            let n = cur.read_checked_count(1)?;
+            WireMessage::QuantumClientConfirm(cur.read_bytes(n)?.to_vec())
+        }
+        MSG_QUANTUM_REKEY => WireMessage::QuantumRekey {
+            next_epoch: cur.read_varuint()? as u32,
+        },
         MSG_ERROR => {
             let code = parse_error_code(&cur.read_vstr()?);
             let message = cur.read_vstr()?;
@@ -1675,6 +1845,9 @@ fn parse_error_code(code: &str) -> ErrorCode {
         "UEP-E300" => ErrorCode::Unauthenticated,
         "UEP-E301" => ErrorCode::PermissionDenied,
         "UEP-E302" => ErrorCode::ReferenceNotFound,
+        "UEP-E303" => ErrorCode::DowngradeRejected,
+        "UEP-E304" => ErrorCode::CryptographicError,
+        "UEP-E305" => ErrorCode::ReplayDetected,
         "UEP-E401" => ErrorCode::BudgetExceeded,
         "UEP-E402" => ErrorCode::Cancelled,
         "UEP-E403" => ErrorCode::Timeout,
