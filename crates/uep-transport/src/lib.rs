@@ -1,6 +1,12 @@
 //! UEP Native Network Transport, Registry Server, Provider Server, Runtime Server, and TCP Client.
 
+pub mod tls;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use tls::{
+    MtlsConnectionPool, MtlsEndpointConfig, MtlsFrameTransport, TransportSecurityReport,
+    UepCertIdentity, UepCertRole,
+};
 use std::io::{BufReader, BufWriter};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -184,10 +190,27 @@ pub struct RegistryServer {
     providers: Arc<RwLock<HashMap<String, RegisteredProviderEndpoint>>>,
     revision: Arc<AtomicU64>,
     running: Arc<AtomicBool>,
+    mtls: Option<Arc<MtlsEndpointConfig>>,
 }
 
 impl RegistryServer {
     pub fn bind(bind_addr: &str, provider_auth: Arc<TokenAuthority>) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, provider_auth, None)
+    }
+
+    pub fn bind_mtls(
+        bind_addr: &str,
+        provider_auth: Arc<TokenAuthority>,
+        mtls: Arc<MtlsEndpointConfig>,
+    ) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, provider_auth, Some(mtls))
+    }
+
+    fn bind_internal(
+        bind_addr: &str,
+        provider_auth: Arc<TokenAuthority>,
+        mtls: Option<Arc<MtlsEndpointConfig>>,
+    ) -> UepResult<Self> {
         let listener = TcpListener::bind(bind_addr).map_err(|e| {
             UepError::new(
                 ErrorCode::ProviderError,
@@ -205,6 +228,7 @@ impl RegistryServer {
             providers: Arc::new(RwLock::new(HashMap::new())),
             revision: Arc::new(AtomicU64::new(0)),
             running: Arc::new(AtomicBool::new(true)),
+            mtls,
         })
     }
 
@@ -224,11 +248,15 @@ impl RegistryServer {
         let providers = self.providers.clone();
         let auth = self.provider_auth.clone();
         let listener = self.listener;
+        let mtls = self.mtls;
 
         let r_flag = running.clone();
         let rev_arc = revision.clone();
         let thread_handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
+            let server_tls_cfg = mtls
+                .as_ref()
+                .and_then(|m| m.build_server_config().ok());
             while r_flag.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((stream, _)) => {
@@ -236,10 +264,39 @@ impl RegistryServer {
                         let rev_clone = rev_arc.clone();
                         let auth_clone = auth.clone();
                         let cfg_clone = cfg.clone();
+                        let mtls_clone = mtls.clone();
+                        let srv_cfg_clone = server_tls_cfg.clone();
                         thread::spawn(move || {
-                            let _ = handle_registry_conn(
-                                stream, &cfg_clone, &auth_clone, &p_clone, &rev_clone,
-                            );
+                            if let (Some(m), Some(sc)) = (mtls_clone, srv_cfg_clone) {
+                                if let Ok(tx) = MtlsFrameTransport::accept_server(
+                                    stream,
+                                    &cfg_clone,
+                                    sc,
+                                    m.revocations.clone(),
+                                    m.require_pq_kx,
+                                ) {
+                                    let peer = tx.peer_identity().cloned();
+                                    let _ = serve_registry_transport(
+                                        tx,
+                                        &auth_clone,
+                                        &p_clone,
+                                        &rev_clone,
+                                        Some(&m.revocations),
+                                        peer.as_ref(),
+                                    );
+                                }
+                            } else {
+                                if let Ok(tx) = TcpFrameTransport::from_stream(stream, &cfg_clone) {
+                                    let _ = serve_registry_transport(
+                                        tx,
+                                        &auth_clone,
+                                        &p_clone,
+                                        &rev_clone,
+                                        None,
+                                        None,
+                                    );
+                                }
+                            }
                         });
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -285,70 +342,130 @@ impl RegistryHandle {
     }
 }
 
-fn handle_registry_conn(
-    stream: TcpStream,
-    cfg: &TransportConfig,
+fn serve_registry_transport<T: FrameTransport>(
+    mut tx: T,
     auth: &TokenAuthority,
     providers: &RwLock<HashMap<String, RegisteredProviderEndpoint>>,
     revision: &AtomicU64,
+    revocations: Option<&Arc<tls::RevocationRegistry>>,
+    peer_id: Option<&UepCertIdentity>,
 ) -> UepResult<()> {
-    let mut tx = TcpFrameTransport::from_stream(stream, cfg)?;
     while let Some(env) = tx.recv_envelope()? {
-        tx.add_credits(1);
         let resp_msg = match env.msg {
             WireMessage::ProviderRegister {
-                provider_id: _,
+                provider_id,
                 namespace,
                 endpoint_addr,
                 auth_token,
                 capabilities,
-            } => match auth.verify_token(&auth_token) {
-                Ok(principal) => {
-                    let required_reg_scope = format!("provider:register:{}", namespace);
-                    if !PermissionEngine::has_scope(&principal, &required_reg_scope)
-                        && !PermissionEngine::has_scope(&principal, "provider:register:*")
-                    {
+            } => {
+                if let Some(pid) = peer_id {
+                    if pid.role != UepCertRole::Provider && pid.role != UepCertRole::Admin {
+                        WireMessage::ProviderRegisterAck {
+                            accepted: false,
+                            registry_revision: revision.load(Ordering::SeqCst),
+                            message: format!("mTLS role {:?} cannot register provider", pid.role),
+                        }
+                    } else if pid.role == UepCertRole::Provider && pid.entity_id != provider_id {
                         WireMessage::ProviderRegisterAck {
                             accepted: false,
                             registry_revision: revision.load(Ordering::SeqCst),
                             message: format!(
-                                "Provider lacks '{}' scope",
-                                required_reg_scope
+                                "Provider mTLS identity '{}' cannot register as '{}'",
+                                pid.entity_id, provider_id
                             ),
                         }
                     } else {
-                        if let Ok(mut guard) = providers.write() {
-                            guard.insert(
-                                namespace.clone(),
-                                RegisteredProviderEndpoint {
-                                    namespace: namespace.clone(),
-                                    endpoint_addr,
-                                    capabilities,
-                                },
-                            );
+                        handle_provider_reg_token(auth, providers, revision, &namespace, &endpoint_addr, &auth_token, capabilities)
+                    }
+                } else {
+                    handle_provider_reg_token(auth, providers, revision, &namespace, &endpoint_addr, &auth_token, capabilities)
+                }
+            }
+            WireMessage::RegistrySync { since_revision: _ } => {
+                if let Some(pid) = peer_id {
+                    if pid.role != UepCertRole::Runtime && pid.role != UepCertRole::Admin {
+                        WireMessage::Error {
+                            error: UepError::new(
+                                ErrorCode::PermissionDenied,
+                                format!("mTLS role {:?} cannot enumerate registry", pid.role),
+                            ),
                         }
-                        let new_rev = revision.fetch_add(1, Ordering::SeqCst) + 1;
-                        WireMessage::ProviderRegisterAck {
-                            accepted: true,
-                            registry_revision: new_rev,
-                            message: format!("Registered namespace '{}'", namespace),
+                    } else {
+                        let list = providers
+                            .read()
+                            .map(|g| g.values().cloned().collect())
+                            .unwrap_or_default();
+                        WireMessage::RegistrySyncResponse {
+                            revision: revision.load(Ordering::SeqCst),
+                            providers: list,
                         }
                     }
+                } else {
+                    let list = providers
+                        .read()
+                        .map(|g| g.values().cloned().collect())
+                        .unwrap_or_default();
+                    WireMessage::RegistrySyncResponse {
+                        revision: revision.load(Ordering::SeqCst),
+                        providers: list,
+                    }
                 }
-                Err(e) => WireMessage::ProviderRegisterAck {
-                    accepted: false,
-                    registry_revision: revision.load(Ordering::SeqCst),
-                    message: e.message,
-                },
-            },
-            WireMessage::RegistrySync { since_revision: _ } => {
-                let list = providers
-                    .read()
-                    .map(|g| g.values().cloned().collect())
-                    .unwrap_or_default();
-                WireMessage::RegistrySyncResponse {
-                    revision: revision.load(Ordering::SeqCst),
-                    providers: list,
+            }
+            WireMessage::ControlRevokeCert { serial_hex, .. } => {
+                match (peer_id, revocations) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin => {
+                        let epoch = rev.revoke_serial(&serial_hex);
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: epoch,
+                            policy_version: rev.min_policy_version(),
+                            detail: format!("Revoked serial {}", serial_hex),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "ControlRevokeCert requires Admin mTLS role",
+                        ),
+                    },
+                }
+            }
+            WireMessage::ControlRotateEpoch { target_policy_version } => {
+                match (peer_id, revocations) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin => {
+                        let epoch = rev.set_min_policy_version(target_policy_version);
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: epoch,
+                            policy_version: rev.min_policy_version(),
+                            detail: "Policy version rotated".into(),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "ControlRotateEpoch requires Admin mTLS role",
+                        ),
+                    },
+                }
+            }
+            WireMessage::ControlHealth => {
+                match (peer_id, revocations) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin || pid.role == UepCertRole::Runtime => {
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: rev.epoch(),
+                            policy_version: rev.min_policy_version(),
+                            detail: "registry_healthy_pq_mtls".into(),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "ControlHealth requires Admin/Runtime mTLS role",
+                        ),
+                    },
                 }
             }
             WireMessage::Ping { nonce } => WireMessage::Pong { nonce },
@@ -369,6 +486,53 @@ fn handle_registry_conn(
         )?;
     }
     Ok(())
+}
+
+fn handle_provider_reg_token(
+    auth: &TokenAuthority,
+    providers: &RwLock<HashMap<String, RegisteredProviderEndpoint>>,
+    revision: &AtomicU64,
+    namespace: &str,
+    endpoint_addr: &str,
+    auth_token: &str,
+    capabilities: Vec<ProviderCapabilityWire>,
+) -> WireMessage {
+    match auth.verify_token(auth_token) {
+        Ok(principal) => {
+            let required_reg_scope = format!("provider:register:{}", namespace);
+            if !PermissionEngine::has_scope(&principal, &required_reg_scope)
+                && !PermissionEngine::has_scope(&principal, "provider:register:*")
+            {
+                WireMessage::ProviderRegisterAck {
+                    accepted: false,
+                    registry_revision: revision.load(Ordering::SeqCst),
+                    message: format!("Provider lacks '{}' scope", required_reg_scope),
+                }
+            } else {
+                if let Ok(mut guard) = providers.write() {
+                    guard.insert(
+                        namespace.to_string(),
+                        RegisteredProviderEndpoint {
+                            namespace: namespace.to_string(),
+                            endpoint_addr: endpoint_addr.to_string(),
+                            capabilities,
+                        },
+                    );
+                }
+                let new_rev = revision.fetch_add(1, Ordering::SeqCst) + 1;
+                WireMessage::ProviderRegisterAck {
+                    accepted: true,
+                    registry_revision: new_rev,
+                    message: format!("Registered namespace '{}'", namespace),
+                }
+            }
+        }
+        Err(e) => WireMessage::ProviderRegisterAck {
+            accepted: false,
+            registry_revision: revision.load(Ordering::SeqCst),
+            message: e.message,
+        },
+    }
 }
 
 // ============================================================================
@@ -402,11 +566,12 @@ pub struct ProviderServer {
     provider: Arc<dyn Provider>,
     running: Arc<AtomicBool>,
     security: Option<Arc<ProviderSecurityConfig>>,
+    mtls: Option<Arc<MtlsEndpointConfig>>,
 }
 
 impl ProviderServer {
     pub fn bind(bind_addr: &str, provider: Arc<dyn Provider>) -> UepResult<Self> {
-        Self::bind_internal(bind_addr, provider, None)
+        Self::bind_internal(bind_addr, provider, None, None)
     }
 
     pub fn bind_secured(
@@ -414,13 +579,23 @@ impl ProviderServer {
         provider: Arc<dyn Provider>,
         security: Arc<ProviderSecurityConfig>,
     ) -> UepResult<Self> {
-        Self::bind_internal(bind_addr, provider, Some(security))
+        Self::bind_internal(bind_addr, provider, Some(security), None)
+    }
+
+    pub fn bind_mtls(
+        bind_addr: &str,
+        provider: Arc<dyn Provider>,
+        security: Arc<ProviderSecurityConfig>,
+        mtls: Arc<MtlsEndpointConfig>,
+    ) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, provider, Some(security), Some(mtls))
     }
 
     fn bind_internal(
         bind_addr: &str,
         provider: Arc<dyn Provider>,
         security: Option<Arc<ProviderSecurityConfig>>,
+        mtls: Option<Arc<MtlsEndpointConfig>>,
     ) -> UepResult<Self> {
         let listener = TcpListener::bind(bind_addr).map_err(|e| {
             UepError::new(
@@ -438,11 +613,81 @@ impl ProviderServer {
             provider,
             running: Arc::new(AtomicBool::new(true)),
             security,
+            mtls,
         })
     }
 
     pub fn addr(&self) -> SocketAddr {
         self.addr
+    }
+
+    /// Registers this running provider endpoint with an mTLS RegistryServer (Path 3: Provider -> Registry).
+    pub fn register_with_registry_mtls(
+        &self,
+        registry_addr: &str,
+        registry_san: &str,
+        provider_id: &str,
+        auth_token: &str,
+        pool: &MtlsConnectionPool,
+    ) -> UepResult<u64> {
+        let (mut tx, _reused) = pool.checkout(
+            registry_addr,
+            registry_san,
+            Some(UepCertRole::Registry),
+            None,
+            None,
+        )?;
+        let caps: Vec<ProviderCapabilityWire> = self
+            .provider
+            .capabilities()
+            .into_iter()
+            .map(|spec| ProviderCapabilityWire {
+                spec,
+                aliases: Vec::new(),
+                depends_on: Vec::new(),
+                tags: Vec::new(),
+                requires_approval: false,
+            })
+            .collect();
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::ProviderRegister {
+                    provider_id: provider_id.to_string(),
+                    namespace: self.provider.namespace().to_string(),
+                    endpoint_addr: self.addr.to_string(),
+                    auth_token: auth_token.to_string(),
+                    capabilities: caps,
+                },
+            },
+            CodecKind::UbfV2,
+        )?;
+        match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::ProviderRegisterAck {
+                        accepted,
+                        registry_revision,
+                        message,
+                    },
+                ..
+            }) => {
+                pool.checkin(registry_addr, registry_san, tx);
+                if accepted {
+                    Ok(registry_revision)
+                } else {
+                    Err(UepError::new(ErrorCode::PermissionDenied, message))
+                }
+            }
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected response registering with mTLS Registry",
+            )),
+        }
     }
 
     /// Registers this running provider endpoint with a remote RegistryServer.
@@ -518,16 +763,39 @@ impl ProviderServer {
         let listener = self.listener;
         let provider = self.provider;
         let sec = self.security;
+        let mtls = self.mtls;
         let handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
+            let srv_tls = mtls.as_ref().and_then(|m| m.build_server_config().ok());
             while r_flag.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let p = provider.clone();
                         let c = cfg.clone();
                         let s = sec.clone();
+                        let m = mtls.clone();
+                        let sc = srv_tls.clone();
                         thread::spawn(move || {
-                            let _ = handle_provider_conn(stream, &c, p, s);
+                            if let (Some(mcfg), Some(srv_cfg)) = (m, sc) {
+                                if let Ok(tx) = MtlsFrameTransport::accept_server(
+                                    stream,
+                                    &c,
+                                    srv_cfg,
+                                    mcfg.revocations.clone(),
+                                    mcfg.require_pq_kx,
+                                ) {
+                                    let peer = tx.peer_identity().cloned();
+                                    let _ = serve_provider_transport(
+                                        tx,
+                                        p,
+                                        s,
+                                        Some(&mcfg.revocations),
+                                        peer.as_ref(),
+                                    );
+                                }
+                            } else if let Ok(tx) = TcpFrameTransport::from_stream(stream, &c) {
+                                let _ = serve_provider_transport(tx, p, s, None, None);
+                            }
                         });
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -566,17 +834,72 @@ impl ServerHandle {
     }
 }
 
-fn handle_provider_conn(
-    stream: TcpStream,
-    cfg: &TransportConfig,
+fn serve_provider_transport<T: FrameTransport>(
+    mut tx: T,
     provider: Arc<dyn Provider>,
     security: Option<Arc<ProviderSecurityConfig>>,
+    revocations: Option<&Arc<tls::RevocationRegistry>>,
+    peer_id: Option<&UepCertIdentity>,
 ) -> UepResult<()> {
-    let mut tx = TcpFrameTransport::from_stream(stream, cfg)?;
     while let Some(env) = tx.recv_envelope()? {
-        tx.add_credits(1);
         let resp_msg = match env.msg {
+            WireMessage::ControlRevokeCert { serial_hex, .. } => {
+                match (peer_id, revocations) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin => {
+                        let epoch = rev.revoke_serial(&serial_hex);
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: epoch,
+                            policy_version: rev.min_policy_version(),
+                            detail: format!("Provider revoked {}", serial_hex),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "Provider ControlRevokeCert requires Admin mTLS role",
+                        ),
+                    },
+                }
+            }
+            WireMessage::ControlHealth => {
+                match (peer_id, revocations) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin || pid.role == UepCertRole::Runtime => {
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: rev.epoch(),
+                            policy_version: rev.min_policy_version(),
+                            detail: format!("provider_{}_healthy", provider.namespace()),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "Provider ControlHealth requires Admin/Runtime mTLS role",
+                        ),
+                    },
+                }
+            }
             WireMessage::ProviderInvoke { cap_id, args, .. } => {
+                if let Some(pid) = peer_id {
+                    if pid.role != UepCertRole::Runtime && pid.role != UepCertRole::Admin {
+                        tx.send_envelope(
+                            &WireEnvelope {
+                                correlation_id: env.correlation_id,
+                                msg: WireMessage::ProviderInvokeResult {
+                                    ok: false,
+                                    value: None,
+                                    error: Some(UepError::new(
+                                        ErrorCode::PermissionDenied,
+                                        "Only Runtime/Admin mTLS role may invoke provider",
+                                    )),
+                                },
+                            },
+                            CodecKind::UbfV2,
+                        )?;
+                        continue;
+                    }
+                }
                 if security.as_ref().map_or(false, |s| s.require_authority) {
                     WireMessage::ProviderInvokeResult {
                         ok: false,
@@ -762,6 +1085,149 @@ impl Provider for RemoteProviderProxy {
     }
 }
 
+/// mTLS-authenticated `Provider` proxy pooling verified PQ TLS 1.3 connections and binding
+/// each provider namespace to its expected X.509 role, tenant, and entity identity.
+pub struct MtlsProviderProxy {
+    namespace: String,
+    endpoint_addr: String,
+    server_san: String,
+    expected_entity: String,
+    expected_tenant: Option<String>,
+    specs: Vec<CapabilitySpec>,
+    pool: Arc<MtlsConnectionPool>,
+    corr: AtomicU64,
+}
+
+impl MtlsProviderProxy {
+    pub fn new(
+        ep: RegisteredProviderEndpoint,
+        server_san: String,
+        expected_entity: String,
+        expected_tenant: Option<String>,
+        pool: Arc<MtlsConnectionPool>,
+    ) -> Self {
+        Self {
+            namespace: ep.namespace,
+            endpoint_addr: ep.endpoint_addr,
+            server_san,
+            expected_entity,
+            expected_tenant,
+            specs: ep.capabilities.into_iter().map(|c| c.spec).collect(),
+            pool,
+            corr: AtomicU64::new(1),
+        }
+    }
+}
+
+impl Provider for MtlsProviderProxy {
+    fn namespace(&self) -> &str {
+        &self.namespace
+    }
+
+    fn capabilities(&self) -> Vec<CapabilitySpec> {
+        self.specs.clone()
+    }
+
+    fn invoke(&self, cap_id: &str, args: BTreeMap<String, Value>) -> UepResult<Value> {
+        let (mut tx, _reused) = self.pool.checkout(
+            &self.endpoint_addr,
+            &self.server_san,
+            Some(UepCertRole::Provider),
+            self.expected_tenant.clone(),
+            Some(self.expected_entity.clone()),
+        )?;
+        let corr = self.corr.fetch_add(1, Ordering::Relaxed);
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::ProviderInvoke {
+                    cap_id: cap_id.to_string(),
+                    args,
+                    deadline_ms: 5000,
+                    principal_id: self.expected_tenant.clone().unwrap_or_else(|| "mtls_runtime".into()),
+                },
+            },
+            CodecKind::UbfV2,
+        )?;
+        match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::ProviderInvokeResult { ok, value, error },
+                ..
+            }) => {
+                self.pool.checkin(&self.endpoint_addr, &self.server_san, tx);
+                if ok {
+                    Ok(value.unwrap_or(Value::Null))
+                } else {
+                    Err(error.unwrap_or_else(|| {
+                        UepError::new(ErrorCode::ProviderError, "mTLS provider returned error")
+                    }))
+                }
+            }
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected response from mTLS ProviderServer",
+            )),
+        }
+    }
+}
+
+/// Invokes a remote mTLS `ProviderServer` passing a cryptographically signed `ExecutionAuthority`
+/// over a pooled `X25519MLKEM768` TLS 1.3 connection verifying exact provider identity.
+pub fn invoke_remote_authorized_mtls(
+    endpoint_addr: &str,
+    server_san: &str,
+    expected_entity: &str,
+    expected_tenant: Option<&str>,
+    pool: &MtlsConnectionPool,
+    cap_id: &str,
+    args: BTreeMap<String, Value>,
+    principal_id: &str,
+    tenant_id: &str,
+    authority: &ExecutionAuthority,
+) -> UepResult<(Value, TransportSecurityReport, bool)> {
+    let (mut tx, reused) = pool.checkout(
+        endpoint_addr,
+        server_san,
+        Some(UepCertRole::Provider),
+        expected_tenant.map(str::to_string),
+        Some(expected_entity.to_string()),
+    )?;
+    let report = tx.security_report().clone();
+    tx.send_envelope(
+        &WireEnvelope {
+            correlation_id: 1,
+            msg: WireMessage::ProviderInvokeAuthorized {
+                cap_id: cap_id.to_string(),
+                args,
+                deadline_ms: 5000,
+                principal_id: principal_id.to_string(),
+                tenant_id: tenant_id.to_string(),
+                authority_bytes: authority.encode(),
+            },
+        },
+        CodecKind::UbfV2,
+    )?;
+    match tx.recv_envelope()? {
+        Some(WireEnvelope {
+            msg: WireMessage::ProviderInvokeResult { ok, value, error },
+            ..
+        }) => {
+            pool.checkin(endpoint_addr, server_san, tx);
+            if ok {
+                Ok((value.unwrap_or(Value::Null), report, reused))
+            } else {
+                Err(error.unwrap_or_else(|| {
+                    UepError::new(ErrorCode::ProviderError, "mTLS authorized invocation failed")
+                }))
+            }
+        }
+        _ => Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            "Unexpected reply from mTLS ProviderServer",
+        )),
+    }
+}
+
 /// Invokes a remote `ProviderServer` passing a cryptographically signed `ExecutionAuthority`
 /// for independent provider-side verification.
 pub fn invoke_remote_authorized(
@@ -921,11 +1387,12 @@ pub struct RuntimeServer {
     runtime: Arc<UepRuntime>,
     running: Arc<AtomicBool>,
     quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
+    mtls: Option<Arc<MtlsEndpointConfig>>,
 }
 
 impl RuntimeServer {
     pub fn bind(bind_addr: &str, runtime: Arc<UepRuntime>) -> UepResult<Self> {
-        Self::bind_internal(bind_addr, runtime, None)
+        Self::bind_internal(bind_addr, runtime, None, None)
     }
 
     pub fn bind_with_quantum_guard(
@@ -933,13 +1400,22 @@ impl RuntimeServer {
         runtime: Arc<UepRuntime>,
         quantum_cfg: Arc<QuantumGuardServerConfig>,
     ) -> UepResult<Self> {
-        Self::bind_internal(bind_addr, runtime, Some(quantum_cfg))
+        Self::bind_internal(bind_addr, runtime, Some(quantum_cfg), None)
+    }
+
+    pub fn bind_mtls(
+        bind_addr: &str,
+        runtime: Arc<UepRuntime>,
+        mtls: Arc<MtlsEndpointConfig>,
+    ) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, runtime, None, Some(mtls))
     }
 
     fn bind_internal(
         bind_addr: &str,
         runtime: Arc<UepRuntime>,
         quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
+        mtls: Option<Arc<MtlsEndpointConfig>>,
     ) -> UepResult<Self> {
         let listener = TcpListener::bind(bind_addr).map_err(|e| {
             UepError::new(
@@ -957,6 +1433,7 @@ impl RuntimeServer {
             runtime,
             running: Arc::new(AtomicBool::new(true)),
             quantum_cfg,
+            mtls,
         })
     }
 
@@ -1003,6 +1480,63 @@ impl RuntimeServer {
         }
     }
 
+    /// Synchronizes providers over mutually authenticated PQ TLS 1.3 (Path 4: Runtime <-> Registry)
+    /// and registers pooled mTLS provider proxies bound to expected tenant/entity SANs.
+    pub fn sync_from_registry_mtls(
+        &self,
+        registry_addr: &str,
+        registry_san: &str,
+        expected_provider_tenant: Option<&str>,
+        pool: Arc<MtlsConnectionPool>,
+    ) -> UepResult<(usize, TransportSecurityReport)> {
+        let (mut tx, _) = pool.checkout(
+            registry_addr,
+            registry_san,
+            Some(UepCertRole::Registry),
+            None,
+            None,
+        )?;
+        let report = tx.security_report().clone();
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::RegistrySync { since_revision: 0 },
+            },
+            CodecKind::UbfV2,
+        )?;
+        match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::RegistrySyncResponse { providers, .. },
+                ..
+            }) => {
+                pool.checkin(registry_addr, registry_san, tx);
+                let count = providers.len();
+                for ep in providers {
+                    let entity = format!("provider_{}", ep.namespace);
+                    let tenant = expected_provider_tenant.unwrap_or("default");
+                    let san = UepCertIdentity::canonical_san(UepCertRole::Provider, &entity, tenant);
+                    let proxy = Arc::new(MtlsProviderProxy::new(
+                        ep,
+                        san,
+                        entity,
+                        expected_provider_tenant.map(str::to_string),
+                        pool.clone(),
+                    ));
+                    self.runtime.upsert_provider(proxy)?;
+                }
+                Ok((count, report))
+            }
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected response syncing from mTLS Registry",
+            )),
+        }
+    }
+
     pub fn spawn(self) -> Arc<ServerHandle> {
         let addr = self.addr;
         let running = self.running.clone();
@@ -1010,16 +1544,40 @@ impl RuntimeServer {
         let listener = self.listener;
         let runtime = self.runtime;
         let qcfg = self.quantum_cfg;
+        let mtls = self.mtls;
         let handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
+            let srv_tls = mtls.as_ref().and_then(|m| m.build_server_config().ok());
             while r_flag.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let rt = runtime.clone();
                         let c = cfg.clone();
                         let qc = qcfg.clone();
+                        let m = mtls.clone();
+                        let sc = srv_tls.clone();
                         thread::spawn(move || {
-                            let _ = handle_runtime_conn(stream, &c, rt, qc);
+                            if let (Some(mcfg), Some(srv_cfg)) = (m, sc) {
+                                if let Ok(tx) = MtlsFrameTransport::accept_server(
+                                    stream,
+                                    &c,
+                                    srv_cfg,
+                                    mcfg.revocations.clone(),
+                                    mcfg.require_pq_kx,
+                                ) {
+                                    let peer = tx.peer_identity().cloned();
+                                    let rev = mcfg.revocations.clone();
+                                    let mut ch = MtlsRuntimeChan {
+                                        tx,
+                                        peer,
+                                        rev,
+                                    };
+                                    let _ = serve_runtime_conn(&mut ch, &c, rt, qc);
+                                }
+                            } else if let Ok(tx) = TcpFrameTransport::from_stream(stream, &c) {
+                                let mut ch = TcpRuntimeChan { tx };
+                                let _ = serve_runtime_conn(&mut ch, &c, rt, qc);
+                            }
                         });
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -1037,18 +1595,92 @@ impl RuntimeServer {
     }
 }
 
-fn handle_runtime_conn(
-    stream: TcpStream,
+trait RuntimeChannel: FrameTransport {
+    fn add_credit(&self, n: u32);
+    fn has_custom_cipher(&self) -> bool;
+    fn attach_custom_cipher(&mut self, cipher: SessionCipher);
+    fn custom_cipher_mut(&mut self) -> Option<&mut SessionCipher>;
+    fn peer_cert(&self) -> Option<&UepCertIdentity>;
+    fn revocations_ref(&self) -> Option<&Arc<tls::RevocationRegistry>>;
+}
+
+struct TcpRuntimeChan {
+    tx: TcpFrameTransport,
+}
+
+impl FrameTransport for TcpRuntimeChan {
+    fn send_envelope(&mut self, env: &WireEnvelope, codec: CodecKind) -> UepResult<usize> {
+        self.tx.send_envelope(env, codec)
+    }
+    fn recv_envelope(&mut self) -> UepResult<Option<WireEnvelope>> {
+        self.tx.recv_envelope()
+    }
+}
+
+impl RuntimeChannel for TcpRuntimeChan {
+    fn add_credit(&self, n: u32) {
+        self.tx.add_credits(n);
+    }
+    fn has_custom_cipher(&self) -> bool {
+        self.tx.cipher().is_some()
+    }
+    fn attach_custom_cipher(&mut self, cipher: SessionCipher) {
+        self.tx.attach_cipher(cipher);
+    }
+    fn custom_cipher_mut(&mut self) -> Option<&mut SessionCipher> {
+        self.tx.cipher_mut()
+    }
+    fn peer_cert(&self) -> Option<&UepCertIdentity> {
+        None
+    }
+    fn revocations_ref(&self) -> Option<&Arc<tls::RevocationRegistry>> {
+        None
+    }
+}
+
+struct MtlsRuntimeChan {
+    tx: MtlsFrameTransport,
+    peer: Option<UepCertIdentity>,
+    rev: Arc<tls::RevocationRegistry>,
+}
+
+impl FrameTransport for MtlsRuntimeChan {
+    fn send_envelope(&mut self, env: &WireEnvelope, codec: CodecKind) -> UepResult<usize> {
+        self.tx.send_envelope(env, codec)
+    }
+    fn recv_envelope(&mut self) -> UepResult<Option<WireEnvelope>> {
+        self.tx.recv_envelope()
+    }
+}
+
+impl RuntimeChannel for MtlsRuntimeChan {
+    fn add_credit(&self, _n: u32) {}
+    fn has_custom_cipher(&self) -> bool {
+        false
+    }
+    fn attach_custom_cipher(&mut self, _cipher: SessionCipher) {}
+    fn custom_cipher_mut(&mut self) -> Option<&mut SessionCipher> {
+        None
+    }
+    fn peer_cert(&self) -> Option<&UepCertIdentity> {
+        self.peer.as_ref()
+    }
+    fn revocations_ref(&self) -> Option<&Arc<tls::RevocationRegistry>> {
+        Some(&self.rev)
+    }
+}
+
+fn serve_runtime_conn<T: RuntimeChannel>(
+    tx: &mut T,
     cfg: &TransportConfig,
     rt: Arc<UepRuntime>,
     quantum_cfg: Option<Arc<QuantumGuardServerConfig>>,
 ) -> UepResult<()> {
-    let mut tx = TcpFrameTransport::from_stream(stream, cfg)?;
     let mut negotiated_codec = CodecKind::UbfV2;
     let mut active_session: Option<String> = None;
 
     while let Some(env) = tx.recv_envelope()? {
-        tx.add_credits(1);
+        tx.add_credit(1);
         let corr = env.correlation_id;
         match env.msg {
             WireMessage::QuantumHello(hello_bytes) => {
@@ -1142,7 +1774,7 @@ fn handle_runtime_conn(
                                     principal.clone(),
                                     CodecKind::UbfV2,
                                 )?;
-                                tx.attach_cipher(cipher);
+                                tx.attach_custom_cipher(cipher);
                                 active_session = Some(q_session_id.clone());
                                 tx.send_envelope(
                                     &WireEnvelope {
@@ -1181,7 +1813,7 @@ fn handle_runtime_conn(
                 }
             }
             WireMessage::QuantumRekey { next_epoch } => {
-                if let Some(c) = tx.cipher_mut() {
+                if let Some(c) = tx.custom_cipher_mut() {
                     let rotated = c.rekey(false)?;
                     if rotated != next_epoch {
                         return Err(UepError::new(
@@ -1218,7 +1850,7 @@ fn handle_runtime_conn(
                 kem_scheme,
                 kem_payload,
             } => {
-                if tx.cipher().is_some() {
+                if tx.has_custom_cipher() {
                     let scheme = KemScheme::from_u8(kem_scheme)?;
                     let pub_k = EphemeralKemPublic {
                         scheme,
@@ -1236,7 +1868,7 @@ fn handle_runtime_conn(
                         },
                         negotiated_codec,
                     )?;
-                    let rotated = tx.cipher_mut().unwrap().rekey_pcs(ss.as_slice(), false)?;
+                    let rotated = tx.custom_cipher_mut().unwrap().rekey_pcs(ss.as_slice(), false)?;
                     if rotated != next_epoch {
                         return Err(UepError::new(
                             ErrorCode::CryptographicError,
@@ -1286,8 +1918,9 @@ fn handle_runtime_conn(
                 }
                 negotiated_codec = requested_codec;
                 if initial_credits > 0 {
-                    tx.add_credits(initial_credits);
+                    tx.add_credit(initial_credits);
                 }
+                let mtls_peer_snapshot = tx.peer_cert().cloned();
                 let res = rt.handshake(HandshakeRequest {
                     client_id,
                     supported_versions,
@@ -1297,16 +1930,40 @@ fn handle_runtime_conn(
                 });
                 let reply = match res {
                     Ok(ack) => {
-                        active_session = Some(ack.session_id.clone());
-                        WireMessage::HandshakeAck {
-                            session_id: ack.session_id,
-                            negotiated_version: ack.negotiated_version,
-                            negotiated_codec: ack.negotiated_codec,
-                            principal_id: ack.principal_id,
-                            granted_scopes: ack.granted_scopes,
-                            manifest_digest: ack.manifest_digest,
-                            manifest_revision: rt.manifest_revision(),
-                            granted_credits: cfg.initial_credits,
+                        if let Some(pid) = mtls_peer_snapshot {
+                            if pid.role != UepCertRole::Client && pid.role != UepCertRole::Admin {
+                                let _ = rt.close_session(&ack.session_id);
+                                WireMessage::Error {
+                                    error: UepError::new(
+                                        ErrorCode::PermissionDenied,
+                                        format!("mTLS role {:?} not permitted as client session", pid.role),
+                                    ),
+                                }
+                            } else {
+                                active_session = Some(ack.session_id.clone());
+                                WireMessage::HandshakeAck {
+                                    session_id: ack.session_id,
+                                    negotiated_version: ack.negotiated_version,
+                                    negotiated_codec: ack.negotiated_codec,
+                                    principal_id: ack.principal_id,
+                                    granted_scopes: ack.granted_scopes,
+                                    manifest_digest: ack.manifest_digest,
+                                    manifest_revision: rt.manifest_revision(),
+                                    granted_credits: cfg.initial_credits,
+                                }
+                            }
+                        } else {
+                            active_session = Some(ack.session_id.clone());
+                            WireMessage::HandshakeAck {
+                                session_id: ack.session_id,
+                                negotiated_version: ack.negotiated_version,
+                                negotiated_codec: ack.negotiated_codec,
+                                principal_id: ack.principal_id,
+                                granted_scopes: ack.granted_scopes,
+                                manifest_digest: ack.manifest_digest,
+                                manifest_revision: rt.manifest_revision(),
+                                granted_credits: cfg.initial_credits,
+                            }
                         }
                     }
                     Err(error) => WireMessage::Error { error },
@@ -1399,7 +2056,7 @@ fn handle_runtime_conn(
                                 negotiated_codec,
                             )?;
                             seq += 1;
-                            tx.add_credits(1);
+                            tx.add_credit(1);
                         }
                     } else if let Some(ref val) = resp.value {
                         tx.send_envelope(
@@ -1415,7 +2072,7 @@ fn handle_runtime_conn(
                             },
                             negotiated_codec,
                         )?;
-                        tx.add_credits(1);
+                        tx.add_credit(1);
                     }
                 }
                 tx.send_envelope(
@@ -1518,7 +2175,86 @@ fn handle_runtime_conn(
                 )?;
             }
             WireMessage::FlowCredit { credits } => {
-                tx.add_credits(credits);
+                tx.add_credit(credits);
+            }
+            WireMessage::ControlRevokeCert { serial_hex, .. } => {
+                let reply = match (tx.peer_cert(), tx.revocations_ref()) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin => {
+                        let epoch = rev.revoke_serial(&serial_hex);
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: epoch,
+                            policy_version: rev.min_policy_version(),
+                            detail: format!("Runtime revoked serial {}", serial_hex),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "Runtime ControlRevokeCert requires Admin mTLS role",
+                        ),
+                    },
+                };
+                tx.send_envelope(
+                    &WireEnvelope {
+                        correlation_id: corr,
+                        msg: reply,
+                    },
+                    negotiated_codec,
+                )?;
+            }
+            WireMessage::ControlRotateEpoch { target_policy_version } => {
+                let reply = match (tx.peer_cert(), tx.revocations_ref()) {
+                    (Some(pid), Some(rev)) if pid.role == UepCertRole::Admin => {
+                        let epoch = rev.set_min_policy_version(target_policy_version);
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: epoch,
+                            policy_version: rev.min_policy_version(),
+                            detail: "Runtime policy rotated".into(),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "Runtime ControlRotateEpoch requires Admin mTLS role",
+                        ),
+                    },
+                };
+                tx.send_envelope(
+                    &WireEnvelope {
+                        correlation_id: corr,
+                        msg: reply,
+                    },
+                    negotiated_codec,
+                )?;
+            }
+            WireMessage::ControlHealth => {
+                let reply = match (tx.peer_cert(), tx.revocations_ref()) {
+                    (Some(pid), Some(rev))
+                        if pid.role == UepCertRole::Admin || pid.role == UepCertRole::Runtime =>
+                    {
+                        WireMessage::ControlAck {
+                            accepted: true,
+                            revocation_epoch: rev.epoch(),
+                            policy_version: rev.min_policy_version(),
+                            detail: "runtime_healthy_pq_mtls".into(),
+                        }
+                    }
+                    _ => WireMessage::Error {
+                        error: UepError::new(
+                            ErrorCode::PermissionDenied,
+                            "Runtime ControlHealth requires Admin/Runtime mTLS role",
+                        ),
+                    },
+                };
+                tx.send_envelope(
+                    &WireEnvelope {
+                        correlation_id: corr,
+                        msg: reply,
+                    },
+                    negotiated_codec,
+                )?;
             }
             WireMessage::Ping { nonce } => {
                 tx.send_envelope(
@@ -2082,6 +2818,331 @@ impl UepTcpClient {
                 ..
             }) => Ok(nonce),
             _ => Err(UepError::new(ErrorCode::MalformedFrame, "Expected Pong")),
+        }
+    }
+
+    pub fn close(mut self) -> UepResult<()> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::Close {
+                    reason: "client_close".into(),
+                },
+            },
+            self.codec,
+        )?;
+        Ok(())
+    }
+}
+
+// ============================================================================
+// Standardised Hybrid PQ mTLS Client (`UepMtlsClient`) & Control Client
+// ============================================================================
+
+/// Standalone UEP client operating strictly over mutually authenticated PQ TLS 1.3 (`rustls` + `X25519MLKEM768`).
+pub struct UepMtlsClient {
+    tx: MtlsFrameTransport,
+    codec: CodecKind,
+    corr: u64,
+}
+
+impl UepMtlsClient {
+    pub fn connect(
+        runtime_addr: &str,
+        runtime_san: &str,
+        endpoint_cfg: &MtlsEndpointConfig,
+        req: HandshakeRequest,
+    ) -> UepResult<(Self, HandshakeAck, TransportSecurityReport)> {
+        let tls_cfg = endpoint_cfg.build_client_config(
+            Some(UepCertRole::Runtime),
+            None,
+            None,
+        )?;
+        let mut tx = MtlsFrameTransport::connect_client(
+            runtime_addr,
+            runtime_san,
+            &TransportConfig::default(),
+            tls_cfg,
+            endpoint_cfg.revocations.clone(),
+            endpoint_cfg.require_pq_kx,
+        )?;
+        let report = tx.security_report().clone();
+        tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::Handshake {
+                    client_id: req.client_id,
+                    supported_versions: req.supported_versions,
+                    auth_token: req.auth_token,
+                    requested_codec: req.requested_codec,
+                    initial_credits: 64,
+                    session_id: req.session_id,
+                },
+            },
+            req.requested_codec,
+        )?;
+        let ack = match tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::HandshakeAck {
+                        session_id,
+                        negotiated_version,
+                        negotiated_codec,
+                        principal_id,
+                        granted_scopes,
+                        manifest_digest,
+                        ..
+                    },
+                ..
+            }) => HandshakeAck {
+                session_id,
+                negotiated_version,
+                negotiated_codec,
+                principal_id,
+                granted_scopes,
+                manifest_digest,
+            },
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::MalformedFrame,
+                    "Expected HandshakeAck over mTLS",
+                ))
+            }
+        };
+        let codec = ack.negotiated_codec;
+        Ok((Self { tx, codec, corr: 2 }, ack, report))
+    }
+
+    pub fn connect_raw_control(
+        addr: &str,
+        server_san: &str,
+        expected_role: UepCertRole,
+        endpoint_cfg: &MtlsEndpointConfig,
+    ) -> UepResult<(Self, TransportSecurityReport)> {
+        let tls_cfg = endpoint_cfg.build_client_config(Some(expected_role), None, None)?;
+        let tx = MtlsFrameTransport::connect_client(
+            addr,
+            server_san,
+            &TransportConfig::default(),
+            tls_cfg,
+            endpoint_cfg.revocations.clone(),
+            endpoint_cfg.require_pq_kx,
+        )?;
+        let report = tx.security_report().clone();
+        Ok((
+            Self {
+                tx,
+                codec: CodecKind::UbfV2,
+                corr: 1,
+            },
+            report,
+        ))
+    }
+
+    fn next_corr(&mut self) -> u64 {
+        let c = self.corr;
+        self.corr += 1;
+        c
+    }
+
+    pub fn discover(&mut self, req: DiscoverRequest) -> UepResult<DiscoverResponse> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::Discover {
+                    session_id: req.session_id,
+                    namespace: req.namespace,
+                    query: req.query,
+                    effect: req.effect,
+                    known_digest: req.known_digest,
+                    disclosure: uep_core::capability::DisclosureLevel::Signature,
+                    limit: 100,
+                    include_dependencies: false,
+                },
+            },
+            self.codec,
+        )?;
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::DiscoverResponse {
+                        unchanged,
+                        manifest_digest,
+                        capabilities,
+                        ..
+                    },
+                ..
+            }) => Ok(DiscoverResponse {
+                unchanged,
+                manifest_digest,
+                capabilities: capabilities
+                    .into_iter()
+                    .map(|p| CapabilitySummary {
+                        id: p.id,
+                        effect: p.effect,
+                        signature: p.signature.unwrap_or_default(),
+                        summary: p.summary.unwrap_or_default(),
+                        digest: p.digest,
+                    })
+                    .collect(),
+            }),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected discover reply over mTLS",
+            )),
+        }
+    }
+
+    pub fn execute(&mut self, req: ExecuteRequest) -> UepResult<ExecuteResponse> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::Execute {
+                    request_id: req.request_id,
+                    session_id: req.session_id,
+                    idempotency_key: req.idempotency_key,
+                    script: req.script,
+                    inputs: req.inputs,
+                    budget_override: req.budget_override,
+                    async_mode: req.async_mode,
+                    stream_chunks: false,
+                },
+            },
+            self.codec,
+        )?;
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::ExecuteResponse {
+                        request_id,
+                        execution_id,
+                        status,
+                        value,
+                        created_refs,
+                        error,
+                        metrics,
+                    },
+                ..
+            }) => Ok(ExecuteResponse {
+                request_id,
+                execution_id,
+                status,
+                value,
+                created_refs,
+                error,
+                metrics,
+            }),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected execute reply over mTLS",
+            )),
+        }
+    }
+
+    pub fn control_revoke_cert(&mut self, serial_hex: &str, reason: &str) -> UepResult<(u64, u32)> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::ControlRevokeCert {
+                    serial_hex: serial_hex.to_string(),
+                    reason: reason.to_string(),
+                },
+            },
+            self.codec,
+        )?;
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::ControlAck {
+                        accepted: true,
+                        revocation_epoch,
+                        policy_version,
+                        ..
+                    },
+                ..
+            }) => Ok((revocation_epoch, policy_version)),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected ControlAck reply",
+            )),
+        }
+    }
+
+    pub fn control_rotate_epoch(&mut self, target_policy_version: u32) -> UepResult<(u64, u32)> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::ControlRotateEpoch {
+                    target_policy_version,
+                },
+            },
+            self.codec,
+        )?;
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::ControlAck {
+                        accepted: true,
+                        revocation_epoch,
+                        policy_version,
+                        ..
+                    },
+                ..
+            }) => Ok((revocation_epoch, policy_version)),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected ControlRotateEpoch reply",
+            )),
+        }
+    }
+
+    pub fn control_health(&mut self) -> UepResult<String> {
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::ControlHealth,
+            },
+            self.codec,
+        )?;
+        match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg: WireMessage::ControlAck { accepted: true, detail, .. },
+                ..
+            }) => Ok(detail),
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => Err(error),
+            _ => Err(UepError::new(
+                ErrorCode::MalformedFrame,
+                "Unexpected ControlHealth reply",
+            )),
         }
     }
 

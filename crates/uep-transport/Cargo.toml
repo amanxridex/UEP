@@ -7,6 +7,18 @@ description = "Transport-independent framing, TCP network communication, Registr
 
 [dependencies]
 uep-core = { path = "../uep-core" }
+rustls = { version = "0.23", default-features = false, features = ["std", "logging"] }
+rustls-rustcrypto = "0.1.0-pre.0"
+rustls-webpki = { version = "0.103", default-features = false, features = ["std", "alloc"] }
+rustls-pki-types = "1"
+rcgen = { version = "0.13", default-features = false, features = ["pem"] }
+x509-parser = { version = "0.16", default-features = false }
+ml-kem = { version = "0.3.8", features = ["getrandom", "zeroize"] }
+x25519-dalek = { version = "3.0", features = ["getrandom", "static_secrets", "zeroize"] }
+ed25519-dalek = { version = "3.0", features = ["rand_core", "pkcs8", "zeroize"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+sha2 = "0.11"
+zeroize = { version = "1.9", features = ["derive"] }
 
 [dev-dependencies]
 uep-providers = { path = "../uep-providers" }

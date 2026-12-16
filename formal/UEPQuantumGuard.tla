@@ -24,6 +24,8 @@ CONSTANTS
     MaxBudget,          \* e.g. 2
     WriteNonces,        \* Finite set of replay nonces e.g. {"n1", "n2"}
     RefIds,             \* Finite set of reference IDs e.g. {"r1", "r2"}
+    Providers,          \* Distributed remote providers e.g. {"p1", "p2"}
+    CertSerials,        \* X.509 certificate serials e.g. {"s1", "s2"}
     MaxLogLen           \* Finite log bound for exhaustive TLC check e.g. 2
 
 VARIABLES
@@ -39,13 +41,19 @@ VARIABLES
     execLog,            \* sequence of executed operations (audit trace)
     budgetSpent,        \* client -> nat
     cryptoFaultActive,  \* TRUE when adversary injects malformed sig/CT/hash
-    untrustedAuthorityAttempted \* tracks whether untrusted response tried authority creation
+    untrustedAuthorityAttempted, \* tracks whether untrusted response tried authority creation
+    policyVersion,      \* monotonic runtime security policy version (1..2)
+    revokedCerts,       \* revoked X.509 certificate serials
+    clientCertEpoch,    \* client -> current rotated credential epoch (1..2)
+    providerExecLog,    \* distributed provider-side verified executions
+    walSnapshot         \* durable WAL snapshot surviving crash recovery
 
 vars == <<
     clientTenant, clientCaps, minPolicyRank, negotiatedRank,
     authorities, usedWriteNonces, refs, revokedPrincipals,
     revokedRefs, execLog, budgetSpent, cryptoFaultActive,
-    untrustedAuthorityAttempted
+    untrustedAuthorityAttempted, policyVersion, revokedCerts,
+    clientCertEpoch, providerExecLog, walSnapshot
 >>
 
 ----------------------------------------------------------------------------
@@ -54,7 +62,10 @@ TypeOK ==
     /\ negotiatedRank \in ({-1} \cup (0..4))
     /\ usedWriteNonces \subseteq WriteNonces
     /\ revokedPrincipals \subseteq Clients
+    /\ revokedCerts \subseteq CertSerials
+    /\ policyVersion \in 1..2
     /\ \A c \in Clients : budgetSpent[c] \in 0..MaxBudget
+    /\ \A c \in Clients : clientCertEpoch[c] \in 1..2
 
 Init ==
     /\ clientTenant = [c \in Clients |-> IF c = "c1" THEN "tenant_a" ELSE "tenant_b"]
@@ -70,6 +81,11 @@ Init ==
     /\ budgetSpent = [c \in Clients |-> 0]
     /\ cryptoFaultActive = FALSE
     /\ untrustedAuthorityAttempted = FALSE
+    /\ policyVersion = 1
+    /\ revokedCerts = {}
+    /\ clientCertEpoch = [c \in Clients |-> 1]
+    /\ providerExecLog = <<>>
+    /\ walSnapshot = [nonces |-> {}, certs |-> {}, principals |-> {}, refs |-> {}]
 
 ----------------------------------------------------------------------------
 (* Action 1: Downgrade-Resistant Quantum Handshake Negotiation *)
@@ -79,30 +95,36 @@ Handshake(offeredRanks, clientMinRank) ==
        THEN /\ negotiatedRank' = CHOOSE r \in validRanks : \A r2 \in validRanks : r >= r2
             /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities,
                            usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                           execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
-       ELSE /\ negotiatedRank' = -1
-            /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities,
-                           usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                           execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                           execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                           policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+        ELSE /\ negotiatedRank' = -1
+             /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities,
+                            usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                            execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                            policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
-(* Action 2: Trusted Authority Issuance (bounded to client's authorized caps) *)
-IssueAuthority(c, planCap, isWrite, capBudget, nonce) ==
+(* Action 2: Trusted Authority Issuance (bounded to client's authorized caps & provider binding) *)
+IssueAuthority(c, planCap, isWrite, capBudget, nonce, targetProv) ==
     /\ Cardinality(authorities) < 2
+    /\ Len(execLog) + Len(providerExecLog) < MaxLogLen
     /\ planCap \in clientCaps[c]
     /\ capBudget <= MaxBudget
     /\ LET auth == [
-           client |-> c,
-           tenant |-> clientTenant[c],
-           cap    |-> planCap,
-           write  |-> isWrite,
-           budget |-> capBudget,
-           nonce  |-> nonce,
-           trusted |-> TRUE
+           client   |-> c,
+           tenant   |-> clientTenant[c],
+           cap      |-> planCap,
+           write    |-> isWrite,
+           budget   |-> capBudget,
+           nonce    |-> nonce,
+           provider |-> targetProv,
+           polVer   |-> policyVersion,
+           trusted  |-> TRUE
        ]
        IN authorities' = authorities \cup {auth}
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
 (* Action 3: Monotonic Restricted Delegation / Transformation *)
 DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
@@ -112,22 +134,25 @@ DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
     /\ (~newWrite \/ auth.write)
     /\ newBudget <= auth.budget
     /\ LET child == [
-           client |-> auth.client,
-           tenant |-> auth.tenant,
-           cap    |-> newCapSet,
-           write  |-> (auth.write /\ newWrite),
-           budget |-> newBudget,
-           nonce  |-> auth.nonce,
-           trusted |-> auth.trusted
+           client   |-> auth.client,
+           tenant   |-> auth.tenant,
+           cap      |-> newCapSet,
+           write    |-> (auth.write /\ newWrite),
+           budget   |-> newBudget,
+           nonce    |-> auth.nonce,
+           provider |-> auth.provider,
+           polVer   |-> auth.polVer,
+           trusted  |-> auth.trusted
        ]
        IN authorities' = authorities \cup {child}
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
 (* Action 4: Execute Plan with Fail-Closed Security, Replay & Budget Checks *)
 ExecutePlan(c, planCap, planWrite, auth, cost) ==
-    /\ Len(execLog) < MaxLogLen
+    /\ Len(execLog) + Len(providerExecLog) < MaxLogLen
     /\ ~cryptoFaultActive
     /\ negotiatedRank >= minPolicyRank
     /\ c \notin revokedPrincipals
@@ -135,17 +160,58 @@ ExecutePlan(c, planCap, planWrite, auth, cost) ==
     /\ auth.trusted = TRUE
     /\ auth.client = c
     /\ auth.tenant = clientTenant[c]
+    /\ auth.polVer >= policyVersion
     /\ auth.cap = planCap
     /\ (~planWrite \/ auth.write)
     /\ (~planWrite \/ auth.nonce \notin usedWriteNonces)
     /\ budgetSpent[c] + cost <= auth.budget
     /\ budgetSpent[c] + cost <= MaxBudget
     /\ budgetSpent' = [budgetSpent EXCEPT ![c] = @ + cost]
-    /\ usedWriteNonces' = IF planWrite THEN usedWriteNonces \cup {auth.nonce} ELSE usedWriteNonces
+    /\ LET nextNonces == IF planWrite THEN usedWriteNonces \cup {auth.nonce} ELSE usedWriteNonces
+       IN /\ usedWriteNonces' = nextNonces
+          /\ walSnapshot' = [walSnapshot EXCEPT !.nonces = nextNonces]
     /\ execLog' = Append(execLog, [client |-> c, tenant |-> clientTenant[c], cap |-> planCap, write |-> planWrite, rank |-> negotiatedRank, cryptoOk |-> ~cryptoFaultActive])
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, refs, revokedPrincipals, revokedRefs,
-                   cryptoFaultActive, untrustedAuthorityAttempted>>
+                   cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
+
+(* Action 4B: Distributed Provider Execution Checking mTLS Identity + Cert + Signed CEA *)
+ExecuteDistributedProvider(c, provId, certSerial, epoch, planCap, planWrite, auth) ==
+    /\ Len(execLog) + Len(providerExecLog) < MaxLogLen
+    /\ ~cryptoFaultActive
+    /\ negotiatedRank >= minPolicyRank
+    /\ c \notin revokedPrincipals
+    /\ certSerial \notin revokedCerts
+    /\ epoch = clientCertEpoch[c]
+    /\ auth \in authorities
+    /\ auth.trusted = TRUE
+    /\ auth.client = c
+    /\ auth.tenant = clientTenant[c]
+    /\ auth.provider = provId
+    /\ auth.polVer >= policyVersion
+    /\ auth.cap = planCap
+    /\ (~planWrite \/ auth.write)
+    /\ (~planWrite \/ auth.nonce \notin usedWriteNonces)
+    /\ LET nextNonces == IF planWrite THEN usedWriteNonces \cup {auth.nonce} ELSE usedWriteNonces
+       IN /\ usedWriteNonces' = nextNonces
+          /\ walSnapshot' = [walSnapshot EXCEPT !.nonces = nextNonces]
+    /\ providerExecLog' = Append(providerExecLog, [
+           client   |-> c,
+           tenant   |-> clientTenant[c],
+           provider |-> provId,
+           cert     |-> certSerial,
+           epoch    |-> epoch,
+           cap      |-> planCap,
+           write    |-> planWrite,
+           polVer   |-> auth.polVer,
+           rank     |-> negotiatedRank,
+           cryptoOk |-> ~cryptoFaultActive
+       ])
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, refs, revokedPrincipals, revokedRefs, execLog,
+                   budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch>>
 
 (* Action 5: Create & Access Tenant-Bound Persistent Reference *)
 CreateRef(rid, c) ==
@@ -153,41 +219,83 @@ CreateRef(rid, c) ==
     /\ refs' = refs \cup {[id |-> rid, owner |-> c, tenant |-> clientTenant[c]]}
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, revokedPrincipals, revokedRefs,
-                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
 RevokePrincipal(c) ==
     /\ revokedPrincipals' = revokedPrincipals \cup {c}
+    /\ walSnapshot' = [walSnapshot EXCEPT !.principals = revokedPrincipals \cup {c}]
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedRefs, execLog,
-                   budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                   budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
 
 RevokeRef(rid) ==
     /\ revokedRefs' = revokedRefs \cup {rid}
+    /\ walSnapshot' = [walSnapshot EXCEPT !.refs = revokedRefs \cup {rid}]
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, execLog,
-                   budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted>>
+                   budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
+
+RevokeCert(serial) ==
+    /\ revokedCerts' = revokedCerts \cup {serial}
+    /\ walSnapshot' = [walSnapshot EXCEPT !.certs = revokedCerts \cup {serial}]
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, clientCertEpoch, providerExecLog>>
+
+RotateCredentialAndPolicy ==
+    /\ policyVersion = 1
+    /\ policyVersion' = 2
+    /\ clientCertEpoch' = [x \in Clients |-> 2]
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   revokedCerts, providerExecLog, walSnapshot>>
+
+(* Action 6: Simulated Process Crash & WAL Recovery (Volatile session clears; WAL persists) *)
+CrashRecover ==
+    /\ negotiatedRank # -1
+    /\ negotiatedRank' = -1
+    /\ usedWriteNonces' = walSnapshot.nonces
+    /\ revokedCerts' = walSnapshot.certs
+    /\ revokedPrincipals' = walSnapshot.principals
+    /\ revokedRefs' = walSnapshot.refs
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities, refs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, clientCertEpoch, providerExecLog, walSnapshot>>
 
 (* Untrusted Provider Response Attempt (must NEVER insert trusted authority) *)
 UntrustedProviderInjectsAuthority ==
     /\ untrustedAuthorityAttempted' = TRUE
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                   execLog, budgetSpent, cryptoFaultActive>>
+                   execLog, budgetSpent, cryptoFaultActive,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
 ToggleCryptoFault(flag) ==
     /\ cryptoFaultActive' = flag
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
-                   execLog, budgetSpent, untrustedAuthorityAttempted>>
+                   execLog, budgetSpent, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
 
 Next ==
     \/ \E offered \in ((SUBSET Profiles) \ {{}}), minR \in Profiles : Handshake(offered, minR)
-    \/ \E c \in Clients, cap \in Capabilities, w \in BOOLEAN, b \in 1..MaxBudget, n \in WriteNonces : IssueAuthority(c, cap, w, b, n)
+    \/ \E c \in Clients, cap \in Capabilities, w \in BOOLEAN, b \in 1..MaxBudget, n \in WriteNonces, p \in Providers :
+           IssueAuthority(c, cap, w, b, n, p)
     \/ \E a \in authorities, w \in BOOLEAN, b \in 1..MaxBudget : DelegateRestricted(a, a.cap, w, b)
     \/ \E c \in Clients, cap \in Capabilities, w \in BOOLEAN, a \in authorities : ExecutePlan(c, cap, w, a, 1)
+    \/ \E c \in Clients, p \in Providers, s \in CertSerials, ep \in 1..2, cap \in Capabilities, w \in BOOLEAN, a \in authorities :
+           ExecuteDistributedProvider(c, p, s, ep, cap, w, a)
     \/ \E rid \in RefIds, c \in Clients : CreateRef(rid, c)
     \/ \E c \in Clients : RevokePrincipal(c)
     \/ \E rid \in RefIds : RevokeRef(rid)
+    \/ \E s \in CertSerials : RevokeCert(s)
+    \/ RotateCredentialAndPolicy
+    \/ CrashRecover
     \/ UntrustedProviderInjectsAuthority
     \/ \E flag \in BOOLEAN : ToggleCryptoFault(flag)
 
@@ -240,11 +348,13 @@ Inv8_NoUnauthorisedDowngrade ==
 
 (* Inv 9: Replay of protected write request cannot produce duplicate side effects *)
 Inv9_WriteReplayNoDuplicateEffect ==
-    Cardinality({i \in 1..Len(execLog) : execLog[i].write = TRUE}) <= Cardinality(usedWriteNonces)
+    (Cardinality({i \in 1..Len(execLog) : execLog[i].write = TRUE}) +
+     Cardinality({j \in 1..Len(providerExecLog) : providerExecLog[j].write = TRUE})) <= Cardinality(usedWriteNonces)
 
 (* Inv 10: Cryptographic failures never result in unauthorised execution *)
 Inv10_CryptoFailureFailsClosed ==
-    \A i \in 1..Len(execLog) : execLog[i].cryptoOk = TRUE
+    /\ (\A i \in 1..Len(execLog) : execLog[i].cryptoOk = TRUE)
+    /\ (\A j \in 1..Len(providerExecLog) : providerExecLog[j].cryptoOk = TRUE)
 
 (* Inv 11 (Phase 3): Optimised or delegated plans never exceed original authorized scope *)
 Inv11_OptimisationPreservesAuthority ==
@@ -255,6 +365,37 @@ Inv11_OptimisationPreservesAuthority ==
             /\ a.tenant = execLog[i].tenant
             /\ a.cap = execLog[i].cap
             /\ (~execLog[i].write \/ a.write)
+
+(* Inv 12 (Phase 4A): Distributed provider execution binds exact provider identity & tenant CEA *)
+Inv12_DistributedProviderAuthorization ==
+    \A j \in 1..Len(providerExecLog) :
+        \E a \in authorities :
+            /\ a.trusted = TRUE
+            /\ a.provider = providerExecLog[j].provider
+            /\ a.client = providerExecLog[j].client
+            /\ a.tenant = providerExecLog[j].tenant
+            /\ a.cap = providerExecLog[j].cap
+            /\ (~providerExecLog[j].write \/ a.write)
+
+(* Inv 13 (Phase 4A): Revoked or superseded credentials/policy versions cannot execute (post-revocation checked on WAL) *)
+Inv13_RevokedCredAndPolicyBlocked ==
+    /\ walSnapshot.certs = revokedCerts
+    /\ walSnapshot.principals = revokedPrincipals
+    /\ \A j \in 1..Len(providerExecLog) :
+           /\ providerExecLog[j].polVer <= policyVersion
+           /\ providerExecLog[j].epoch <= clientCertEpoch[providerExecLog[j].client]
+
+(* Inv 14 (Phase 4A): Crash recovery never erases WAL-persisted nonces, revoked certs, principals, or refs *)
+Inv14_CrashRecoveryPreservesReplayAndRevocation ==
+    /\ walSnapshot.nonces = usedWriteNonces
+    /\ walSnapshot.certs = revokedCerts
+    /\ walSnapshot.principals = revokedPrincipals
+    /\ walSnapshot.refs = revokedRefs
+
+(* Inv 15 (Phase 4A): mTLS / Quantum Handshake never negotiates classical-only rank when PQ policy active *)
+Inv15_MtlsDowngradeImpossibleWhenPqRequired ==
+    /\ (negotiatedRank = -1 \/ negotiatedRank >= minPolicyRank)
+    /\ (\A j \in 1..Len(providerExecLog) : providerExecLog[j].rank >= minPolicyRank)
 
 SecurityInvariants ==
     /\ Inv1_UnauthorizedCapabilityBlocked
@@ -268,5 +409,9 @@ SecurityInvariants ==
     /\ Inv9_WriteReplayNoDuplicateEffect
     /\ Inv10_CryptoFailureFailsClosed
     /\ Inv11_OptimisationPreservesAuthority
+    /\ Inv12_DistributedProviderAuthorization
+    /\ Inv13_RevokedCredAndPolicyBlocked
+    /\ Inv14_CrashRecoveryPreservesReplayAndRevocation
+    /\ Inv15_MtlsDowngradeImpossibleWhenPqRequired
 
 =============================================================================

@@ -59,6 +59,10 @@ pub const MSG_QUANTUM_REKEY: u8 = 0x1B;
 pub const MSG_SEALED_ENVELOPE: u8 = 0x1C;
 pub const MSG_PROVIDER_INVOKE_AUTH: u8 = 0x1D;
 pub const MSG_QUANTUM_PCS_REKEY: u8 = 0x1E;
+pub const MSG_CONTROL_REVOKE_CERT: u8 = 0x1F;
+pub const MSG_CONTROL_ROTATE_EPOCH: u8 = 0x20;
+pub const MSG_CONTROL_HEALTH: u8 = 0x21;
+pub const MSG_CONTROL_ACK: u8 = 0x22;
 pub const MSG_ERROR: u8 = 0xFF;
 
 // Value tags in UBFv2
@@ -250,6 +254,20 @@ pub enum WireMessage {
         kem_scheme: u8,
         kem_payload: Vec<u8>,
     },
+    ControlRevokeCert {
+        serial_hex: String,
+        reason: String,
+    },
+    ControlRotateEpoch {
+        target_policy_version: u32,
+    },
+    ControlHealth,
+    ControlAck {
+        accepted: bool,
+        revocation_epoch: u64,
+        policy_version: u32,
+        detail: String,
+    },
     Error {
         error: UepError,
     },
@@ -287,6 +305,10 @@ impl WireMessage {
             Self::QuantumClientConfirm(_) => MSG_QUANTUM_CONFIRM,
             Self::QuantumRekey { .. } => MSG_QUANTUM_REKEY,
             Self::QuantumPcsRekey { .. } => MSG_QUANTUM_PCS_REKEY,
+            Self::ControlRevokeCert { .. } => MSG_CONTROL_REVOKE_CERT,
+            Self::ControlRotateEpoch { .. } => MSG_CONTROL_ROTATE_EPOCH,
+            Self::ControlHealth => MSG_CONTROL_HEALTH,
+            Self::ControlAck { .. } => MSG_CONTROL_ACK,
             Self::Error { .. } => MSG_ERROR,
         }
     }
@@ -1318,6 +1340,27 @@ fn encode_body_v2(env: &WireEnvelope) -> UepResult<Vec<u8>> {
             write_varuint(&mut out, kem_payload.len() as u64);
             out.extend_from_slice(kem_payload);
         }
+        WireMessage::ControlRevokeCert { serial_hex, reason } => {
+            write_vstr(&mut out, serial_hex);
+            write_vstr(&mut out, reason);
+        }
+        WireMessage::ControlRotateEpoch {
+            target_policy_version,
+        } => {
+            write_varuint(&mut out, *target_policy_version as u64);
+        }
+        WireMessage::ControlHealth => {}
+        WireMessage::ControlAck {
+            accepted,
+            revocation_epoch,
+            policy_version,
+            detail,
+        } => {
+            out.push(u8::from(*accepted));
+            write_varuint(&mut out, *revocation_epoch);
+            write_varuint(&mut out, *policy_version as u64);
+            write_vstr(&mut out, detail);
+        }
         WireMessage::Error { error } => {
             write_vstr(&mut out, error.code.as_str());
             write_vstr(&mut out, &error.message);
@@ -1710,6 +1753,20 @@ fn decode_body_v2(msg_type: u8, payload: &[u8]) -> UepResult<WireEnvelope> {
                 kem_payload: cur.read_bytes(n)?.to_vec(),
             }
         }
+        MSG_CONTROL_REVOKE_CERT => WireMessage::ControlRevokeCert {
+            serial_hex: cur.read_vstr()?,
+            reason: cur.read_vstr()?,
+        },
+        MSG_CONTROL_ROTATE_EPOCH => WireMessage::ControlRotateEpoch {
+            target_policy_version: cur.read_varuint()? as u32,
+        },
+        MSG_CONTROL_HEALTH => WireMessage::ControlHealth,
+        MSG_CONTROL_ACK => WireMessage::ControlAck {
+            accepted: cur.read_u8()? != 0,
+            revocation_epoch: cur.read_varuint()?,
+            policy_version: cur.read_varuint()? as u32,
+            detail: cur.read_vstr()?,
+        },
         MSG_ERROR => {
             let code = parse_error_code(&cur.read_vstr()?);
             let message = cur.read_vstr()?;

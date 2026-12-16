@@ -10,7 +10,7 @@ UEP Quantum Guard treats authorization boundaries, tenant isolation, downgrade p
 
 | Tool / Technology | Suitability for UEP | Status & Measured Results |
 | :--- | :--- | :--- |
-| **TLA+ / Official `tlc2.TLC`** | Ideal for state machines, handshake negotiation, capability monotonicity, revocation, replay caches, and concurrent interleavings | **Executed (`TLC2 Version 2026.12.16.022133`, 6 cores):** checked [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) with [formal/UEPQuantumGuard.cfg](formal/UEPQuantumGuard.cfg) (`76,874,753` states generated, `2,653,056` distinct states, depth `15`, `0` left on queue, `0` counterexamples across `TypeOK` and `Inv1`–`Inv11`). |
+| **TLA+ / Official `tlc2.TLC`** | Ideal for state machines, handshake negotiation, capability monotonicity, revocation, crash WALs, distributed provider auth, and mTLS checks | **Executed (`TLC2 Version 2026.12.16.022133`, 6 cores, Phase 4A):** checked [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) with [formal/UEPQuantumGuard.cfg](formal/UEPQuantumGuard.cfg) (`245,903,873` states generated, `16,180,224` distinct states, depth `16`, `0` left on queue, `0` counterexamples across `TypeOK` and `Inv1`–`Inv15`, fingerprint collision est. `2.0E-6`). |
 | **Exhaustive Rust BFS State-Space Verifier** | Separate CI executable checking an abstract transition graph and cross-verifying concrete `uep-core` runtime functions (NOT a substitute for TLC) | Implemented and executed on every `cargo test` run in [crates/uep-core/tests/formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs). |
 | **ProVerif / Tamarin** | Symbolic Dolev-Yao trace equivalence for key exchange secrecy | **Not run on host** (`proverif` and `tamarin-prover` not installed); documented as unresolved symbolic proof gate in [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md). |
 | **Kani / Lean / Rocq** | Bit-level Rust verification & mechanized math proofs | Complements unit/fuzz suites; not required for high-level state invariants |
@@ -40,3 +40,8 @@ Every invariant verified by our finite-state model rests explicitly on these doc
 | **INV-8** | `NoUnauthorisedDowngrade` | Negotiated profile is always rejected (`DowngradeRejected`) unless rank >= `required_min_profile`. |
 | **INV-9** | `WriteReplayNoDuplicateEffect` | Number of executed write side effects never exceeds distinct consumed single-use `replay_nonce` entries. |
 | **INV-10** | `CryptoFailureFailsClosed` | Every signature tamper, ciphertext bitflip, wrong scheme tag, or nonce mismatch aborts before execution. |
+| **INV-11** | `OptimisationPreservesAuthority` | AST optimisation and restricted delegation preserve trusted issuer, client, tenant, capability, and read/write bounds. |
+| **INV-12** | `DistributedProviderAuthorization` | Remote provider execution succeeds only when verified peer provider identity, client, tenant, capability, and write rights match trusted `ExecutionAuthority`. |
+| **INV-13** | `RevokedCredAndPolicyBlocked` | Revoked certificates/principals and stale credential epochs/policy versions cannot execute; revocations synchronize monotonically with WAL state. |
+| **INV-14** | `CrashRecoveryPreservesReplayAndRevocation` | Simulated node crash (`CrashRecover`) clears volatile sessions while preserving durable `usedWriteNonces`, `revokedCerts`, `revokedPrincipals`, and `revokedRefs`. |
+| **INV-15** | `MtlsDowngradeImpossibleWhenPqRequired` | mTLS / handshake negotiation never establishes classical-only cipher/KX rank below `minPolicyRank` across either client or distributed provider logs. |

@@ -500,3 +500,357 @@ fn test_provider_independent_cea_and_production_tls_gate() {
     assert_eq!(custom_err.code, ErrorCode::DowngradeRejected);
     rt_handle.shutdown();
 }
+
+#[test]
+fn test_phase4a_pq_mtls_all_five_paths_pool_rotation_and_downgrade_rejection() {
+    use std::collections::BTreeSet;
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::budget::BudgetSpec;
+    use uep_core::parser::parse_program;
+    use uep_core::protocol::HandshakeRequest;
+    use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+    use uep_transport::tls::{
+        MtlsConnectionPool, MtlsEndpointConfig, RevocationRegistry, SecurityGuaranteeLevel,
+        UepCertRole, UepPkiAuthority,
+    };
+    use uep_transport::{
+        invoke_remote_authorized_mtls, ProviderSecurityConfig, UepMtlsClient,
+    };
+
+    let revocations = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-Phase4A-CA", revocations.clone()).unwrap();
+    let roots = pki.root_store();
+
+    let reg_cred = pki.issue_leaf(UepCertRole::Registry, "reg_1", "sys").unwrap();
+    let prov_memdb_cred = pki.issue_leaf(UepCertRole::Provider, "provider_memdb", "acme").unwrap();
+    let prov_ds_cred = pki.issue_leaf(UepCertRole::Provider, "provider_ds", "acme").unwrap();
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_1", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let admin_cred = pki.issue_leaf(UepCertRole::Admin, "secops", "sys").unwrap();
+    let wrong_ca = UepPkiAuthority::new("Rogue-CA", RevocationRegistry::new(1)).unwrap();
+    let rogue_cred = wrong_ca.issue_leaf(UepCertRole::Client, "rogue", "acme").unwrap();
+
+    let make_cfg = |cred, roles: &[UepCertRole], tenant: Option<&str>, pq: bool| {
+        Arc::new(MtlsEndpointConfig {
+            credential: cred,
+            roots: roots.clone(),
+            revocations: revocations.clone(),
+            require_pq_kx: pq,
+            allowed_peer_roles: roles.iter().copied().collect(),
+            required_tenant: tenant.map(str::to_string),
+        })
+    };
+
+    let hmac_auth = Arc::new(TokenAuthority::new(b"phase4a-hmac-key".to_vec()));
+    let cea_issuer = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let cea_pk = cea_issuer.public_key();
+
+    // 1. Registry Server (mTLS): requires PQ KX; allows Provider, Runtime, Admin
+    let reg_mtls = make_cfg(
+        reg_cred.clone(),
+        &[UepCertRole::Provider, UepCertRole::Runtime, UepCertRole::Admin],
+        None,
+        true,
+    );
+    let reg_handle = RegistryServer::bind_mtls("127.0.0.1:0", hmac_auth.clone(), reg_mtls)
+        .unwrap()
+        .spawn();
+    let reg_addr = reg_handle.addr().to_string();
+
+    // 2. Provider Servers (memdb & ds) with ProviderSecurityConfig + mTLS
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into()],
+            vec![vec![Value::Int(1), Value::Text("DE".into())], vec![Value::Int(2), Value::Text("IN".into())]],
+        ),
+    );
+    let ds = Arc::new(DatasetProvider::new());
+    ds.register_dataset(
+        "tiers",
+        TableData::new(
+            vec!["id".into(), "tier".into()],
+            vec![vec![Value::Int(1), Value::Text("pro".into())]],
+        ),
+    );
+
+    let p_memdb_sec = Arc::new(ProviderSecurityConfig::new(cea_pk.clone(), 1));
+    let p_memdb_mtls = make_cfg(prov_memdb_cred.clone(), &[UepCertRole::Runtime, UepCertRole::Admin], None, true);
+    let p_memdb_srv = ProviderServer::bind_mtls("127.0.0.1:0", memdb, p_memdb_sec, p_memdb_mtls).unwrap();
+    let p_memdb_addr = p_memdb_srv.addr().to_string();
+    let memdb_pool = MtlsConnectionPool::new((*make_cfg(prov_memdb_cred.clone(), &[UepCertRole::Registry], None, true)).clone(), TransportConfig::default());
+    let memdb_reg_tok = hmac_auth
+        .issue_token(&Principal::new("provider_memdb", "sys", ["provider:register:memdb"]), 300)
+        .unwrap();
+
+    // Negative identity binding test (Path 3): prov_memdb cert CANNOT register as "wrong_provider_id"!
+    assert!(p_memdb_srv
+        .register_with_registry_mtls(&reg_addr, &reg_cred.identity.san_dns, "other_prov", &memdb_reg_tok, &memdb_pool)
+        .is_err());
+    // Valid Path 3 registration over PQ mTLS:
+    p_memdb_srv
+        .register_with_registry_mtls(&reg_addr, &reg_cred.identity.san_dns, "provider_memdb", &memdb_reg_tok, &memdb_pool)
+        .unwrap();
+    let p_memdb_handle = p_memdb_srv.spawn();
+
+    let p_ds_sec = Arc::new(ProviderSecurityConfig { require_authority: false, ..ProviderSecurityConfig::new(cea_pk.clone(), 1) });
+    let p_ds_mtls = make_cfg(prov_ds_cred.clone(), &[UepCertRole::Runtime, UepCertRole::Admin], None, true);
+    let p_ds_srv = ProviderServer::bind_mtls("127.0.0.1:0", ds, p_ds_sec, p_ds_mtls).unwrap();
+    let ds_pool = MtlsConnectionPool::new((*make_cfg(prov_ds_cred, &[UepCertRole::Registry], None, true)).clone(), TransportConfig::default());
+    let ds_reg_tok = hmac_auth
+        .issue_token(&Principal::new("provider_ds", "sys", ["provider:register:ds"]), 300)
+        .unwrap();
+    p_ds_srv
+        .register_with_registry_mtls(&reg_addr, &reg_cred.identity.san_dns, "provider_ds", &ds_reg_tok, &ds_pool)
+        .unwrap();
+    let p_ds_handle = p_ds_srv.spawn();
+
+    // 3. Runtime Server (mTLS) synchronizes from Registry (Path 4) & validates Client <-> Runtime (Path 1)
+    let rt = Arc::new(UepRuntime::new(ReferencePolicy::quantum_protected()));
+    rt.register_token(
+        "tok_alice_mtls",
+        Principal::new("alice", "acme", ["memdb:read", "ds:read", "math:read"]),
+    )
+    .unwrap();
+    let rt_mtls = make_cfg(rt_cred.clone(), &[UepCertRole::Client, UepCertRole::Admin], Some("acme"), true);
+    let rt_srv = RuntimeServer::bind_mtls("127.0.0.1:0", rt, rt_mtls).unwrap();
+    let rt_out_pool = MtlsConnectionPool::new(
+        (*make_cfg(rt_cred.clone(), &[UepCertRole::Registry, UepCertRole::Provider], None, true)).clone(),
+        TransportConfig::default(),
+    );
+    let (synced_count, reg_report) = rt_srv
+        .sync_from_registry_mtls(&reg_addr, &reg_cred.identity.san_dns, Some("acme"), rt_out_pool.clone())
+        .unwrap();
+    assert_eq!(synced_count, 2);
+    assert_eq!(reg_report.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert_eq!(reg_report.key_exchange_group, "X25519MLKEM768");
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+
+    // 4. Path 1: Client <-> Runtime over PQ mTLS 1.3 (Client executes ds.load across Runtime -> Provider Path 2!)
+    let cli_mtls = make_cfg(cli_cred.clone(), &[UepCertRole::Runtime], Some("acme"), true);
+    let (mut cli, ack, cli_report) = UepMtlsClient::connect(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        &cli_mtls,
+        HandshakeRequest {
+            client_id: "alice".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_alice_mtls".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(cli_report.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert_eq!(cli_report.key_exchange_group, "X25519MLKEM768");
+    let resp = cli
+        .execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read ds.load(name="tiers") | count()"#,
+        ))
+        .unwrap();
+    assert_eq!(resp.status, ExecutionStatus::Completed);
+    assert_eq!(resp.value, Some(Value::Int(1)));
+
+    // 5. Path 2 + Pool Reuse + Independent CEA over PQ mTLS (`p_memdb_srv` requires signed ExecutionAuthority)
+    let prog = parse_program(r#"return read memdb.query(table="users")"#).unwrap();
+    let mut caps = BTreeSet::new();
+    caps.insert("memdb.query".into());
+    let mut ds_scopes = BTreeSet::new();
+    ds_scopes.insert("memdb:read".into());
+    let cea = ExecutionAuthority::issue(
+        AuthorityGrantSpec {
+            request_id: "req_p4a".into(),
+            client_id: "alice".into(),
+            tenant_id: "acme".into(),
+            plan_digest: canonical_plan_digest(&prog),
+            authorized_providers: ["memdb".into()].into_iter().collect(),
+            permitted_capabilities: caps,
+            allow_read: true,
+            allow_write: false,
+            data_scopes: ds_scopes,
+            ref_scopes: BTreeSet::new(),
+            max_budget: BudgetSpec::default(),
+            requires_approval: false,
+            approved_by: None,
+            policy_version: 1,
+            ttl_secs: 60,
+        },
+        &cea_issuer,
+    )
+    .unwrap();
+    let mut q_args = BTreeMap::new();
+    q_args.insert("table".into(), Value::Text("users".into()));
+
+    let (v1, p_rep1, reused1) = invoke_remote_authorized_mtls(
+        &p_memdb_addr,
+        &prov_memdb_cred.identity.san_dns,
+        "provider_memdb",
+        Some("acme"),
+        &rt_out_pool,
+        "memdb.query",
+        q_args.clone(),
+        "alice",
+        "acme",
+        &cea,
+    )
+    .unwrap();
+    assert!(!reused1);
+    assert_eq!(p_rep1.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert!(matches!(v1, Value::Table(t) if t.rows.len() == 2));
+
+    // Second pooled call MUST reuse existing PQ mTLS socket (`reused2 == true`)
+    let (_v2, _p_rep2, reused2) = invoke_remote_authorized_mtls(
+        &p_memdb_addr,
+        &prov_memdb_cred.identity.san_dns,
+        "provider_memdb",
+        Some("acme"),
+        &rt_out_pool,
+        "memdb.query",
+        q_args.clone(),
+        "alice",
+        "acme",
+        &cea,
+    )
+    .unwrap();
+    assert!(reused2, "Connection pool must reuse valid PQ mTLS stream");
+
+    // Wrong tenant expectation on mTLS provider MUST fail
+    assert!(invoke_remote_authorized_mtls(
+        &p_memdb_addr,
+        &prov_memdb_cred.identity.san_dns,
+        "provider_memdb",
+        Some("wrong_tenant"),
+        &rt_out_pool,
+        "memdb.query",
+        q_args.clone(),
+        "alice",
+        "acme",
+        &cea,
+    )
+    .is_err());
+
+    // 6. Downgrade & Untrusted CA rejection checks:
+    // Classical TLS 1.3 client connecting to PQ-mandatory Runtime MUST fail
+    let cli_classical_cfg = make_cfg(cli_cred.clone(), &[UepCertRole::Runtime], Some("acme"), false);
+    assert!(UepMtlsClient::connect(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        &cli_classical_cfg,
+        HandshakeRequest {
+            client_id: "alice".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_alice_mtls".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    )
+    .is_err());
+    // Untrusted rogue CA certificate MUST fail
+    let cli_rogue_cfg = make_cfg(rogue_cred, &[UepCertRole::Runtime], Some("acme"), true);
+    assert!(UepMtlsClient::connect(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        &cli_rogue_cfg,
+        HandshakeRequest {
+            client_id: "rogue".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_alice_mtls".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    )
+    .is_err());
+    // Non-admin client cert CANNOT issue ControlRevokeCert over Runtime connection
+    assert_eq!(
+        cli.control_revoke_cert(&cli_cred.identity.serial_hex, "unauth").unwrap_err().code,
+        ErrorCode::PermissionDenied
+    );
+    let _ = cli.close();
+
+    // 7. Path 5: Cross-tenant Admin ("sys") is rejected on tenant "acme" Runtime; same-tenant Admin ("acme") succeeds!
+    let cross_admin_cfg = make_cfg(admin_cred, &[UepCertRole::Runtime, UepCertRole::Registry], None, true);
+    if let Ok((mut bad_adm, _)) = UepMtlsClient::connect_raw_control(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        UepCertRole::Runtime,
+        &cross_admin_cfg,
+    ) {
+        assert!(bad_adm.control_health().is_err());
+    }
+
+    let admin_acme_cred = pki.issue_leaf(UepCertRole::Admin, "secops_acme", "acme").unwrap();
+    let admin_cfg = make_cfg(admin_acme_cred, &[UepCertRole::Runtime, UepCertRole::Registry], None, true);
+    let (mut admin_ctl, adm_rep) = UepMtlsClient::connect_raw_control(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        UepCertRole::Runtime,
+        &admin_cfg,
+    )
+    .unwrap();
+    assert_eq!(adm_rep.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert_eq!(admin_ctl.control_health().unwrap(), "runtime_healthy_pq_mtls");
+    let (_ep, pol) = admin_ctl.control_rotate_epoch(2).unwrap();
+    assert_eq!(pol, 2);
+    admin_ctl
+        .control_revoke_cert(&cli_cred.identity.serial_hex, "key_rotated")
+        .unwrap();
+    let _ = admin_ctl.close();
+
+    // Pooled provider connection MUST invalidate because revocation_epoch bumped (`reused3 == false`)
+    let (_v3, _p_rep3, reused3) = invoke_remote_authorized_mtls(
+        &p_memdb_addr,
+        &prov_memdb_cred.identity.san_dns,
+        "provider_memdb",
+        Some("acme"),
+        &rt_out_pool,
+        "memdb.query",
+        q_args,
+        "alice",
+        "acme",
+        &cea,
+    )
+    .unwrap();
+    assert!(!reused3, "Revocation epoch advance must flush pooled connections");
+
+    // Revoked Alice cert MUST fail new mTLS handshake!
+    assert!(UepMtlsClient::connect(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        &cli_mtls,
+        HandshakeRequest {
+            client_id: "alice".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_alice_mtls".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    )
+    .is_err());
+
+    // Rotated fresh cert for Alice succeeds!
+    let cli_cred_v2 = pki.rotate_leaf(&cli_cred, false).unwrap();
+    let cli_mtls_v2 = make_cfg(cli_cred_v2, &[UepCertRole::Runtime], Some("acme"), true);
+    let (cli_v2, _ack2, rep2) = UepMtlsClient::connect(
+        &rt_addr,
+        &rt_cred.identity.san_dns,
+        &cli_mtls_v2,
+        HandshakeRequest {
+            client_id: "alice".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_alice_mtls".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(rep2.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    let _ = cli_v2.close();
+
+    rt_handle.shutdown();
+    p_memdb_handle.shutdown();
+    p_ds_handle.shutdown();
+    reg_handle.shutdown();
+}
