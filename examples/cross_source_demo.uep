@@ -1,0 +1,14 @@
+# UEP Language v0.1 Example: Cross-Source Parallel Query + Persistent Ref
+uep 0.1
+budget tokens=300 ops=12 ms=1000 rows=25
+
+par {
+  unpaid   = read memdb.query(table="customers") | filter(status == "unpaid")
+  invoices = read ds.load(name="invoices_2026")
+}
+
+joined = join(unpaid, invoices, on=(unpaid.invoice_id == invoices.id), kind="inner")
+saved  = joined | keep(ttl=300)
+report = joined | group(by=[region]) | agg(cnt=count(), due=sum(amount)) | sort(due desc)
+
+return { ref_handle: saved, summary: report }

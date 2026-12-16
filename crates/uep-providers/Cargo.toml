@@ -1,0 +1,9 @@
+[package]
+name = "uep-providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native Phase 1 validation providers for UEP (memdb, sandboxed fs, dataset, math)."
+
+[dependencies]
+uep-core = { path = "../uep-core" }

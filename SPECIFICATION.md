@@ -1,0 +1,178 @@
+# UEP Protocol Specification v0.1
+
+- **Protocol Name:** Universal Execution Protocol (UEP)
+- **Version:** `0.1`
+- **Status:** Draft Reference Specification (Phase 1)
+- **Dependencies:** Zero dependency on MCP, JSON-RPC 2.0, JSON Schema, or OpenAPI.
+
+---
+
+## 1. Layer Separation
+
+UEP strictly separates **Protocol Semantics** from **Wire Encoding** and **Network/IPC Transport**:
+
+1. **Semantic Layer:** Version negotiation, principal authentication, capability registration/discovery, declarative instruction execution, budget enforcement, persistent reference lifecycle, and structured error codes.
+2. **Wire Codec Layer:** Encodes `ProtocolMessage` envelopes into:
+   - **UCTF (UEP Canonical Text Frame):** Human-readable compact line/block framing for CLI, debugging, and direct LLM text channels.
+   - **UBF (UEP Binary Frame):** Self-describing Tag-Length-Value (TLV) binary framing with `UEP\x01` magic header, version, message type, and payload checksum/length for machine-to-machine IPC and future network transports.
+3. **Transport Layer:** In-process direct channel and framed local STDIO/IPC in Phase 1; extensible to Unix domain sockets, Windows named pipes, and HTTP/3 / QUIC in Phase 2.
+
+---
+
+## 2. Protocol Versioning
+
+- Every envelope carries `protocol_version = "0.1"` (`major.minor`).
+- Scripts may declare `uep 0.1` in their header.
+- **Compatibility Rule:**
+  - `major` mismatch -> Runtime rejects with `UEP-E101` (`UnsupportedProtocolVersion`).
+  - `minor` higher than runtime -> Reject unless `allow_downgrade` is negotiated during `Handshake`.
+
+---
+
+## 3. Connection & Session Lifecycle
+
+1. **`Handshake` (`Client -> Runtime`):**
+   - Fields: `client_id`, `supported_versions`, `auth_token` (scoped credential), `requested_codec` (`UCTF` | `UBF`), `session_id` (optional resume).
+2. **`HandshakeAck` (`Runtime -> Client`):**
+   - Fields: `session_id`, `negotiated_version`, `negotiated_codec`, `principal_id`, `granted_scopes`, `manifest_digest` (content-addressed hash of capabilities visible to this principal).
+3. **Active Session Operations:**
+   - `Discover` — Scoped selective capability query.
+   - `Execute` — Submit UEP v0.1 script + typed `inputs` + `budget` + `idempotency_key` + `mode` (`sync` | `async`).
+   - `Status` / `Cancel` — Poll or cancel asynchronous/streaming execution by `execution_id`.
+   - `RefInspect` / `RefDrop` — Inspect metadata or explicitly destroy a persistent data reference.
+4. **`Close`:** Releases ephemeral session handles while honoring explicit TTL rules or revoking session-scoped references.
+
+---
+
+## 4. Capability Identifiers, Registration & Discovery
+
+### 4.1 Capability Identifiers
+- Format: `<provider_namespace>.<capability_name>` (e.g., `memdb.query`, `fs.read_text`, `ds.load`, `math.stats`).
+- Characters: `[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+`.
+
+### 4.2 Capability Contract (`CapabilitySpec`)
+Every registered capability declares:
+- `id`: Canonical capability identifier.
+- `version`: Capability contract version (e.g., `"0.1"`).
+- `effect`: `Read` or `Write` (must match the `read` / `write` keyword in UEP scripts).
+- `required_scope`: Scoped permission string (e.g., `"memdb:read"`, `"fs:write"`).
+- `params`: Ordered list of `{ name, param_type, required, default }`.
+- `return_type`: UEP static type (`Table`, `Record`, `Int`, `Float`, `Text`, `Bool`, `List<T>`, etc.).
+- `idempotent`: Boolean indicating safe automatic retry semantics.
+- `summary`: Short single-line human/AI description.
+- `digest`: Deterministic 64-bit/128-bit content hash of the signature.
+
+### 4.3 Two-Tier Scoped Discovery
+- **`DiscoverRequest`:** `{ namespace?, query?, effect?, known_digest? }`
+- **Behaviour:**
+  1. Runtime filters all registered capabilities to those permitted by the caller's `granted_scopes`.
+  2. Computes `scoped_digest` across those visible capabilities.
+  3. If `known_digest == scoped_digest`, returns `unchanged = true` with an empty capability list (zero schema payload).
+  4. Otherwise applies `namespace` / `query` / `effect` filters and returns compact `CapabilitySummary` records.
+
+---
+
+## 5. Request & Response Structures
+
+### `ExecuteRequest`
+- `request_id`: Unique request identifier.
+- `session_id`: Active authenticated session ID.
+- `idempotency_key`: Optional caller key for safe deduplication of `write` operations.
+- `script`: UEP Language v0.1 source text.
+- `inputs`: Map of typed input parameter overrides (`Map<String, Value>`).
+- `budget_override`: Optional tighter `BudgetSpec` (runtime takes `min(script_budget, override, tenant_ceiling)`).
+- `async_mode`: `false` (default synchronous) or `true` (returns `ExecutionAccepted` handle).
+
+### `ExecuteResponse`
+- `request_id`: Matching request ID.
+- `execution_id`: Unique execution trace ID.
+- `status`: `Completed` | `Failed` | `Cancelled` | `Accepted`.
+- `value`: Encoded return `Value` (or `null` on failure).
+- `created_refs`: List of `RefHandle` metadata created or returned during execution.
+- `error`: Optional `UepError` (`code`, `category`, `message`, `node_id`, `span`, `retryable`).
+- `metrics`: `{ ops_executed, parallel_waves, elapsed_ms, bytes_out, approx_tokens, cache_hit }`.
+
+---
+
+## 6. Execution Lifecycle
+
+```text
+[Submitted] -> [Lexed & Parsed] -> [Type-Checked] -> [Policy & Effect Validated]
+    -> [DAG Planned (Topological Waves)] -> [Wave Execution (Parallel / Budgeted)]
+    -> [Result Bounded & Encoded] -> [Completed | Failed | Cancelled]
+```
+
+- Validation and permission checks happen **100% before** Wave 0 executes.
+- Cancellation signals set an atomic flag checked before every DAG node and during long operations (`UEP-E402`).
+- Timeouts enforced via `budget.ms` check both between waves and within node execution guards (`UEP-E403`).
+
+---
+
+## 7. Data Types & Serialization
+
+| UEP Type | Description | UBF Tag |
+| :--- | :--- | :--- |
+| `Null` | Absence of value | `0x00` |
+| `Bool` | Boolean (`true` / `false`) | `0x01` |
+| `Int` | Signed 64-bit integer (`i64`) | `0x02` |
+| `Float` | IEEE-754 64-bit float (`f64`) | `0x03` |
+| `Text` | UTF-8 string | `0x04` |
+| `Bytes` | Raw byte buffer | `0x05` |
+| `List<T>` | Ordered homogeneous/heterogeneous array | `0x06` |
+| `Record` | Ordered string-keyed map | `0x07` |
+| `Table` | Typed columnar/row dataset (`columns`, `rows`) | `0x08` |
+| `Ref<T>` | Opaque persistent reference handle | `0x09` |
+
+---
+
+## 8. Stateful Reference Lifecycle
+
+1. **Creation:** Explicit via `| keep(ttl=...)`, `return ... as_ref`, or automatic runtime offloading when a `Table` exceeds the inline row/byte budget threshold.
+2. **Handle Format:** `{ id: "ref_<hex>", inner_type, row_count, byte_size, expires_in_ms }`.
+3. **Validation on Access:** Runtime verifies:
+   - Reference exists and is not expired.
+   - Caller `principal_id` owns the reference (or matches session policy).
+   - Caller's current `granted_scopes` are a superset of the reference's `inherited_scopes`.
+4. **Mutation / Deletion:**
+   - References are immutable values in Phase 1 (derived transforms create new values or new refs).
+   - Explicit `drop <ref>` or `RefDrop` immediately frees memory.
+   - Expired or quota-exceeded refs are evicted deterministically.
+
+---
+
+## 9. Error Codes
+
+| Code | Name | Retryable | Meaning |
+| :--- | :--- | :--- | :--- |
+| `UEP-E100` | `MalformedFrame` | No | Wire codec failed to decode frame |
+| `UEP-E101` | `UnsupportedVersion` | No | Incompatible UEP protocol version |
+| `UEP-E200` | `LexError` | No | Invalid token or unterminated literal |
+| `UEP-E201` | `ParseError` | No | Syntax violation in UEP script |
+| `UEP-E202` | `TypeError` | No | Static type mismatch or missing required arg |
+| `UEP-E203` | `ValidationError` | No | Cycle, unknown capability, or effect mismatch |
+| `UEP-E300` | `Unauthenticated` | No | Missing or invalid principal credential |
+| `UEP-E301` | `PermissionDenied` | No | Missing required capability or ref scope |
+| `UEP-E302` | `ReferenceNotFound` | No | Unknown, expired, or dropped reference |
+| `UEP-E401` | `BudgetExceeded` | No | Exceeded `ops`, `rows`, `bytes`, or `tokens` budget |
+| `UEP-E402` | `Cancelled` | Yes | Execution cancelled by client/runtime |
+| `UEP-E403` | `Timeout` | Yes | Exceeded `ms` execution time budget |
+| `UEP-E500` | `ProviderError` | Context | Provider execution failure |
+| `UEP-E501` | `SandboxViolation` | No | Provider rejected out-of-bounds path/resource |
+
+---
+
+## 10. Authentication, Authorization & Scopes
+
+- Principals authenticate via scoped tokens mapped to a `Principal` (`id`, `tenant`, `scopes: Set<String>`, `budget_ceiling`).
+- Scopes follow `<namespace>:<action>` (e.g., `memdb:read`, `memdb:write`, `fs:read`, `fs:write`, `ds:read`, `math:read`, `ref:manage`, or wildcard `<namespace>:*`).
+- Read-only principals (`*:read`) cannot pass static validation for any `write` statement.
+
+---
+
+## 11. Budgets, Streaming/Async, Idempotency & Retries
+
+- **Execution Budgets:** Every request runs under the tightest bound of `(script_budget, request_override, tenant_ceiling)`. Limits apply to: `ops`, `ms`, `rows`, `bytes`, `tokens`.
+- **Streaming & Async:** Requests with `async_mode=true` return `ExecutionAccepted { execution_id }` and emit chunked `StreamEvent` items (`WaveStarted`, `NodeCompleted`, `Chunk`, `Completed` / `Failed`) consumable via `Status`/polling or stream subscription.
+- **Idempotency & Retries:**
+  - Read-only operations and `idempotent=true` capabilities may be safely retried on transient failures (`UEP-E500` with `retryable=true`, `UEP-E403`).
+  - Mutating (`write`) requests supplying an `idempotency_key` are deduplicated within the session idempotency cache so retries return the original `ExecuteResponse` without re-applying side effects.

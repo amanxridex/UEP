@@ -1,0 +1,122 @@
+# UEP Technical Architecture (Phase 1)
+
+## 1. Architectural Overview
+
+The **Universal Execution Protocol (UEP)** decouples AI intent expression from backend orchestration and transport mechanics. Rather than treating software as a flat list of RPC tools (MCP) or requiring the AI to author imperative sandboxed programs (Code Mode), UEP defines a **three-layer architecture**:
+
+```text
++-------------------------------------------------------------------+
+|                     AI Client / Host / CLI                        |
+|   - Sends UEP Instruction Script + Principal Auth + Budget        |
+|   - Performs Scoped Selective Discovery (Tier 0 / Tier 1)         |
++---------------------------------+---------------------------------+
+                                  |
+                     Wire Codec (UCTF / UBF)
+                                  |
++---------------------------------v---------------------------------+
+|                      UEP Runtime Core (Rust)                      |
+|                                                                   |
+|  1. Front-End Compiler                                            |
+|     Lexer -> Parser -> AST -> Type Checker -> Effect/Validator    |
+|                                                                   |
+|  2. Control Plane (Security & Governance)                         |
+|     Principal Auth -> Permission Engine -> Budget Controller      |
+|                                                                   |
+|  3. Planning & Graph Layer                                        |
+|     Capability Registry -> Execution Graph Builder -> Planner     |
+|                                                                   |
+|  4. Deterministic Execution Engine                                |
+|     Dependency Scheduler -> Parallel Wave Executor (std::thread)  |
+|     -> Deterministic Relational/Math Transforms                   |
+|     -> Secure Reference Manager (TTL, Owner, Scope Taint)         |
+|     -> Structured Error Handler & Result Encoder                  |
++---------------------------------+---------------------------------+
+                                  |
+                     Native Provider Interface
+                                  |
++---------------------------------v---------------------------------+
+|                     Native UEP Providers (Phase 1)                |
+|  - memdb : In-memory relational table provider                    |
+|  - fs    : Sandboxed local directory file provider                |
+|  - ds    : Structured dataset provider (records/tables)           |
+|  - math  : Deterministic mathematical & statistical provider      |
++-------------------------------------------------------------------+
+```
+
+---
+
+## 2. Workspace & Crate Layout
+
+```text
+UEP/
+├── Cargo.toml                  # Rust workspace definition
+├── crates/
+│   ├── uep-core/               # Protocol types, compiler, planner, runtime, codecs
+│   │   └── src/
+│   │       ├── lib.rs
+│   │       ├── error.rs        # Structured UEP-E* error system
+│   │       ├── value.rs        # Typed runtime values (Scalar, Record, Table, Ref)
+│   │       ├── codec.rs        # Wire codecs: UCTF (text), UBF (binary TLV), JSON compare
+│   │       ├── protocol.rs     # Request/Response envelopes, Discovery, Auth, Budgets
+│   │       ├── lexer.rs        # Tokenizer with source spans
+│   │       ├── ast.rs          # Strongly-typed AST nodes
+│   │       ├── parser.rs       # Recursive-descent parser
+│   │       ├── types.rs        # Static type checker & inference
+│   │       ├── validator.rs    # Effect (read/write), budget, & graph safety validator
+│   │       ├── capability.rs   # Native Provider trait, Capability schema, Registry
+│   │       ├── planner.rs      # Execution Graph (DAG) builder & wave scheduler
+│   │       ├── security.rs     # Principal identity, scopes, PermissionEngine
+│   │       ├── budget.rs       # Atomic BudgetController (ops, ms, rows, bytes, tokens)
+│   │       ├── refs.rs         # Secure ReferenceManager (TTL, owner, scope taint, LRU)
+│   │       ├── transforms.rs   # Deterministic pipe/join/compare engine
+│   │       └── runtime.rs      # Top-level UepRuntime orchestrator & parallel executor
+│   ├── uep-providers/          # Native test providers for Phase 1 validation
+│   │   └── src/
+│   │       ├── lib.rs
+│   │       ├── memdb.rs        # In-memory database provider
+│   │       ├── fs.rs           # Sandboxed local directory provider
+│   │       ├── dataset.rs      # Structured dataset provider
+│   │       └── math.rs         # Mathematical & statistical aggregation provider
+│   └── uep-cli/                # CLI demonstration & reproducible benchmark runner
+│       └── src/
+│           └── main.rs
+└── tests / examples / docs
+```
+
+---
+
+## 3. Data & Execution Flow
+
+### Step 1: Capability Registration & Discovery
+1. Native providers register `CapabilitySpec` entries into `CapabilityRegistry`, specifying:
+   - `id` (e.g., `memdb.query`)
+   - `effect` (`Read` or `Write`)
+   - `required_scope` (e.g., `memdb:read`)
+   - Typed parameters and return type
+   - Content-addressed `digest`
+2. Clients query `DiscoverRequest` with optional `namespace`, `query`, `effect` filter, and `known_digest`.
+3. `PermissionEngine` filters capabilities to only those permitted for the authenticated `Principal`. If `known_digest` matches the scoped manifest digest, discovery returns `unchanged=true` with zero capability definitions.
+
+### Step 2: Compilation & Static Validation
+1. `Lexer` converts the UEP instruction string into positioned tokens.
+2. `Parser` builds the `Program` AST (`budget`, `in` parameters, statements, `return`).
+3. `TypeChecker` resolves variable types, capability parameter/return types, pipeline schemas, and `join`/`compare` compatibility.
+4. `Validator` enforces:
+   - Explicit `read` keyword matches `Effect::Read` capabilities; `write` matches `Effect::Write`.
+   - Principal holds all required scopes for every referenced capability **before execution starts**.
+   - Acyclic variable/`after` dependencies and valid `budget` bounds.
+
+### Step 3: DAG Planning & Parallel Wave Execution
+1. `Planner` lowers linear/nested statements into a Directed Acyclic Graph (`ExecutionGraph`) with explicit data edges and `after` ordering edges.
+2. Independent nodes in the same topological wave (including explicit `par { ... }` blocks and independent top-level bindings) are dispatched concurrently across worker threads via `std::thread::scope`.
+3. `BudgetController` atomically tracks operations executed, elapsed wall-clock milliseconds, returned rows, serialized bytes, and estimated output tokens—aborting cleanly with `UEP-E401` (`BudgetExceeded`) if any limit is crossed.
+
+### Step 4: Persistent Reference Lifecycle
+1. Large datasets produced by providers or explicitly marked with `| keep(ttl=...)` (or automatic threshold offloading) are stored in `ReferenceManager` instead of being serialized to the caller.
+2. The caller receives a compact `RefHandle` (`ref_...`, row count, byte size, TTL).
+3. Subsequent requests pass the `RefHandle` into `| filter(...)`, `| agg(...)`, `join(...)`, `compare(...)`, or `drop(...)`.
+4. `ReferenceManager` validates `principal_id`, `expires_at`, and `inherited_scopes` on every access.
+
+### Step 5: Result Encoding
+1. Final return values are bounded by `budget.rows`, `budget.bytes`, and `budget.tokens`.
+2. `ResultEncoder` formats the response envelope into UCTF (compact text), UBF (binary TLV), or diagnostic JSON, attaching execution metrics (`ops_executed`, `waves`, `elapsed_ms`, `bytes_out`, `approx_tokens`).

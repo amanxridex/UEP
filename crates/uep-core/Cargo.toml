@@ -1,0 +1,12 @@
+[package]
+name = "uep-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core protocol, compiler, planner, and runtime for the Universal Execution Protocol (UEP)."
+
+[dependencies]
+getrandom = "0.2"
+sha2 = "0.10"
+hmac = "0.12"
+flate2 = "1.0"

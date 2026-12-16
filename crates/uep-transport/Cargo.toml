@@ -1,0 +1,12 @@
+[package]
+name = "uep-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Transport-independent framing, TCP network communication, Registry server, Provider server, and Runtime server for UEP."
+
+[dependencies]
+uep-core = { path = "../uep-core" }
+
+[dev-dependencies]
+uep-providers = { path = "../uep-providers" }

@@ -1,0 +1,1333 @@
+//! UEP Phase 1 CLI demonstration, script runner, and reproducible local benchmark suite.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use uep_core::ast::Effect;
+use uep_core::budget::BudgetSpec;
+use uep_core::capability::{CapabilitySpec, ParamSpec, Provider};
+use uep_core::codec::{
+    decode_response_ubf, encode_request_ubf, encode_request_uctf, encode_response_ubf,
+    encode_response_uctf, encode_value_json_diag,
+};
+use uep_core::error::UepResult;
+use uep_core::protocol::{CodecKind, DiscoverRequest, ExecuteRequest, ExecutionStatus, HandshakeRequest};
+use uep_core::refs::ReferencePolicy;
+use uep_core::runtime::UepRuntime;
+use uep_core::security::{Principal, TokenAuthority};
+use uep_core::value::{approx_token_count, TableData, UepType, Value};
+use uep_providers::{DatasetProvider, MathProvider, MemDbProvider, SandboxedFsProvider};
+use uep_transport::{
+    ProviderServer, RegistryServer, RuntimeServer, TransportConfig, UepTcpClient,
+};
+
+const DEMO_HMAC_SECRET: &[u8] = b"uep-phase2-local-dev-hmac-secret-32b";
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let cmd = args.get(1).map(String::as_str).unwrap_or("demo");
+    match cmd {
+        "demo" => run_demo(),
+        "net-demo" => run_net_demo(),
+        "bench" => run_benchmarks(),
+        "bench-p2" => run_phase2_benchmarks(),
+        "eval" => {
+            let script = args.get(2).expect("Usage: uep-cli eval \"<script>\"");
+            run_eval(script);
+        }
+        "run" => {
+            let path = args.get(2).expect("Usage: uep-cli run <file.uep>");
+            let script = fs::read_to_string(path).expect("Failed to read UEP script file");
+            run_eval(&script);
+        }
+        "serve-registry" => {
+            let bind = args.get(2).map(String::as_str).unwrap_or("127.0.0.1:0");
+            run_serve_registry(bind);
+        }
+        "serve-provider-memdb" => {
+            let bind = args.get(2).map(String::as_str).unwrap_or("127.0.0.1:0");
+            let reg = args.get(3).expect("Usage: serve-provider-memdb <bind> <registry_addr>");
+            run_serve_provider_memdb(bind, reg);
+        }
+        "serve-provider-ds" => {
+            let bind = args.get(2).map(String::as_str).unwrap_or("127.0.0.1:0");
+            let reg = args.get(3).expect("Usage: serve-provider-ds <bind> <registry_addr>");
+            run_serve_provider_ds(bind, reg);
+        }
+        "serve-runtime" => {
+            let bind = args.get(2).map(String::as_str).unwrap_or("127.0.0.1:0");
+            let reg = args.get(3).expect("Usage: serve-runtime <bind> <registry_addr>");
+            run_serve_runtime(bind, reg);
+        }
+        other => {
+            eprintln!(
+                "Unknown command '{}'. Use: demo | net-demo | bench | eval | run | serve-*",
+                other
+            );
+            std::process::exit(2);
+        }
+    }
+}
+
+fn build_demo_runtime(sandbox_dir: &PathBuf) -> UepRuntime {
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec![
+                "id".into(),
+                "name".into(),
+                "country".into(),
+                "plan".into(),
+                "active".into(),
+                "spend".into(),
+            ],
+            vec![
+                vec![
+                    Value::Int(1),
+                    Value::Text("Asha".into()),
+                    Value::Text("India".into()),
+                    Value::Text("pro".into()),
+                    Value::Bool(true),
+                    Value::Float(240.0),
+                ],
+                vec![
+                    Value::Int(2),
+                    Value::Text("Elena".into()),
+                    Value::Text("Germany".into()),
+                    Value::Text("enterprise".into()),
+                    Value::Bool(true),
+                    Value::Float(980.0),
+                ],
+                vec![
+                    Value::Int(3),
+                    Value::Text("Meera".into()),
+                    Value::Text("India".into()),
+                    Value::Text("enterprise".into()),
+                    Value::Bool(true),
+                    Value::Float(1200.0),
+                ],
+                vec![
+                    Value::Int(4),
+                    Value::Text("Liam".into()),
+                    Value::Text("UK".into()),
+                    Value::Text("free".into()),
+                    Value::Bool(false),
+                    Value::Float(0.0),
+                ],
+                vec![
+                    Value::Int(5),
+                    Value::Text("Priya".into()),
+                    Value::Text("India".into()),
+                    Value::Text("pro".into()),
+                    Value::Bool(true),
+                    Value::Float(310.0),
+                ],
+            ],
+        ),
+    );
+    memdb.seed_table(
+        "customers",
+        TableData::new(
+            vec![
+                "cust_id".into(),
+                "invoice_id".into(),
+                "status".into(),
+                "amount".into(),
+            ],
+            vec![
+                vec![
+                    Value::Int(101),
+                    Value::Text("INV-1".into()),
+                    Value::Text("unpaid".into()),
+                    Value::Float(450.0),
+                ],
+                vec![
+                    Value::Int(102),
+                    Value::Text("INV-2".into()),
+                    Value::Text("paid".into()),
+                    Value::Float(200.0),
+                ],
+                vec![
+                    Value::Int(103),
+                    Value::Text("INV-3".into()),
+                    Value::Text("unpaid".into()),
+                    Value::Float(800.0),
+                ],
+            ],
+        ),
+    );
+
+    let ds = Arc::new(DatasetProvider::new());
+    ds.register_dataset(
+        "invoices_2026",
+        TableData::new(
+            vec!["id".into(), "region".into(), "due_days".into()],
+            vec![
+                vec![
+                    Value::Text("INV-1".into()),
+                    Value::Text("EU".into()),
+                    Value::Int(14),
+                ],
+                vec![
+                    Value::Text("INV-3".into()),
+                    Value::Text("APAC".into()),
+                    Value::Int(32),
+                ],
+            ],
+        ),
+    );
+    ds.register_dataset("events_10k", generate_synthetic_events(10_000));
+    ds.register_dataset("events_10k_v2", generate_synthetic_events_v2(10_000));
+
+    let fs_provider = Arc::new(SandboxedFsProvider::new(sandbox_dir).expect("sandbox init"));
+    let math = Arc::new(MathProvider::new());
+
+    let mut rt = UepRuntime::new(ReferencePolicy::default());
+    rt.register_provider(memdb).unwrap();
+    rt.register_provider(ds).unwrap();
+    rt.register_provider(fs_provider).unwrap();
+    rt.register_provider(math).unwrap();
+
+    rt.register_token(
+        "tok_admin",
+        Principal::new(
+            "alice",
+            "acme",
+            ["memdb:*", "fs:*", "ds:*", "math:*"],
+        )
+        .with_ceiling(BudgetSpec {
+            tokens: 8192,
+            ops: 128,
+            ms: 5000,
+            bytes: 2 * 1024 * 1024,
+            rows: 500,
+        }),
+    )
+    .unwrap();
+
+    rt.register_token(
+        "tok_readonly",
+        Principal::new(
+            "bob_ro",
+            "acme",
+            ["memdb:read", "fs:read", "ds:read", "math:read"],
+        )
+        .with_ceiling(BudgetSpec {
+            tokens: 1024,
+            ops: 32,
+            ms: 2000,
+            bytes: 65_536,
+            rows: 100,
+        }),
+    )
+    .unwrap();
+
+    rt
+}
+
+fn generate_synthetic_events(n: usize) -> TableData {
+    let regions = ["EU", "APAC", "NA", "LATAM"];
+    let mut rows = Vec::with_capacity(n);
+    for i in 0..n {
+        rows.push(vec![
+            Value::Int(i as i64),
+            Value::Text(regions[i % regions.len()].to_string()),
+            Value::Float(((i % 100) as f64) * 1.5 + 10.0),
+            Value::Bool(i % 3 == 0),
+        ]);
+    }
+    TableData::new(
+        vec!["id".into(), "region".into(), "revenue".into(), "active".into()],
+        rows,
+    )
+}
+
+fn generate_synthetic_events_v2(n: usize) -> TableData {
+    let regions = ["EU", "APAC", "NA", "LATAM"];
+    let mut rows = Vec::with_capacity(n);
+    for i in 0..n {
+        let rev = if i % 10 == 0 {
+            ((i % 100) as f64) * 1.5 + 25.0
+        } else {
+            ((i % 100) as f64) * 1.5 + 10.0
+        };
+        rows.push(vec![
+            Value::Int(i as i64),
+            Value::Text(regions[i % regions.len()].to_string()),
+            Value::Float(rev),
+            Value::Bool(i % 3 == 0),
+        ]);
+    }
+    TableData::new(
+        vec!["id".into(), "region".into(), "revenue".into(), "active".into()],
+        rows,
+    )
+}
+
+fn run_eval(script: &str) {
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+
+    let resp = rt.execute(ExecuteRequest::new(&ack.session_id, script));
+    println!("{}", encode_response_uctf(&resp));
+    if resp.status != ExecutionStatus::Completed {
+        std::process::exit(1);
+    }
+}
+
+fn run_demo() {
+    let sandbox = env::temp_dir().join("uep_demo_sandbox");
+    let _ = fs::remove_dir_all(&sandbox);
+    let rt = build_demo_runtime(&sandbox);
+
+    println!("=== UEP v0.1 Phase 1 Reference Runtime Demo ===\n");
+
+    // 1. Handshake + Scoped Discovery
+    let admin_ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "demo-cli".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .unwrap();
+
+    let ro_ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "ro-cli".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_readonly".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .unwrap();
+
+    let d_admin = rt
+        .discover(DiscoverRequest {
+            session_id: admin_ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .unwrap();
+    let d_ro = rt
+        .discover(DiscoverRequest {
+            session_id: ro_ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .unwrap();
+    let d_ro_cached = rt
+        .discover(DiscoverRequest {
+            session_id: ro_ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: Some(d_ro.manifest_digest.clone()),
+        })
+        .unwrap();
+
+    println!(
+        "[1] Scoped Discovery: admin sees {} capabilities (digest {}), read-only sees {} capabilities, cached repeat unchanged={}",
+        d_admin.capabilities.len(),
+        d_admin.manifest_digest,
+        d_ro.capabilities.len(),
+        d_ro_cached.unchanged
+    );
+
+    // 2. Parallel Cross-Source Join + Pipeline Aggregation
+    let script_join = r#"
+uep 0.1
+budget tokens=300 ops=16 ms=1000 rows=20
+
+par {
+  unpaid = read memdb.query(table="customers") | filter(status == "unpaid")
+  invs   = read ds.load(name="invoices_2026")
+  stats  = read math.stats(values=[450.0, 200.0, 800.0])
+}
+
+joined = join(unpaid, invs, on=(unpaid.invoice_id == invs.id), kind="inner")
+summary = joined | group(by=[region]) | agg(count=count(), total_due=sum(amount)) | sort(total_due desc)
+return { region_summary: summary, all_stats: stats }
+"#;
+    let resp_join = rt.execute(ExecuteRequest::new(&admin_ack.session_id, script_join));
+    println!("\n[2] Parallel Cross-Source Join + Math Stats:");
+    println!("{}", encode_response_uctf(&resp_join));
+
+    // 3. Persistent Data Referencing on 10,000-row dataset
+    let script_store_refs = r#"
+uep 0.1
+budget tokens=200 ops=8 ms=1000
+
+par {
+  r1 = read ds.load(name="events_10k") | keep(ttl=300)
+  r2 = read ds.load(name="events_10k_v2") | keep(ttl=300)
+}
+return { v1: r1, v2: r2 }
+"#;
+    let resp_refs = rt.execute(ExecuteRequest::new(&admin_ack.session_id, script_store_refs));
+    println!("[3a] Stored 2x 10,000-row datasets inside Runtime without sending rows to AI:");
+    println!("{}", encode_response_uctf(&resp_refs));
+
+    let ref_ids: Vec<String> = resp_refs.created_refs.iter().map(|r| r.id.clone()).collect();
+    let script_query_ref = format!(
+        r#"
+uep 0.1
+budget tokens=250 ops=12 ms=1000
+in r_v1: Ref<Table>
+in r_v2: Ref<Table>
+
+eu_stats = r_v1
+  | filter(region == "EU" && active == true)
+  | agg(eu_active_count=count(), eu_revenue=sum(revenue), avg_rev=avg(revenue))
+
+diff_summary = compare(r_v1, r_v2, by=id)
+drop r_v1
+drop r_v2
+return {{ eu: eu_stats, diff: diff_summary }}
+"#
+    );
+    let mut req_ref_q = ExecuteRequest::new(&admin_ack.session_id, script_query_ref);
+    if let [h1, h2] = resp_refs.created_refs.as_slice() {
+        req_ref_q.inputs.insert("r_v1".into(), Value::Ref(h1.clone()));
+        req_ref_q.inputs.insert("r_v2".into(), Value::Ref(h2.clone()));
+    }
+    let resp_ref_q = rt.execute(req_ref_q);
+    println!("[3b] Filtered, Aggregated, Compared & Dropped 10k-row Refs (active refs remaining: {}):", rt.refs_active_count());
+    println!("{}", encode_response_uctf(&resp_ref_q));
+    let _ = ref_ids;
+
+    // 4. Security & Sandbox Enforcement
+    let script_ro_write = r#"
+x = write memdb.delete(table="users", where={ id: 1 })
+return x
+"#;
+    let resp_ro_write = rt.execute(ExecuteRequest::new(&ro_ack.session_id, script_ro_write));
+    println!("[4a] Read-Only Principal Blocked From Write (Pre-Execution):");
+    println!("{}", encode_response_uctf(&resp_ro_write));
+
+    let script_escape = r#"
+secret = read fs.read_text(path="../../secret.txt")
+return secret
+"#;
+    let resp_escape = rt.execute(ExecuteRequest::new(&admin_ack.session_id, script_escape));
+    println!("[4b] Sandboxed FS Traversal Blocked:");
+    println!("{}", encode_response_uctf(&resp_escape));
+
+    // 5. Wire Codec Round-Trip (UBF vs UCTF)
+    let ubf_req = encode_request_ubf(&ExecuteRequest::new(&admin_ack.session_id, script_join));
+    let ubf_resp = encode_response_ubf(&resp_join);
+    let decoded = decode_response_ubf(&ubf_resp).expect("UBF round-trip decode failed");
+    println!(
+        "[5] Wire Codecs: Request UCTF={} bytes, UBF={} bytes | Response UCTF={} bytes, UBF={} bytes (decoded status={:?})",
+        encode_request_uctf(&ExecuteRequest::new(&admin_ack.session_id, script_join)).len(),
+        ubf_req.len(),
+        encode_response_uctf(&resp_join).len(),
+        ubf_resp.len(),
+        decoded.status
+    );
+}
+
+/// Simulated slow provider used strictly to measure true multi-thread DAG parallel speedup.
+struct DelayedSimProvider {
+    delay_ms: u64,
+}
+
+impl Provider for DelayedSimProvider {
+    fn namespace(&self) -> &str {
+        "sim"
+    }
+
+    fn capabilities(&self) -> Vec<CapabilitySpec> {
+        vec![CapabilitySpec {
+            id: "sim.fetch".into(),
+            version: "0.1".into(),
+            effect: Effect::Read,
+            required_scope: "sim:read".into(),
+            params: vec![ParamSpec::required("key", UepType::Text)],
+            return_type: UepType::Int,
+            idempotent: true,
+            summary: "Simulated I/O fetch with fixed delay for concurrency benchmarking.".into(),
+        }]
+    }
+
+    fn invoke(&self, _cap_id: &str, args: BTreeMap<String, Value>) -> UepResult<Value> {
+        thread::sleep(Duration::from_millis(self.delay_ms));
+        let len = args
+            .get("key")
+            .and_then(Value::as_str)
+            .map(str::len)
+            .unwrap_or(0);
+        Ok(Value::Int(len as i64))
+    }
+}
+
+fn run_benchmarks() {
+    println!("=== UEP Phase 1 Reproducible Local Benchmarks ===\n");
+    let sandbox = env::temp_dir().join("uep_bench_sandbox");
+    let _ = fs::remove_dir_all(&sandbox);
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "bench".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .unwrap();
+
+    // Benchmark 1: Discovery & Instruction Payload Comparison (Measured Bytes + Approx Tokens)
+    let disc = rt
+        .discover(DiscoverRequest {
+            session_id: ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .unwrap();
+    let uep_manifest_text: String = disc
+        .capabilities
+        .iter()
+        .map(|c| format!("{} // {}", c.signature, c.summary))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mcp_equiv_manifest = build_equivalent_mcp_json_schemas(&disc.capabilities);
+    let codemode_interface_stub =
+        r#"{"tools":[{"name":"search","description":"Search available API endpoints by keyword","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},{"name":"execute","description":"Execute sandboxed JS code against discovered APIs","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}}]}"#;
+
+    println!("[Bench 1] Capability Discovery Overhead ({} capabilities):", disc.capabilities.len());
+    println!(
+        "  UEP Tier-1 Scoped Manifest : {} bytes (~{} approx tokens)",
+        uep_manifest_text.len(),
+        approx_token_count(&uep_manifest_text)
+    );
+    println!(
+        "  UEP Tier-0 Cached (Digest) : 0 bytes (0 tokens, unchanged=true)"
+    );
+    println!(
+        "  Equiv MCP JSON Schemas     : {} bytes (~{} approx tokens)",
+        mcp_equiv_manifest.len(),
+        approx_token_count(&mcp_equiv_manifest)
+    );
+    println!(
+        "  Equiv Code Mode Interface  : {} bytes (~{} approx tokens) [+ search round-trip]",
+        codemode_interface_stub.len(),
+        approx_token_count(codemode_interface_stub)
+    );
+
+    // Multi-step task instruction size comparison
+    let uep_task = r#"par { c = read memdb.query(table="customers") | filter(status == "unpaid"); i = read ds.load(name="invoices_2026") }
+j = join(c, i, on=(c.invoice_id == i.id), kind="inner")
+return j | group(by=[region]) | agg(cnt=count(), total=sum(amount))"#;
+
+    let mcp_task_calls = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"memdb_query","arguments":{"table":"customers","where":{"status":"unpaid"}}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ds_load","arguments":{"name":"invoices_2026"}}}"#;
+
+    let js_codemode_task = r#"const [c, i] = await Promise.all([api.memdb.query({table:"customers",where:{status:"unpaid"}}), api.ds.load({name:"invoices_2026"})]);
+const invMap = new Map(i.map(x => [x.id, x]));
+const grouped = {};
+for (const row of c) { const inv = invMap.get(row.invoice_id); if (!inv) continue; grouped[inv.region] = grouped[inv.region] || {cnt:0,total:0}; grouped[inv.region].cnt++; grouped[inv.region].total += row.amount; }
+return Object.entries(grouped).map(([region, v]) => ({region, ...v}));"#;
+
+    println!("\n[Bench 2] Multi-Step Cross-Source Instruction Payload:");
+    println!(
+        "  UEP v0.1 Script            : {} bytes (~{} approx tokens, 1 round-trip)",
+        uep_task.len(),
+        approx_token_count(uep_task)
+    );
+    println!(
+        "  MCP JSON-RPC Calls (raw)   : {} bytes (~{} approx tokens, >=2 round-trips + client join)",
+        mcp_task_calls.len(),
+        approx_token_count(mcp_task_calls)
+    );
+    println!(
+        "  Code Mode JS               : {} bytes (~{} approx tokens, 1 exec after search)",
+        js_codemode_task.len(),
+        approx_token_count(js_codemode_task)
+    );
+
+    // Benchmark 3: Wire Codec Sizes
+    let large_table_script = r#"return read ds.load(name="events_10k") | limit(200)"#;
+    let resp_200 = rt.execute(ExecuteRequest::new(&ack.session_id, large_table_script));
+    let uctf_bytes = encode_response_uctf(&resp_200).len();
+    let ubf_bytes = encode_response_ubf(&resp_200).len();
+    let json_bytes = encode_value_json_diag(resp_200.value.as_ref().unwrap()).len();
+    println!("\n[Bench 3] Wire Codec Payload Sizes (200-row Table):");
+    println!("  UEP Binary Frame (UBF)     : {} bytes", ubf_bytes);
+    println!("  UEP Text Frame (UCTF)      : {} bytes", uctf_bytes);
+    println!("  JSON Diagnostic Equiv      : {} bytes", json_bytes);
+
+    // Benchmark 4: Execution Latency (100 iterations each)
+    let iters = 100usize;
+    let t0 = Instant::now();
+    for _ in 0..iters {
+        let r = rt.execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read memdb.query(table="users") | filter(country == "India") | count()"#,
+        ));
+        assert_eq!(r.status, ExecutionStatus::Completed);
+    }
+    let small_us = t0.elapsed().as_micros() as f64 / iters as f64;
+
+    let t1 = Instant::now();
+    for _ in 0..20 {
+        let r = rt.execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read ds.load(name="events_10k") | filter(region == "EU" && active == true) | group(by=[region]) | agg(cnt=count(), rev=sum(revenue))"#,
+        ));
+        assert_eq!(r.status, ExecutionStatus::Completed);
+    }
+    let large_ms = t1.elapsed().as_secs_f64() * 1000.0 / 20.0;
+
+    println!("\n[Bench 4] End-to-End Runtime Latency (Parse + Typecheck + Validate + Plan + Exec):");
+    println!("  5-row Query + Filter + Count (100-iter avg)      : {:.1} us", small_us);
+    println!("  10,000-row Filter + Group + Agg (20-iter avg)    : {:.2} ms", large_ms);
+
+    // Benchmark 5: Parallel Wave Speedup (4x 20ms simulated I/O ops)
+    let mut sim_rt = UepRuntime::new(ReferencePolicy::default());
+    sim_rt
+        .register_provider(Arc::new(DelayedSimProvider { delay_ms: 20 }))
+        .unwrap();
+    sim_rt
+        .register_token("tok_sim", Principal::new("sim", "t", ["sim:read"]))
+        .unwrap();
+    let sim_ack = sim_rt
+        .handshake(HandshakeRequest {
+            client_id: "sim".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_sim".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .unwrap();
+
+    let seq_script = r#"
+a = read sim.fetch(key="1")
+b = read sim.fetch(key="22") after a
+c = read sim.fetch(key="333") after b
+d = read sim.fetch(key="4444") after c
+return a + b + c + d
+"#;
+    let par_script = r#"
+par {
+  a = read sim.fetch(key="1")
+  b = read sim.fetch(key="22")
+  c = read sim.fetch(key="333")
+  d = read sim.fetch(key="4444")
+}
+return a + b + c + d
+"#;
+    let r_seq = sim_rt.execute(ExecuteRequest::new(&sim_ack.session_id, seq_script));
+    let r_par = sim_rt.execute(ExecuteRequest::new(&sim_ack.session_id, par_script));
+    let speedup = r_seq.metrics.elapsed_ms as f64 / (r_par.metrics.elapsed_ms.max(1) as f64);
+    println!("\n[Bench 5] Parallel DAG Wave Speedup (4x 20ms simulated I/O ops):");
+    println!(
+        "  Sequential (4 waves, width=1) : {} ms",
+        r_seq.metrics.elapsed_ms
+    );
+    println!(
+        "  Parallel   (1 wave,  width=4) : {} ms ({:.2}x measured speedup)",
+        r_par.metrics.elapsed_ms, speedup
+    );
+
+    // Benchmark 6: Persistent Reference Context Savings (10,000 rows)
+    rt.register_token(
+        "tok_bench_high",
+        Principal::new("bench_high", "acme", ["ds:read"]).with_ceiling(BudgetSpec {
+            tokens: 1_000_000,
+            ops: 64,
+            ms: 5000,
+            bytes: 10_000_000,
+            rows: 25_000,
+        }),
+    )
+    .unwrap();
+    let high_ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "bench_high".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_bench_high".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .unwrap();
+
+    let r_inline = rt.execute(ExecuteRequest::new(
+        &high_ack.session_id,
+        r#"budget rows=20000 bytes=2000000 tokens=500000; return read ds.load(name="events_10k")"#,
+    ));
+    assert_eq!(r_inline.status, ExecutionStatus::Completed, "{:?}", r_inline.error);
+    let inline_bytes = r_inline.metrics.bytes_out;
+    let inline_tokens = r_inline.metrics.approx_tokens;
+
+    let r_ref = rt.execute(ExecuteRequest::new(
+        &ack.session_id,
+        r#"return read ds.load(name="events_10k") | keep(ttl=300)"#,
+    ));
+    assert_eq!(r_ref.status, ExecutionStatus::Completed, "{:?}", r_ref.error);
+    let ref_handle = r_ref.created_refs[0].clone();
+    let mut follow1 = ExecuteRequest::new(
+        &ack.session_id,
+        r#"in d: Ref<Table>; return d | filter(region == "EU") | agg(c=count(), s=sum(revenue))"#,
+    );
+    follow1.inputs.insert("d".into(), Value::Ref(ref_handle.clone()));
+    let r_follow1 = rt.execute(follow1);
+    assert_eq!(r_follow1.status, ExecutionStatus::Completed, "{:?}", r_follow1.error);
+    let total_ref_bytes = r_ref.metrics.bytes_out + r_follow1.metrics.bytes_out;
+    let total_ref_tokens = r_ref.metrics.approx_tokens + r_follow1.metrics.approx_tokens;
+    println!("\n[Bench 6] Persistent Reference vs Inline Return (10,000 rows):");
+    println!(
+        "  Inline 10k rows (single transfer) : {} bytes (~{} approx tokens)",
+        inline_bytes, inline_tokens
+    );
+    println!(
+        "  Ref handle + EU agg result        : {} bytes (~{} approx tokens)",
+        total_ref_bytes, total_ref_tokens
+    );
+
+    // Benchmark 7: Concurrent Execution (8 client threads x 25 requests = 200 requests)
+    let shared_rt = Arc::new(rt);
+    let t_conc = Instant::now();
+    let handles: Vec<_> = (0..8)
+        .map(|tid| {
+            let rt_c = shared_rt.clone();
+            let sid = ack.session_id.clone();
+            thread::spawn(move || {
+                for i in 0..25 {
+                    let req = ExecuteRequest {
+                        request_id: format!("t{}_{}", tid, i),
+                        ..ExecuteRequest::new(
+                            &sid,
+                            r#"return read memdb.query(table="users") | filter(active == true) | count()"#,
+                        )
+                    };
+                    let resp = rt_c.execute(req);
+                    assert_eq!(resp.status, ExecutionStatus::Completed);
+                    assert_eq!(resp.value, Some(Value::Int(4)));
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
+    let conc_ms = t_conc.elapsed().as_secs_f64() * 1000.0;
+    println!("\n[Bench 7] Concurrent Execution (8 threads x 25 reqs = 200 reqs):");
+    println!(
+        "  Total wall time: {:.2} ms ({:.0} req/sec, 0 errors)",
+        conc_ms,
+        200.0 / (conc_ms / 1000.0)
+    );
+}
+
+fn build_equivalent_mcp_json_schemas(caps: &[uep_core::capability::CapabilitySummary]) -> String {
+    let mut items = Vec::with_capacity(caps.len());
+    for c in caps {
+        let name = c.id.replace('.', "_");
+        items.push(format!(
+            "{{\"name\":\"{}\",\"description\":\"{}\",\"inputSchema\":{{\"type\":\"object\",\"properties\":{{\"signature\":{{\"type\":\"string\",\"description\":\"{}\"}}}},\"required\":[]}}}}",
+            name, c.summary, c.signature
+        ));
+    }
+    format!("{{\"tools\":[{}]}}", items.join(","))
+}
+
+// ============================================================================
+// Multi-Process Network Server & Client Subcommands (Phase 2)
+// ============================================================================
+
+fn emit_ready(addr: std::net::SocketAddr) {
+    println!("READY {}", addr);
+    let _ = std::io::stdout().flush();
+}
+
+fn park_forever() {
+    loop {
+        thread::sleep(Duration::from_secs(60));
+    }
+}
+
+fn run_serve_registry(bind: &str) {
+    let auth = Arc::new(TokenAuthority::new(DEMO_HMAC_SECRET.to_vec()));
+    let srv = RegistryServer::bind(bind, auth).expect("registry bind");
+    let handle = srv.spawn();
+    emit_ready(handle.addr());
+    park_forever();
+}
+
+fn run_serve_provider_memdb(bind: &str, registry_addr: &str) {
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "customers",
+        TableData::new(
+            vec!["cust_id".into(), "invoice_id".into(), "status".into(), "amount".into()],
+            vec![
+                vec![Value::Int(101), Value::Text("INV-1".into()), Value::Text("unpaid".into()), Value::Float(450.0)],
+                vec![Value::Int(102), Value::Text("INV-2".into()), Value::Text("paid".into()), Value::Float(200.0)],
+                vec![Value::Int(103), Value::Text("INV-3".into()), Value::Text("unpaid".into()), Value::Float(800.0)],
+            ],
+        ),
+    );
+    let srv = ProviderServer::bind(bind, memdb).expect("memdb bind");
+    let auth = TokenAuthority::new(DEMO_HMAC_SECRET.to_vec());
+    let tok = auth
+        .issue_token(&Principal::new("prov_memdb", "sys", ["provider:register:memdb"]), 3600)
+        .unwrap();
+    srv.register_with_registry(registry_addr, "prov_memdb", &tok)
+        .expect("register memdb");
+    let handle = srv.spawn();
+    emit_ready(handle.addr());
+    park_forever();
+}
+
+fn run_serve_provider_ds(bind: &str, registry_addr: &str) {
+    let ds = Arc::new(DatasetProvider::new());
+    ds.register_dataset(
+        "invoices_2026",
+        TableData::new(
+            vec!["id".into(), "region".into(), "due_days".into()],
+            vec![
+                vec![Value::Text("INV-1".into()), Value::Text("EU".into()), Value::Int(14)],
+                vec![Value::Text("INV-3".into()), Value::Text("APAC".into()), Value::Int(32)],
+            ],
+        ),
+    );
+    ds.register_dataset("events_10k", generate_synthetic_events(10_000));
+    let srv = ProviderServer::bind(bind, ds).expect("ds bind");
+    let auth = TokenAuthority::new(DEMO_HMAC_SECRET.to_vec());
+    let tok = auth
+        .issue_token(&Principal::new("prov_ds", "sys", ["provider:register:ds"]), 3600)
+        .unwrap();
+    srv.register_with_registry(registry_addr, "prov_ds", &tok)
+        .expect("register ds");
+    let handle = srv.spawn();
+    emit_ready(handle.addr());
+    park_forever();
+}
+
+fn run_serve_runtime(bind: &str, registry_addr: &str) {
+    let auth = Arc::new(TokenAuthority::new(DEMO_HMAC_SECRET.to_vec()));
+    let rt = Arc::new(
+        UepRuntime::new(ReferencePolicy::default())
+            .with_token_authority(auth),
+    );
+    rt.register_token(
+        "tok_admin",
+        Principal::new("alice", "acme", ["memdb:*", "ds:*", "fs:*", "math:*"]),
+    )
+    .unwrap();
+    rt.register_token(
+        "tok_readonly",
+        Principal::new("bob_ro", "acme", ["memdb:read", "ds:read"]),
+    )
+    .unwrap();
+
+    let srv = RuntimeServer::bind(bind, rt).expect("runtime bind");
+    srv.sync_from_registry(registry_addr).expect("sync registry");
+    let handle = srv.spawn();
+    emit_ready(handle.addr());
+    park_forever();
+}
+
+struct ChildGuard(Child);
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn spawn_child_service(exe: &PathBuf, args: &[&str]) -> (ChildGuard, String) {
+    let mut child = Command::new(exe)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("failed to spawn child process");
+    let stdout = child.stdout.take().expect("child stdout");
+    let mut reader = BufReader::new(stdout);
+    let mut line = String::new();
+    reader.read_line(&mut line).expect("failed reading READY line");
+    let addr = line
+        .trim()
+        .strip_prefix("READY ")
+        .expect("expected READY <addr>")
+        .to_string();
+    (ChildGuard(child), addr)
+}
+
+fn run_net_demo() {
+    let exe = env::current_exe().expect("current_exe");
+    println!("=== UEP Phase 2 Multi-Process Network Demo ===\n");
+
+    let (p_reg, reg_addr) = spawn_child_service(&exe, &["serve-registry", "127.0.0.1:0"]);
+    println!("[Process 1: Registry]       pid={} listening on {}", p_reg.0.id(), reg_addr);
+
+    let (p_memdb, memdb_addr) =
+        spawn_child_service(&exe, &["serve-provider-memdb", "127.0.0.1:0", &reg_addr]);
+    println!("[Process 2: Provider memdb] pid={} listening on {}", p_memdb.0.id(), memdb_addr);
+
+    let (p_ds, ds_addr) =
+        spawn_child_service(&exe, &["serve-provider-ds", "127.0.0.1:0", &reg_addr]);
+    println!("[Process 3: Provider ds]    pid={} listening on {}", p_ds.0.id(), ds_addr);
+
+    let (p_rt, rt_addr) =
+        spawn_child_service(&exe, &["serve-runtime", "127.0.0.1:0", &reg_addr]);
+    println!("[Process 4: Runtime]        pid={} listening on {}", p_rt.0.id(), rt_addr);
+
+    // Client executes using cryptographic HMAC token signed with DEMO_HMAC_SECRET
+    let auth = TokenAuthority::new(DEMO_HMAC_SECRET.to_vec());
+    let hmac_token = auth
+        .issue_token(&Principal::new("net_alice", "acme", ["memdb:read", "ds:read"]), 300)
+        .unwrap();
+
+    let mut client = UepTcpClient::connect(&rt_addr, TransportConfig::default()).unwrap();
+    let ack = client
+        .handshake("rust-net-demo", &hmac_token, CodecKind::UbfV2)
+        .unwrap();
+    println!(
+        "\n[Client Connected] session={} principal={} codec={:?} digest={}",
+        ack.session_id, ack.principal_id, ack.negotiated_codec, ack.manifest_digest
+    );
+
+    let disc = client
+        .discover(DiscoverRequest {
+            session_id: ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .unwrap();
+    println!("[Discover over TCP] {} capabilities visible", disc.capabilities.len());
+
+    let script = r#"
+uep 0.1
+budget tokens=250 ops=12 ms=2000 rows=20
+par {
+  unpaid = read memdb.query(table="customers") | filter(status == "unpaid")
+  invs   = read ds.load(name="invoices_2026")
+}
+j = join(unpaid, invs, on=(unpaid.invoice_id == invs.id), kind="inner")
+return j | group(by=[region]) | agg(cnt=count(), due=sum(amount)) | sort(due desc)
+"#;
+    let (resp, chunks) = client
+        .execute_with_stream(ExecuteRequest::new(&ack.session_id, script), true)
+        .unwrap();
+    println!(
+        "[Distributed Execution] status={:?} waves={} ops={} ms={} stream_chunks={}",
+        resp.status,
+        resp.metrics.parallel_waves,
+        resp.metrics.ops_executed,
+        resp.metrics.elapsed_ms,
+        chunks.len()
+    );
+    println!("Result: {}", resp.value.unwrap().to_compact_text());
+
+    let _ = client.close();
+    drop(p_rt);
+    drop(p_ds);
+    drop(p_memdb);
+    drop(p_reg);
+    println!("[Shutdown] All 4 server processes terminated cleanly.");
+}
+
+// ============================================================================
+// Phase 2 Comprehensive Benchmarks (Discovery 100k, Encoding, Refs 1M, TCP p50/p95/p99)
+// ============================================================================
+
+fn percentiles_f64(samples: &mut [f64]) -> (f64, f64, f64, f64) {
+    if samples.is_empty() {
+        return (0.0, 0.0, 0.0, 0.0);
+    }
+    samples.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let avg = samples.iter().sum::<f64>() / (samples.len() as f64);
+    let p = |q: f64| -> f64 {
+        let idx = ((samples.len() - 1) as f64 * q).round() as usize;
+        samples[idx]
+    };
+    (avg, p(0.50), p(0.95), p(0.99))
+}
+
+fn run_phase2_benchmarks() {
+    use std::collections::BTreeSet;
+    use uep_core::capability::{CapabilityMeta, CapabilityRegistry, DisclosureLevel};
+    use uep_core::codec::{encode_request_ubf, encode_response_ubf};
+    use uep_core::refs::{RefMutability, RefProvenance, ReferenceManager};
+    use uep_core::wire::{
+        decode_envelope, encode_envelope, encode_value_cbor_diag, WireEnvelope, WireMessage,
+    };
+
+    println!("=== UEP Phase 2 Reproducible Benchmarks (--release) ===\n");
+
+    // 1. Adaptive Discovery Scale: 100 | 1,000 | 10,000 | 100,000 capabilities
+    println!("[P2-Bench 1] Adaptive Capability Discovery (Cold vs Warm Cache, 100..100,000 capabilities):");
+    for &scale in &[100usize, 1_000, 10_000, 100_000] {
+        let mut reg = CapabilityRegistry::new();
+        let mut bulk = Vec::with_capacity(scale);
+        let domains = ["crm", "billing", "patent", "trademark", "analytics", "storage", "auth", "hr"];
+        let actions = ["search", "list", "get", "export", "verify", "sync", "audit", "calc"];
+        for i in 0..scale {
+            let dom = domains[i % domains.len()];
+            let act = actions[(i / domains.len()) % actions.len()];
+            let id = format!("{}.svc_{}.{}_{}", dom, i % 50, act, i);
+            let spec = CapabilitySpec {
+                id,
+                version: "1.0".into(),
+                effect: if i % 5 == 0 { Effect::Write } else { Effect::Read },
+                required_scope: format!("{}:read", dom),
+                params: vec![ParamSpec::required("q", UepType::Text)],
+                return_type: UepType::Table,
+                idempotent: true,
+                summary: format!("{} {} operation number {}", dom, act, i),
+            };
+            bulk.push((spec, CapabilityMeta::default()));
+        }
+        reg.register_specs_bulk(bulk).unwrap();
+
+        let p = Principal::new("bench_u", "t1", ["patent:read", "crm:read"]);
+
+        // Cold cache: first query + digest generation
+        let t_cold = Instant::now();
+        let (digest, unchanged_cold, cold_hits) = reg.discover_adaptive(
+            &p,
+            Some("patent"),
+            Some("verify"),
+            None,
+            None,
+            DisclosureLevel::Signature,
+            10,
+            false,
+        );
+        let cold_ms = t_cold.elapsed().as_secs_f64() * 1000.0;
+        assert!(!unchanged_cold);
+
+        // Warm cache (same revision): 100 repeated targeted queries
+        let mut warm_lat_us = Vec::with_capacity(100);
+        for _ in 0..100 {
+            let tw = Instant::now();
+            let (_, _, hits) = reg.discover_adaptive(
+                &p,
+                Some("patent"),
+                Some("verify"),
+                None,
+                None,
+                DisclosureLevel::Signature,
+                10,
+                false,
+            );
+            warm_lat_us.push(tw.elapsed().as_secs_f64() * 1_000_000.0);
+            assert_eq!(hits.len(), cold_hits.len());
+        }
+        let (w_avg, w_p50, w_p95, w_p99) = percentiles_f64(&mut warm_lat_us);
+
+        // Cached digest response wire size (NOT 0 bytes on network!)
+        let cached_resp_wire = encode_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::DiscoverResponse {
+                    manifest_digest: digest.clone(),
+                    manifest_revision: reg.revision(),
+                    unchanged: true,
+                    capabilities: Vec::new(),
+                },
+            },
+            CodecKind::UbfV2,
+            false,
+        )
+        .unwrap();
+
+        let payload_wire = encode_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::DiscoverResponse {
+                    manifest_digest: digest,
+                    manifest_revision: reg.revision(),
+                    unchanged: false,
+                    capabilities: cold_hits.clone(),
+                },
+            },
+            CodecKind::UbfV2,
+            true,
+        )
+        .unwrap();
+
+        println!(
+            "  N={:<6} | cold={:>6.2}ms | warm p50={:>6.1}us p95={:>6.1}us p99={:>6.1}us (avg={:.1}us) | hits={} | disc_wire={}B | cached_ack_wire={}B",
+            scale, cold_ms, w_p50, w_p95, w_p99, w_avg, cold_hits.len(), payload_wire.len(), cached_resp_wire.len()
+        );
+    }
+
+    // 2. Adaptive Wire Encoding Comparison across 3 Workloads (UCTF vs UBFv1 vs UBFv2 raw vs UBFv2+Deflate vs JSON vs CBOR)
+    println!("\n[P2-Bench 2] Wire Encoding Comparison Across 3 Workloads:");
+    let workload_a = generate_synthetic_events(200);
+    let mut sparse_rows = Vec::with_capacity(5000);
+    for i in 0..5000 {
+        sparse_rows.push(vec![
+            Value::Int(i as i64),
+            if i % 3 == 0 { Value::Null } else { Value::Text(["ACTIVE", "PENDING", "ARCHIVED"][i % 3].into()) },
+            Value::Bool(i % 2 == 0),
+            if i % 4 == 0 { Value::Null } else { Value::Text("EMEA-WEST-01".into()) },
+        ]);
+    }
+    let workload_b = TableData::new(
+        vec!["id".into(), "state".into(), "verified".into(), "zone".into()],
+        sparse_rows,
+    );
+    let mut num_rows = Vec::with_capacity(5000);
+    for i in 0..5000 {
+        num_rows.push(vec![
+            Value::Int(1_000_000 + i as i64),
+            Value::Float((i as f64) * 1.123456),
+            Value::Float(((i * 7) as f64).sin()),
+        ]);
+    }
+    let workload_c = TableData::new(vec!["seq".into(), "metric_a".into(), "metric_b".into()], num_rows);
+
+    for (wname, tbl) in [
+        ("A: 200-row mixed", workload_a),
+        ("B: 5000-row sparse/dict", workload_b),
+        ("C: 5000-row float/int", workload_c),
+    ] {
+        let val = Value::Table(tbl);
+        let uctf_b = val.to_compact_text().len();
+        let json_b = encode_value_json_diag(&val).len();
+        let cbor_b = encode_value_cbor_diag(&val).len();
+
+        let dummy_resp = uep_core::protocol::ExecuteResponse {
+            request_id: "r".into(),
+            execution_id: "e".into(),
+            status: ExecutionStatus::Completed,
+            value: Some(val.clone()),
+            created_refs: vec![],
+            error: None,
+            metrics: Default::default(),
+        };
+        let ubf1_b = encode_response_ubf(&dummy_resp).len();
+
+        let env = WireEnvelope {
+            correlation_id: 1,
+            msg: WireMessage::ProviderInvokeResult {
+                ok: true,
+                value: Some(val),
+                error: None,
+            },
+        };
+        let t_enc = Instant::now();
+        let ubf2_raw = encode_envelope(&env, CodecKind::UbfV2, false).unwrap();
+        let ubf2_comp = encode_envelope(&env, CodecKind::UbfV2, true).unwrap();
+        let enc_us = t_enc.elapsed().as_secs_f64() * 1000.0;
+        let t_dec = Instant::now();
+        let _ = decode_envelope(&ubf2_comp).unwrap();
+        let dec_us = t_dec.elapsed().as_secs_f64() * 1000.0;
+
+        println!(
+            "  {:<23} | UCTF={:>7}B | UBFv1={:>7}B | UBFv2={:>7}B | UBFv2+Zlib={:>6}B | CBOR={:>7}B | JSON={:>7}B | enc+dec={:.2}+{:.2}ms",
+            wname, uctf_b, ubf1_b, ubf2_raw.len(), ubf2_comp.len(), cbor_b, json_b, enc_us, dec_us
+        );
+    }
+
+    // 3. Reference Intelligence Scale: 10,000 | 100,000 | 1,000,000 records
+    println!("\n[P2-Bench 3] Reference Intelligence (10k, 100k, 1M records) — Identical Output Comparison:");
+    let mgr = ReferenceManager::new(ReferencePolicy {
+        max_bytes_per_principal: 512 * 1024 * 1024,
+        ..ReferencePolicy::default()
+    });
+    let p_ref = Principal::new("ref_user", "t1", ["ds:read"]).with_ceiling(BudgetSpec {
+        rows: 2_000_000,
+        bytes: 512 * 1024 * 1024,
+        tokens: 10_000_000,
+        ops: 100,
+        ms: 30_000,
+    });
+    let budget = uep_core::budget::BudgetController::new(p_ref.budget_ceiling);
+
+    for &rows_n in &[10_000usize, 100_000, 1_000_000] {
+        let tbl = generate_synthetic_events(rows_n);
+        let t_store = Instant::now();
+        let handle = mgr
+            .store_with_options(
+                &p_ref,
+                "s1",
+                Value::Table(tbl),
+                BTreeSet::from(["ds:read".into()]),
+                Some(600),
+                RefMutability::Immutable,
+                RefProvenance::default(),
+            )
+            .unwrap();
+        let store_ms = t_store.elapsed().as_secs_f64() * 1000.0;
+
+        // Identical outcome: filter(region == "EU") | limit(50) via selective_filter_limit
+        let span = uep_core::error::Span::new(1, 1, 0);
+        let pred = uep_core::ast::Expr {
+            kind: uep_core::ast::ExprKind::Binary {
+                op: uep_core::ast::BinOp::Eq,
+                left: Box::new(uep_core::ast::Expr {
+                    kind: uep_core::ast::ExprKind::Ident("region".into()),
+                    span,
+                }),
+                right: Box::new(uep_core::ast::Expr {
+                    kind: uep_core::ast::ExprKind::Str("EU".into()),
+                    span,
+                }),
+            },
+            span,
+        };
+        let t_sel = Instant::now();
+        let (filtered, _) = mgr
+            .selective_filter_limit(&p_ref, &handle.id, Some(&pred), Some(50), &budget)
+            .unwrap();
+        let sel_ms = t_sel.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(filtered.rows.len(), 50);
+
+        // Lazy chained plan creation overhead (zero-copy)
+        let t_lazy = Instant::now();
+        let lazy_h = mgr
+            .store_lazy_plan(
+                &p_ref,
+                "s1",
+                &handle.id,
+                vec![
+                    uep_core::ast::PipeOp::Filter(Box::new(pred)),
+                    uep_core::ast::PipeOp::Limit(50),
+                ],
+                Some(600),
+            )
+            .unwrap();
+        let lazy_us = t_lazy.elapsed().as_secs_f64() * 1_000_000.0;
+
+        let out_bytes = encode_envelope(
+            &WireEnvelope {
+                correlation_id: 1,
+                msg: WireMessage::ProviderInvokeResult {
+                    ok: true,
+                    value: Some(Value::Table(filtered)),
+                    error: None,
+                },
+            },
+            CodecKind::UbfV2,
+            true,
+        )
+        .unwrap()
+        .len();
+
+        println!(
+            "  N={:<9} | store={:>6.2}ms | mem_retained={:>7.2} MiB | selective_filter_50={:>6.2}ms | lazy_compose={:>5.1}us | wire_out={}B",
+            rows_n,
+            store_ms,
+            (handle.byte_size as f64) / (1024.0 * 1024.0),
+            sel_ms,
+            lazy_us,
+            out_bytes
+        );
+
+        let _ = mgr.drop_ref(&p_ref, &lazy_h.id);
+        let _ = mgr.drop_ref(&p_ref, &handle.id);
+    }
+
+    // 4. Sustained Multi-Worker TCP Network Throughput (8 concurrent TCP workers x 25 reqs = 200 total)
+    println!("\n[P2-Bench 4] Sustained TCP Network Throughput (8 concurrent client sockets x 25 reqs = 200 total):");
+    let auth = Arc::new(TokenAuthority::new(DEMO_HMAC_SECRET.to_vec()));
+    let reg = RegistryServer::bind("127.0.0.1:0", auth.clone()).unwrap().spawn();
+    let reg_addr = reg.addr().to_string();
+
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into(), "active".into()],
+            vec![
+                vec![Value::Int(1), Value::Text("India".into()), Value::Bool(true)],
+                vec![Value::Int(2), Value::Text("UK".into()), Value::Bool(false)],
+                vec![Value::Int(3), Value::Text("India".into()), Value::Bool(true)],
+            ],
+        ),
+    );
+    let p_srv = ProviderServer::bind("127.0.0.1:0", memdb).unwrap();
+    let p_tok = auth
+        .issue_token(&Principal::new("p1", "sys", ["provider:register:memdb"]), 300)
+        .unwrap();
+    p_srv.register_with_registry(&reg_addr, "p1", &p_tok).unwrap();
+    let p_handle = p_srv.spawn();
+
+    let rt = Arc::new(UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth.clone()));
+    let rt_srv = RuntimeServer::bind("127.0.0.1:0", rt).unwrap();
+    rt_srv.sync_from_registry(&reg_addr).unwrap();
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+
+    let c_tok = auth
+        .issue_token(&Principal::new("bench_net", "t1", ["memdb:read"]), 300)
+        .unwrap();
+
+    let t_net = Instant::now();
+    let mut all_lats_ms = Vec::with_capacity(200);
+    let workers: Vec<_> = (0..8)
+        .map(|_| {
+            let addr = rt_addr.clone();
+            let tok = c_tok.clone();
+            thread::spawn(move || {
+                let mut client = UepTcpClient::connect(&addr, TransportConfig::default()).unwrap();
+                let ack = client.handshake("net-bench", &tok, CodecKind::UbfV2).unwrap();
+                let mut lats = Vec::with_capacity(25);
+                for _ in 0..25 {
+                    let t = Instant::now();
+                    let resp = client
+                        .execute(ExecuteRequest::new(
+                            &ack.session_id,
+                            r#"return read memdb.query(table="users") | filter(country == "India") | count()"#,
+                        ))
+                        .unwrap();
+                    assert_eq!(resp.status, ExecutionStatus::Completed);
+                    assert_eq!(resp.value, Some(Value::Int(2)));
+                    lats.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let _ = client.close();
+                lats
+            })
+        })
+        .collect();
+    for w in workers {
+        all_lats_ms.extend(w.join().unwrap());
+    }
+    let total_net_ms = t_net.elapsed().as_secs_f64() * 1000.0;
+    let (avg_ms, p50, p95, p99) = percentiles_f64(&mut all_lats_ms);
+    println!(
+        "  200 TCP cross-process requests (8 concurrent sockets): total={:.2}ms ({:.0} req/s, 0 errors) | latency avg={:.2}ms p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        total_net_ms,
+        200.0 / (total_net_ms / 1000.0),
+        avg_ms,
+        p50,
+        p95,
+        p99
+    );
+
+    let _ = encode_request_ubf(&ExecuteRequest::new("s", "return 1"));
+    rt_handle.shutdown();
+    p_handle.shutdown();
+    reg.shutdown();
+}

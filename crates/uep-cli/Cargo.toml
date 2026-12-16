@@ -1,0 +1,11 @@
+[package]
+name = "uep-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI demonstration and reproducible local benchmark suite for UEP Phase 1."
+
+[dependencies]
+uep-core = { path = "../uep-core" }
+uep-providers = { path = "../uep-providers" }
+uep-transport = { path = "../uep-transport" }

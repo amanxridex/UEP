@@ -1,0 +1,268 @@
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use uep_core::ast::Effect;
+use uep_core::capability::{CapabilitySpec, Provider};
+use uep_core::error::{ErrorCode, UepError, UepResult};
+use uep_core::protocol::{CodecKind, DiscoverRequest, ExecuteRequest, ExecutionStatus};
+use uep_core::refs::ReferencePolicy;
+use uep_core::runtime::UepRuntime;
+use uep_core::security::{Principal, TokenAuthority};
+use uep_core::value::{TableData, UepType, Value};
+use uep_core::wire::{WireEnvelope, WireMessage};
+use uep_providers::{DatasetProvider, MemDbProvider};
+use uep_transport::{
+    FrameTransport, ProviderServer, RegistryServer, RuntimeServer, TcpFrameTransport,
+    TransportConfig, UepTcpClient,
+};
+
+#[test]
+fn test_network_multiprovider_registry_stream_refs_and_hmac_auth() {
+    let secret = b"test-secret-key-for-uep-transport";
+    let auth = Arc::new(TokenAuthority::new(secret.to_vec()));
+
+    // 1. Start standalone RegistryServer
+    let reg = RegistryServer::bind("127.0.0.1:0", auth.clone()).unwrap().spawn();
+    let reg_addr = reg.addr().to_string();
+
+    // 2. Start MemDb ProviderServer & register with wrong token first -> must fail
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "region".into(), "spend".into()],
+            vec![
+                vec![Value::Int(1), Value::Text("EU".into()), Value::Float(100.0)],
+                vec![Value::Int(2), Value::Text("APAC".into()), Value::Float(250.0)],
+            ],
+        ),
+    );
+    let p_memdb = ProviderServer::bind("127.0.0.1:0", memdb).unwrap();
+    let bad_tok = auth
+        .issue_token(&Principal::new("rogue", "t", ["memdb:read"]), 60)
+        .unwrap();
+    assert!(p_memdb
+        .register_with_registry(&reg_addr, "p1", &bad_tok)
+        .is_err());
+
+    let memdb_tok = auth
+        .issue_token(&Principal::new("p1", "sys", ["provider:register:memdb"]), 300)
+        .unwrap();
+    p_memdb
+        .register_with_registry(&reg_addr, "p1", &memdb_tok)
+        .unwrap();
+    let p_memdb_handle = p_memdb.spawn();
+
+    // 3. Start Dataset ProviderServer
+    let ds = Arc::new(DatasetProvider::new());
+    ds.register_dataset(
+        "tiers",
+        TableData::new(
+            vec!["uid".into(), "tier".into()],
+            vec![
+                vec![Value::Int(1), Value::Text("gold".into())],
+                vec![Value::Int(2), Value::Text("platinum".into())],
+            ],
+        ),
+    );
+    let p_ds = ProviderServer::bind("127.0.0.1:0", ds).unwrap();
+    let ds_tok = auth
+        .issue_token(&Principal::new("p2", "sys", ["provider:register:ds"]), 300)
+        .unwrap();
+    p_ds.register_with_registry(&reg_addr, "p2", &ds_tok).unwrap();
+    let p_ds_handle = p_ds.spawn();
+
+    // 4. Start RuntimeServer & sync from Registry
+    let rt = Arc::new(UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth.clone()));
+    let rt_srv = RuntimeServer::bind("127.0.0.1:0", rt).unwrap();
+    assert_eq!(rt_srv.sync_from_registry(&reg_addr).unwrap(), 2);
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+
+    // 5. Connect TCP Client with tampered token -> rejected
+    let mut bad_client = UepTcpClient::connect(&rt_addr, TransportConfig::default()).unwrap();
+    let err = bad_client
+        .handshake("c", "uep1.evil.t.9999999999.memdb:*.deadbeef", CodecKind::UbfV2)
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Unauthenticated);
+    let _ = bad_client.close();
+
+    // 6. Connect valid Client, Discover, Execute streaming cross-provider join + Ref + Drop
+    let client_tok = auth
+        .issue_token(&Principal::new("alice", "t1", ["memdb:read", "ds:read"]), 300)
+        .unwrap();
+    let mut client = UepTcpClient::connect(&rt_addr, TransportConfig::default()).unwrap();
+    let ack = client
+        .handshake("rust-client", &client_tok, CodecKind::UbfV2)
+        .unwrap();
+    assert_eq!(client.ping(42).unwrap(), 42);
+
+    let disc = client
+        .discover(DiscoverRequest {
+            session_id: ack.session_id.clone(),
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .unwrap();
+    assert!(disc.capabilities.iter().all(|c| c.effect == Effect::Read));
+
+    let script = r#"
+par {
+  u = read memdb.query(table="users")
+  t = read ds.load(name="tiers")
+}
+j = join(u, t, on=(u.id == t.uid), kind="inner")
+saved = j | keep(ttl=120)
+return { h: saved, total: j | agg(s=sum(spend)) }
+"#;
+    let (resp, chunks) = client
+        .execute_with_stream(ExecuteRequest::new(&ack.session_id, script), true)
+        .unwrap();
+    assert_eq!(resp.status, ExecutionStatus::Completed, "{:?}", resp.error);
+    assert!(!chunks.is_empty());
+    assert_eq!(resp.created_refs.len(), 1);
+    let ref_id = resp.created_refs[0].id.clone();
+
+    // Drop the remote ref over TCP
+    assert!(client.drop_ref(&ack.session_id, &ref_id).unwrap());
+
+    client.close().unwrap();
+    rt_handle.shutdown();
+    p_ds_handle.shutdown();
+    p_memdb_handle.shutdown();
+    reg.shutdown();
+}
+
+#[test]
+fn test_network_idempotent_retry_and_async_cancel() {
+    struct FlakySlowProvider {
+        attempts: AtomicUsize,
+    }
+    impl Provider for FlakySlowProvider {
+        fn namespace(&self) -> &str {
+            "flaky"
+        }
+        fn capabilities(&self) -> Vec<CapabilitySpec> {
+            vec![
+                CapabilitySpec {
+                    id: "flaky.ping".into(),
+                    version: "0.1".into(),
+                    effect: Effect::Read,
+                    required_scope: "flaky:read".into(),
+                    params: vec![],
+                    return_type: UepType::Int,
+                    idempotent: true,
+                    summary: "Fails once then succeeds".into(),
+                },
+                CapabilitySpec {
+                    id: "flaky.slow".into(),
+                    version: "0.1".into(),
+                    effect: Effect::Read,
+                    required_scope: "flaky:read".into(),
+                    params: vec![],
+                    return_type: UepType::Int,
+                    idempotent: true,
+                    summary: "Sleeps 60ms".into(),
+                },
+            ]
+        }
+        fn invoke(&self, cap_id: &str, _args: BTreeMap<String, Value>) -> UepResult<Value> {
+            match cap_id {
+                "flaky.ping" => {
+                    let n = self.attempts.fetch_add(1, Ordering::SeqCst);
+                    if n == 0 {
+                        Err(UepError::new(ErrorCode::ProviderError, "transient").with_retryable(true))
+                    } else {
+                        Ok(Value::Int(77))
+                    }
+                }
+                "flaky.slow" => {
+                    thread::sleep(Duration::from_millis(60));
+                    Ok(Value::Int(1))
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+
+    let auth = Arc::new(TokenAuthority::new(b"secret-2".to_vec()));
+    let reg = RegistryServer::bind("127.0.0.1:0", auth.clone()).unwrap().spawn();
+    let reg_addr = reg.addr().to_string();
+
+    let prov = Arc::new(FlakySlowProvider {
+        attempts: AtomicUsize::new(0),
+    });
+    let p_srv = ProviderServer::bind("127.0.0.1:0", prov).unwrap();
+    let p_tok = auth
+        .issue_token(&Principal::new("pf", "sys", ["provider:register:flaky"]), 300)
+        .unwrap();
+    p_srv.register_with_registry(&reg_addr, "pf", &p_tok).unwrap();
+    let p_handle = p_srv.spawn();
+
+    let rt = Arc::new(UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth.clone()));
+    let rt_srv = RuntimeServer::bind("127.0.0.1:0", rt).unwrap();
+    rt_srv.sync_from_registry(&reg_addr).unwrap();
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+
+    let tok = auth
+        .issue_token(&Principal::new("u", "t", ["flaky:read"]), 300)
+        .unwrap();
+    let mut client = UepTcpClient::connect(&rt_addr, TransportConfig::default()).unwrap();
+    let ack = client.handshake("c", &tok, CodecKind::UbfV2).unwrap();
+
+    // Idempotent retry recovers from transient failure on attempt 1
+    let r = client
+        .execute(ExecuteRequest::new(&ack.session_id, "return read flaky.ping()"))
+        .unwrap();
+    assert_eq!(r.status, ExecutionStatus::Completed, "{:?}", r.error);
+    assert_eq!(r.value, Some(Value::Int(77)));
+
+    // Async execution + remote cancel over TCP
+    let mut areq = ExecuteRequest::new(
+        &ack.session_id,
+        "a = read flaky.slow()\nb = read flaky.slow() after a\nreturn b",
+    );
+    areq.async_mode = true;
+    let accepted = client.execute(areq).unwrap();
+    assert_eq!(accepted.status, ExecutionStatus::Accepted);
+    thread::sleep(Duration::from_millis(15));
+    assert!(client.cancel(&ack.session_id, &accepted.execution_id).unwrap());
+
+    for _ in 0..40 {
+        let st = client.status(&ack.session_id, &accepted.execution_id).unwrap();
+        if st.status != ExecutionStatus::Accepted {
+            assert_eq!(st.status, ExecutionStatus::Cancelled);
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+
+    // Flow-control zero-credit backpressure check
+    let mut cfg_zero = TransportConfig::default();
+    cfg_zero.initial_credits = 0;
+    let mut zero_tx = TcpFrameTransport::connect(&rt_addr, &cfg_zero).unwrap();
+    let bp_err = zero_tx
+        .send_envelope(
+            &WireEnvelope {
+                correlation_id: 9,
+                msg: WireMessage::StatusRequest {
+                    session_id: ack.session_id.clone(),
+                    execution_id: "x".into(),
+                },
+            },
+            CodecKind::UbfV2,
+        )
+        .unwrap_err();
+    assert_eq!(bp_err.code, ErrorCode::BudgetExceeded);
+
+    let _ = client.close();
+    rt_handle.shutdown();
+    p_handle.shutdown();
+    reg.shutdown();
+}
