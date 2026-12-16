@@ -610,7 +610,7 @@ pub fn read_maybe_sealed_frame<R: Read>(
 }
 
 pub fn encode_value_to_vec(val: &Value) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(val.estimated_bytes().clamp(64, 4 * 1024 * 1024));
     encode_value_v2(&mut out, val);
     out
 }

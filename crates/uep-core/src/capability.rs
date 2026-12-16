@@ -173,6 +173,28 @@ pub struct CapabilityRegistry {
     digest_cache: RwLock<HashMap<String, (u64, String)>>,
 }
 
+impl Clone for CapabilityRegistry {
+    fn clone(&self) -> Self {
+        let dc = self
+            .digest_cache
+            .read()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        Self {
+            providers: self.providers.clone(),
+            capabilities: self.capabilities.clone(),
+            metadata: self.metadata.clone(),
+            aliases: self.aliases.clone(),
+            cap_to_provider: self.cap_to_provider.clone(),
+            token_index: self.token_index.clone(),
+            ns_index: self.ns_index.clone(),
+            revision: self.revision,
+            delta_log: self.delta_log.clone(),
+            digest_cache: RwLock::new(dc),
+        }
+    }
+}
+
 impl CapabilityRegistry {
     pub fn new() -> Self {
         Self::default()

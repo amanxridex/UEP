@@ -46,6 +46,12 @@ fn main() {
             let clients: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(8);
             run_phase5_sustained_benchmark(secs, clients);
         }
+        "stage-profile" => run_phase6d_stage_profiler(),
+        "sustained-suite" => {
+            let secs: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(15);
+            let clients: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(8);
+            run_phase6d_categorized_sustained_suite(secs, clients);
+        }
         "eval-intent" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -2475,4 +2481,398 @@ fn run_phase5_sustained_benchmark(duration_secs: u64, num_clients: usize) {
         p99,
     );
     handle.shutdown();
+}
+
+fn run_phase6d_stage_profiler() {
+    use std::collections::BTreeSet;
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::capability::{CapabilityRegistry, DisclosureLevel};
+    use uep_core::cognitive::CognitiveCompiler;
+    use uep_core::intent_compiler::{SemanticCatalogHints, UniversalIntentCompiler};
+    use uep_core::optimiser::optimise_program;
+    use uep_core::parser::parse_program;
+    use uep_core::planner::Planner;
+    use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+    use uep_core::refs::ReferenceManager;
+    use uep_core::types::TypeChecker;
+    use uep_core::validator::Validator;
+    use uep_core::wire::{decode_envelope, encode_envelope, WireEnvelope, WireMessage};
+    use uep_transport::tls::{MtlsEndpointConfig, RevocationRegistry, UepCertRole, UepPkiAuthority};
+    use uep_transport::UepMtlsClient;
+
+    println!("=== Phase 6D 12-Stage Latency & Tail-Bottleneck Profiler (Release Build) ===");
+    let sandbox = env::temp_dir().join("uep_p6d_stage_profile");
+    let _ = fs::create_dir_all(&sandbox);
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt.handshake(HandshakeRequest {
+        client_id: "bench".into(),
+        supported_versions: vec!["0.1".into()],
+        auth_token: "tok_admin".into(),
+        requested_codec: CodecKind::UbfV2,
+        session_id: None,
+    }).unwrap();
+
+    let s_simple = r#"return read memdb.query(table="users") | filter(country == "India") | count()"#;
+    let s_join = r#"u = read memdb.query(table="customers") | filter(status == "unpaid"); t = read ds.load(name="invoices_2026"); return join(u, t, on=(u.invoice_id == t.id), kind="inner") | group(by=[region]) | agg(cnt=count())"#;
+    let s_ref = r#"return read ds.load(name="events_10k") | keep(ttl=60)"#;
+
+    // 1. Wire encode & decode
+    let req_env = WireEnvelope {
+        correlation_id: 7,
+        msg: WireMessage::Execute {
+            request_id: "p1".into(),
+            session_id: ack.session_id.clone(),
+            idempotency_key: None,
+            script: s_simple.into(),
+            inputs: BTreeMap::new(),
+            budget_override: None,
+            async_mode: false,
+            stream_chunks: false,
+        },
+    };
+    let wire_bytes = encode_envelope(&req_env, CodecKind::UbfV2, false).unwrap();
+    let mut enc_us = Vec::with_capacity(500);
+    let mut dec_us = Vec::with_capacity(500);
+    for _ in 0..500 {
+        let t0 = Instant::now();
+        let b = encode_envelope(&req_env, CodecKind::UbfV2, false).unwrap();
+        enc_us.push(t0.elapsed().as_secs_f64() * 1e6);
+        let t1 = Instant::now();
+        let _ = decode_envelope(&b).unwrap();
+        dec_us.push(t1.elapsed().as_secs_f64() * 1e6);
+    }
+    let _ = wire_bytes;
+    let (_, e50, e95, e99) = percentiles_f64(&mut enc_us);
+    let (_, d50, d95, d99) = percentiles_f64(&mut dec_us);
+    println!("Stage 01 Wire Decode (500):        p50={:.2}us  p95={:.2}us  p99={:.2}us", d50, d95, d99);
+    println!("Stage 11 Wire Encode (500):        p50={:.2}us  p95={:.2}us  p99={:.2}us", e50, e95, e99);
+
+    // 2. Auth + Authority Validation
+    let hmac = TokenAuthority::new(DEMO_HMAC_SECRET.to_vec());
+    let tok = hmac.issue_token(&Principal::new("alice", "acme", ["memdb:read", "ds:read"]), 300).unwrap();
+    let kp = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let p_join = parse_program(s_join).unwrap();
+    let cea = ExecutionAuthority::issue(
+        AuthorityGrantSpec {
+            request_id: "cea_1".into(),
+            client_id: "alice".into(),
+            tenant_id: "acme".into(),
+            plan_digest: canonical_plan_digest(&p_join),
+            authorized_providers: ["memdb".into(), "ds".into()].into_iter().collect(),
+            permitted_capabilities: ["memdb.query".into(), "ds.load".into()].into_iter().collect(),
+            allow_read: true,
+            allow_write: false,
+            data_scopes: ["memdb:read".into(), "ds:read".into()].into_iter().collect(),
+            ref_scopes: BTreeSet::new(),
+            max_budget: BudgetSpec::default(),
+            requires_approval: false,
+            approved_by: None,
+            policy_version: 1,
+            ttl_secs: 60,
+        },
+        &kp,
+    ).unwrap();
+    let pk = kp.public_key();
+    let mut auth_us = Vec::with_capacity(500);
+    let mut cea_us = Vec::with_capacity(200);
+    for _ in 0..500 {
+        let t = Instant::now();
+        let _ = hmac.verify_token(&tok).unwrap();
+        auth_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    for _ in 0..200 {
+        let t = Instant::now();
+        let _ = cea.verify_for_program(&pk, 1, "alice", "acme", &p_join, |_| vec![], &BudgetSpec::default(), None).unwrap();
+        cea_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, a50, a95, a99) = percentiles_f64(&mut auth_us);
+    let (_, c50, c95, c99) = percentiles_f64(&mut cea_us);
+    println!("Stage 02 HMAC Auth (500):          p50={:.2}us  p95={:.2}us  p99={:.2}us", a50, a95, a99);
+    println!("Stage 03 ML-DSA-65 CEA Verify:     p50={:.2}us  p95={:.2}us  p99={:.2}us", c50, c95, c99);
+
+    // 3. Discovery + Semantic Compilation + Parse/Validate/Plan
+    let mut disc_us = Vec::with_capacity(500);
+    for _ in 0..500 {
+        let t = Instant::now();
+        let _ = rt.discover_adaptive(&ack.session_id, None, Some("query"), None, None, DisclosureLevel::Minimal, 10, false).unwrap();
+        disc_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, di50, di95, di99) = percentiles_f64(&mut disc_us);
+    println!("Stage 04 Adaptive Discovery (500): p50={:.2}us  p95={:.2}us  p99={:.2}us", di50, di95, di99);
+
+    let mut sem_us = Vec::with_capacity(200);
+    let mut reg = CapabilityRegistry::new();
+    let m_tmp = Arc::new(MemDbProvider::new());
+    m_tmp.seed_table("users", TableData::new(vec!["id".into(), "country".into()], vec![vec![Value::Int(1), Value::Text("DE".into())]]));
+    reg.register_provider(m_tmp).unwrap();
+    let p_ro = Principal::new("alice", "acme", ["memdb:read"]);
+    let hints = SemanticCatalogHints::with_default_demo();
+    for _ in 0..200 {
+        let t = Instant::now();
+        let _ = UniversalIntentCompiler::compile(r#"retrieve("users") | filter(country == "DE") | return(limit=10)"#, &reg, &p_ro, &hints);
+        let _ = CognitiveCompiler::parse_vnext_json(r#"{"op":"ref_agg","target":"events_10k","ttl":90,"by":["region"],"agg":["cnt"]}"#);
+        sem_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, sc50, sc95, sc99) = percentiles_f64(&mut sem_us);
+    println!("Stage 05 Semantic Compile (200):   p50={:.2}us  p95={:.2}us  p99={:.2}us", sc50, sc95, sc99);
+
+    let mut plan_us = Vec::with_capacity(500);
+    let input_types = std::collections::HashMap::new();
+    for _ in 0..500 {
+        let t = Instant::now();
+        let ast = parse_program(s_join).unwrap();
+        let _ = TypeChecker::new(&reg).check_program(&ast, &input_types);
+        let _ = Validator::new(&reg).validate(&ast, &p_ro);
+        let (opt, _) = optimise_program(&ast);
+        let _ = Planner::build_plan(&opt.statements).unwrap();
+        plan_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, pl50, pl95, pl99) = percentiles_f64(&mut plan_us);
+    println!("Stage 06 Parse+Check+Plan (500):   p50={:.2}us  p95={:.2}us  p99={:.2}us", pl50, pl95, pl99);
+
+    // 4. End-to-End Runtime stages: Simple vs Join (thread::scope) vs Encrypted 10k @ref
+    let rt_enc = build_demo_runtime(&sandbox);
+    // Warm up and measure per-category runtime execution directly + encrypted ref isolation
+    let enc_refs = ReferenceManager::new_encrypted(ReferencePolicy::quantum_protected());
+    let ds_direct = DatasetProvider::new();
+    let big_rows: Vec<Vec<Value>> = (0..10_000i64)
+        .map(|i| vec![Value::Int(i), Value::Text("region".into()), Value::Float(10.0)])
+        .collect();
+    let tbl_10k = TableData::new(vec!["id".into(), "region".into(), "rev".into()], big_rows);
+    ds_direct.register_dataset("events_10k", tbl_10k.clone());
+    let mut ds_clone_us = Vec::with_capacity(50);
+    let mut ref_seal_us = Vec::with_capacity(50);
+    let mut ref_open_us = Vec::with_capacity(50);
+    let enc_prin = Principal::new("alice", "acme", ["ds:read"]);
+    for _ in 0..50 {
+        let t0 = Instant::now();
+        let cloned = ds_direct.invoke("ds.load", BTreeMap::from([("name".into(), Value::Text("events_10k".into()))])).unwrap();
+        ds_clone_us.push(t0.elapsed().as_secs_f64() * 1e6);
+        let t1 = Instant::now();
+        let h = enc_refs.store(&enc_prin, "s", cloned, ["ds:read".into()].into_iter().collect(), Some(60)).unwrap();
+        ref_seal_us.push(t1.elapsed().as_secs_f64() * 1e6);
+        let t2 = Instant::now();
+        let _ = enc_refs.resolve(&enc_prin, &h.id).unwrap();
+        ref_open_us.push(t2.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, dc50, dc95, dc99) = percentiles_f64(&mut ds_clone_us);
+    let (_, rs50, rs95, rs99) = percentiles_f64(&mut ref_seal_us);
+    let (_, ro50, ro95, ro99) = percentiles_f64(&mut ref_open_us);
+    println!("Stage 08 ds.load 10k clone (50):   p50={:.2}us  p95={:.2}us  p99={:.2}us", dc50, dc95, dc99);
+    println!("Stage 09 AES256GCM @ref store 10k: p50={:.2}us  p95={:.2}us  p99={:.2}us", rs50, rs95, rs99);
+    println!("Stage 09 AES256GCM @ref resolve:   p50={:.2}us  p95={:.2}us  p99={:.2}us", ro50, ro95, ro99);
+
+    let rt_a = Arc::new(rt);
+    let mut simple_us = Vec::with_capacity(200);
+    let mut join_us = Vec::with_capacity(200);
+    let mut e2e_ref_us = Vec::with_capacity(60);
+    for _ in 0..200 {
+        let t = Instant::now();
+        assert_eq!(rt_a.execute(ExecuteRequest::new(&ack.session_id, s_simple)).status, ExecutionStatus::Completed);
+        simple_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    for _ in 0..200 {
+        let t = Instant::now();
+        assert_eq!(rt_a.execute(ExecuteRequest::new(&ack.session_id, s_join)).status, ExecutionStatus::Completed);
+        join_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    for _ in 0..60 {
+        let t = Instant::now();
+        assert_eq!(rt_a.execute(ExecuteRequest::new(&ack.session_id, s_ref)).status, ExecutionStatus::Completed);
+        e2e_ref_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, sm50, sm95, sm99) = percentiles_f64(&mut simple_us);
+    let (_, jn50, jn95, jn99) = percentiles_f64(&mut join_us);
+    let (_, rf50, rf95, rf99) = percentiles_f64(&mut e2e_ref_us);
+    println!("Stage 07+10 Simple Query Runtime:  p50={:.2}us  p95={:.2}us  p99={:.2}us", sm50, sm95, sm99);
+    println!("Stage 07+10 CrossJoin+Agg Runtime: p50={:.2}us  p95={:.2}us  p99={:.2}us", jn50, jn95, jn99);
+    println!("Stage 09+10 10k RefStore Runtime:  p50={:.2}us  p95={:.2}us  p99={:.2}us", rf50, rf95, rf99);
+
+    // 5. Network mTLS PQ RTT (Simple vs Join over real loopback X25519MLKEM768)
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-P6D-Prof", rev.clone()).unwrap();
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_prof", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let roots = pki.root_store();
+    let rt_s = Arc::new(rt_enc);
+    let srv = RuntimeServer::bind_mtls(
+        "127.0.0.1:0",
+        rt_s,
+        Arc::new(MtlsEndpointConfig {
+            credential: rt_cred.clone(),
+            roots: roots.clone(),
+            revocations: rev.clone(),
+            require_pq_kx: true,
+            allowed_peer_roles: [UepCertRole::Client].into_iter().collect(),
+            required_tenant: Some("acme".into()),
+        }),
+    ).unwrap();
+    let addr = srv.addr().to_string();
+    let sh = srv.spawn();
+    let (mut cli, ak2, _) = UepMtlsClient::connect(
+        &addr,
+        &rt_cred.identity.san_dns,
+        &MtlsEndpointConfig {
+            credential: cli_cred,
+            roots,
+            revocations: rev,
+            require_pq_kx: true,
+            allowed_peer_roles: [UepCertRole::Runtime].into_iter().collect(),
+            required_tenant: None,
+        },
+        HandshakeRequest {
+            client_id: "alice".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::UbfV2,
+            session_id: None,
+        },
+    ).unwrap();
+    let mut net_us = Vec::with_capacity(200);
+    for _ in 0..200 {
+        let t = Instant::now();
+        let _ = cli.execute(ExecuteRequest::new(&ak2.session_id, s_simple)).unwrap();
+        net_us.push(t.elapsed().as_secs_f64() * 1e6);
+    }
+    let (_, nt50, nt95, nt99) = percentiles_f64(&mut net_us);
+    println!("Stage 12 PQ-mTLS Simple E2E (200): p50={:.2}us  p95={:.2}us  p99={:.2}us", nt50, nt95, nt99);
+    let _ = cli.close();
+    sh.shutdown();
+    let _ = fs::remove_dir_all(&sandbox);
+}
+
+fn run_phase6d_categorized_sustained_suite(secs_per_cat: u64, num_clients: usize) {
+    use uep_transport::tls::{MtlsEndpointConfig, RevocationRegistry, UepCertRole, UepPkiAuthority};
+    use uep_transport::UepMtlsClient;
+
+    println!(
+        "=== Phase 6D Categorized Sustained Benchmark ({}s/category x {} PQ mTLS clients, security ON) ===",
+        secs_per_cat, num_clients
+    );
+    let sandbox = env::temp_dir().join("uep_p6d_cat_suite");
+    let _ = fs::create_dir_all(&sandbox);
+    let rt = Arc::new(build_demo_runtime(&sandbox));
+    let _ = rt.register_token(
+        "tok_sustained",
+        Principal {
+            id: "alice".into(),
+            tenant: "acme".into(),
+            scopes: ["memdb:read", "memdb:write", "ds:read", "fs:read", "math:read"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            budget_ceiling: BudgetSpec {
+                tokens: 1_000_000,
+                ops: 100_000,
+                ms: 60_000,
+                bytes: 64 * 1024 * 1024,
+                rows: 1_000_000,
+            },
+        },
+    );
+
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-P6D-Sustained", rev.clone()).unwrap();
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_p6d", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let roots = pki.root_store();
+    let rt_srv = RuntimeServer::bind_mtls(
+        "127.0.0.1:0",
+        rt,
+        Arc::new(MtlsEndpointConfig {
+            credential: rt_cred.clone(),
+            roots: roots.clone(),
+            revocations: rev.clone(),
+            require_pq_kx: true,
+            allowed_peer_roles: [UepCertRole::Client].into_iter().collect(),
+            required_tenant: Some("acme".into()),
+        }),
+    ).unwrap();
+    let addr = rt_srv.addr().to_string();
+    let handle = rt_srv.spawn();
+    let cli_cfg = Arc::new(MtlsEndpointConfig {
+        credential: cli_cred,
+        roots,
+        revocations: rev,
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Runtime].into_iter().collect(),
+        required_tenant: None,
+    });
+
+    let categories: Vec<(&str, Vec<&str>)> = vec![
+        ("W1_SimpleFilter", vec![r#"return read memdb.query(table="users") | filter(country == "India") | count()"#]),
+        ("W2_CrossJoinAgg", vec![r#"u = read memdb.query(table="customers") | filter(status == "unpaid"); t = read ds.load(name="invoices_2026"); return join(u, t, on=(u.invoice_id == t.id), kind="inner") | group(by=[region]) | agg(cnt=count())"#]),
+        ("W3_EncryptedRef10k", vec![r#"return read ds.load(name="events_10k") | keep(ttl=60)"#]),
+        (
+            "W4_MixedEnterprise",
+            vec![
+                r#"return read memdb.query(table="users") | filter(country == "India") | count()"#,
+                r#"return read ds.load(name="events_10k") | keep(ttl=60)"#,
+                r#"u = read memdb.query(table="customers") | filter(status == "unpaid"); t = read ds.load(name="invoices_2026"); return join(u, t, on=(u.invoice_id == t.id), kind="inner") | group(by=[region]) | agg(cnt=count())"#,
+                r#"return read memdb.query(table="users") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))"#,
+            ],
+        ),
+    ];
+
+    for (label, scripts) in categories {
+        let stop_at = Instant::now() + Duration::from_secs(secs_per_cat.max(1));
+        let t0 = Instant::now();
+        let workers: Vec<_> = (0..num_clients)
+            .map(|cid| {
+                let a = addr.clone();
+                let san = rt_cred.identity.san_dns.clone();
+                let cfg = cli_cfg.clone();
+                let sc: Vec<String> = scripts.iter().map(|s| s.to_string()).collect();
+                thread::spawn(move || {
+                    let (mut cli, ak, _) = UepMtlsClient::connect(
+                        &a,
+                        &san,
+                        &cfg,
+                        HandshakeRequest {
+                            client_id: format!("alice_{}", cid),
+                            supported_versions: vec!["0.1".into()],
+                            auth_token: "tok_sustained".into(),
+                            requested_codec: CodecKind::UbfV2,
+                            session_id: None,
+                        },
+                    ).unwrap();
+                    let mut lats = Vec::new();
+                    let mut ok = 0u64;
+                    let mut err = 0u64;
+                    let mut step = 0usize;
+                    while Instant::now() < stop_at {
+                        let s = &sc[step % sc.len()];
+                        let t_req = Instant::now();
+                        match cli.execute(ExecuteRequest::new(&ak.session_id, s)) {
+                            Ok(r) if r.status == ExecutionStatus::Completed => {
+                                ok += 1;
+                                lats.push(t_req.elapsed().as_secs_f64() * 1000.0);
+                            }
+                            _ => err += 1,
+                        }
+                        step += 1;
+                    }
+                    let _ = cli.close();
+                    (ok, err, lats)
+                })
+            })
+            .collect();
+        let mut all = Vec::new();
+        let (mut ok_tot, mut err_tot) = (0u64, 0u64);
+        for w in workers {
+            let (ok, err, ls) = w.join().unwrap();
+            ok_tot += ok;
+            err_tot += err;
+            all.extend(ls);
+        }
+        let sec = t0.elapsed().as_secs_f64();
+        let (_, p50, p95, p99) = percentiles_f64(&mut all);
+        println!(
+            "  {:<18} | dur={:.2}s | ok={:<6} | err={} | rps={:<7.1} | p50={:.3}ms p95={:.3}ms p99={:.3}ms",
+            label, sec, ok_tot, err_tot, (ok_tot as f64) / sec, p50, p95, p99
+        );
+    }
+
+    handle.shutdown();
+    let _ = fs::remove_dir_all(&sandbox);
 }

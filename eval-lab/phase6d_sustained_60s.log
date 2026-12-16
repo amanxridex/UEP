@@ -1,0 +1,2 @@
+=== UEP Phase 5E Sustained Enterprise Load Benchmark (60s x 8 concurrent mTLS clients) ===
+Sustained Result: duration=60.08s | clients=8 | ok=102125 | err=0 (0.0000%) | sustained_rps=1699.8 | p50=0.229ms p95=18.725ms p99=24.207ms

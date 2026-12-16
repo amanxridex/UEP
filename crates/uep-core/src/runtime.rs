@@ -2,8 +2,93 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, RwLock};
+use std::sync::{mpsc, Arc, Condvar, Mutex, RwLock};
 use std::thread;
+
+fn fnv1a64(s: &str) -> u64 {
+    let mut h = 0xcbf29ce484222325u64;
+    for &b in s.as_bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+type PoolJob = Box<dyn FnOnce() + Send + 'static>;
+
+struct PoolQueue {
+    jobs: VecDeque<PoolJob>,
+    shutdown: bool,
+}
+
+/// Persistent pre-warmed worker pool eliminating per-query OS `CreateThread` churn
+/// on parallel multi-branch DAG plans without introducing `unsafe` lifetime casts.
+pub struct RuntimeWorkerPool {
+    state: Arc<(Mutex<PoolQueue>, Condvar)>,
+    threads: Vec<thread::JoinHandle<()>>,
+}
+
+impl RuntimeWorkerPool {
+    fn new(workers: usize) -> Self {
+        let state = Arc::new((
+            Mutex::new(PoolQueue {
+                jobs: VecDeque::with_capacity(64),
+                shutdown: false,
+            }),
+            Condvar::new(),
+        ));
+        let mut threads = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let st = state.clone();
+            threads.push(thread::spawn(move || {
+                loop {
+                    let job = {
+                        let (lock, cv) = &*st;
+                        let mut guard = match lock.lock() {
+                            Ok(g) => g,
+                            Err(_) => return,
+                        };
+                        while guard.jobs.is_empty() && !guard.shutdown {
+                            guard = match cv.wait(guard) {
+                                Ok(g) => g,
+                                Err(_) => return,
+                            };
+                        }
+                        if guard.shutdown && guard.jobs.is_empty() {
+                            return;
+                        }
+                        guard.jobs.pop_front()
+                    };
+                    if let Some(j) = job {
+                        j();
+                    }
+                }
+            }));
+        }
+        Self { state, threads }
+    }
+
+    fn submit(&self, job: PoolJob) {
+        let (lock, cv) = &*self.state;
+        if let Ok(mut g) = lock.lock() {
+            g.jobs.push_back(job);
+            cv.notify_one();
+        }
+    }
+}
+
+impl Drop for RuntimeWorkerPool {
+    fn drop(&mut self) {
+        let (lock, cv) = &*self.state;
+        if let Ok(mut g) = lock.lock() {
+            g.shutdown = true;
+            cv.notify_all();
+        }
+        for h in self.threads.drain(..) {
+            let _ = h.join();
+        }
+    }
+}
 
 use crate::ast::*;
 use crate::authority::{canonical_plan_digest, inspect_program_requirements, ExecutionAuthority};
@@ -43,9 +128,14 @@ struct AsyncExecutionState {
     response: Arc<RwLock<Option<ExecuteResponse>>>,
 }
 
+type CompiledPlanEntry = Arc<(Program, ExecutionPlan)>;
+
 /// Core UEP Runtime coordinating auth, discovery, compilation, parallel execution, and refs.
 pub struct UepRuntime {
     registry: Arc<RwLock<CapabilityRegistry>>,
+    registry_snap: Arc<RwLock<Arc<CapabilityRegistry>>>,
+    plan_cache: Arc<RwLock<HashMap<(u64, u64), CompiledPlanEntry>>>,
+    worker_pool: Arc<RuntimeWorkerPool>,
     refs: Arc<ReferenceManager>,
     tokens: RwLock<HashMap<String, Principal>>,
     token_authority: Option<Arc<TokenAuthority>>,
@@ -60,8 +150,17 @@ pub struct UepRuntime {
 
 impl UepRuntime {
     pub fn new(ref_policy: ReferencePolicy) -> Self {
+        let reg = CapabilityRegistry::new();
+        let snap = Arc::new(reg.clone());
+        let workers = thread::available_parallelism()
+            .map(|p| p.get())
+            .unwrap_or(4)
+            .clamp(2, 6);
         Self {
-            registry: Arc::new(RwLock::new(CapabilityRegistry::new())),
+            registry: Arc::new(RwLock::new(reg)),
+            registry_snap: Arc::new(RwLock::new(snap)),
+            plan_cache: Arc::new(RwLock::new(HashMap::with_capacity(64))),
+            worker_pool: Arc::new(RuntimeWorkerPool::new(workers)),
             refs: Arc::new(ReferenceManager::new(ref_policy)),
             tokens: RwLock::new(HashMap::new()),
             token_authority: None,
@@ -98,7 +197,14 @@ impl UepRuntime {
         let mut reg = self.registry.write().map_err(|_| {
             UepError::new(ErrorCode::ProviderError, "Registry lock poisoned")
         })?;
-        reg.register_provider(provider)
+        reg.register_provider(provider)?;
+        if let Ok(mut snap) = self.registry_snap.write() {
+            *snap = Arc::new(reg.clone());
+        }
+        if let Ok(mut pc) = self.plan_cache.write() {
+            pc.clear();
+        }
+        Ok(())
     }
 
     pub fn upsert_provider(&self, provider: Arc<dyn Provider>) -> UepResult<u64> {
@@ -106,7 +212,14 @@ impl UepRuntime {
             UepError::new(ErrorCode::ProviderError, "Registry lock poisoned")
         })?;
         reg.upsert_provider(provider)?;
-        Ok(reg.revision())
+        let rev = reg.revision();
+        if let Ok(mut snap) = self.registry_snap.write() {
+            *snap = Arc::new(reg.clone());
+        }
+        if let Ok(mut pc) = self.plan_cache.write() {
+            pc.clear();
+        }
+        Ok(rev)
     }
 
     pub fn register_token(&self, token: impl Into<String>, principal: Principal) -> UepResult<()> {
@@ -568,14 +681,18 @@ impl UepRuntime {
                     },
                 );
             }
-            let registry = self.registry.clone();
+            let reg_snap = self.registry_snap.clone();
+            let pcache = self.plan_cache.clone();
+            let wpool = self.worker_pool.clone();
             let refs = self.refs.clone();
             let auto_offload = self.auto_offload_rows;
             let req_clone = req.clone();
             let exec_id_clone = exec_id.clone();
             thread::spawn(move || {
                 let resp = execute_compiled_pipeline(
-                    registry,
+                    reg_snap,
+                    pcache,
+                    wpool,
                     refs,
                     session,
                     req_clone,
@@ -604,7 +721,9 @@ impl UepRuntime {
         };
         let controller = Arc::new(BudgetController::new(initial_budget));
         let resp = execute_compiled_pipeline(
-            self.registry.clone(),
+            self.registry_snap.clone(),
+            self.plan_cache.clone(),
+            self.worker_pool.clone(),
             self.refs.clone(),
             session.clone(),
             req.clone(),
@@ -750,7 +869,9 @@ impl UepRuntime {
 }
 
 fn execute_compiled_pipeline(
-    registry_lock: Arc<RwLock<CapabilityRegistry>>,
+    registry_snap_lock: Arc<RwLock<Arc<CapabilityRegistry>>>,
+    plan_cache_lock: Arc<RwLock<HashMap<(u64, u64), CompiledPlanEntry>>>,
+    worker_pool: Arc<RuntimeWorkerPool>,
     refs: Arc<ReferenceManager>,
     session: Session,
     req: ExecuteRequest,
@@ -758,59 +879,97 @@ fn execute_compiled_pipeline(
     outer_controller: Arc<BudgetController>,
     auto_offload_rows: Option<usize>,
 ) -> ExecuteResponse {
-    // 1. Parse
-    let program = match parse_program(&req.script) {
-        Ok(p) => p,
-        Err(err) => return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default()),
-    };
-
-    // 2. Compute tightest effective budget: min(tenant_ceiling, request_override, script_budget).
-    let mut effective_budget = outer_controller.limit();
-    if let Some(ref sb) = program.budget {
-        effective_budget = effective_budget.apply_ast(sb);
-    }
-    let budget = outer_controller.with_shared_cancel(effective_budget);
-
-    // 3. Prepare typed inputs
-    let mut env: HashMap<String, TrackedValue> = HashMap::new();
-    let mut input_types: HashMap<String, UepType> = HashMap::new();
-    for (k, v) in &req.inputs {
-        input_types.insert(k.clone(), v.uep_type());
-    }
-
-    let registry = match registry_lock.read() {
-        Ok(g) => g,
+    let reg_snap = match registry_snap_lock.read() {
+        Ok(g) => g.clone(),
         Err(_) => {
             return failed_response(
                 &req.request_id,
                 &exec_id,
-                UepError::new(ErrorCode::ProviderError, "Registry lock poisoned"),
+                UepError::new(ErrorCode::ProviderError, "Registry snapshot lock poisoned"),
                 ExecutionMetrics::default(),
             )
         }
     };
+    let cache_key = (fnv1a64(&req.script), reg_snap.revision());
+    let cached = if req.inputs.is_empty() {
+        plan_cache_lock
+            .read()
+            .ok()
+            .and_then(|g| g.get(&cache_key).cloned())
+    } else {
+        None
+    };
 
-    // 4. Static TypeCheck
-    let checker = TypeChecker::new(&registry);
-    if let Err(err) = checker.check_program(&program, &input_types) {
-        return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+    let compiled_entry = if let Some(entry) = cached {
+        // Security invariant: NEVER skip per-request authorization validation on cached plans.
+        let validator = Validator::new(&reg_snap);
+        if let Err(err) = validator.validate(&entry.0, &session.principal) {
+            return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+        }
+        entry
+    } else {
+        // 1. Parse
+        let program = match parse_program(&req.script) {
+            Ok(p) => p,
+            Err(err) => return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default()),
+        };
+
+        // 2. Prepare typed inputs
+        let mut input_types: HashMap<String, UepType> = HashMap::new();
+        for (k, v) in &req.inputs {
+            input_types.insert(k.clone(), v.uep_type());
+        }
+
+        // 3. Static TypeCheck
+        let checker = TypeChecker::new(&reg_snap);
+        if let Err(err) = checker.check_program(&program, &input_types) {
+            return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+        }
+
+        // 4. Static Security, Effect & Contract Validation
+        let validator = Validator::new(&reg_snap);
+        if let Err(err) = validator.validate(&program, &session.principal) {
+            return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
+        }
+
+        // 5. Optimise validated AST (fusion, predicate/limit pushdown, read CSE)
+        let (opt_program, _opt_stats) = crate::optimiser::optimise_program(&program);
+
+        // 6. Build Execution DAG Plan
+        let plan = match Planner::build_plan(&opt_program.statements) {
+            Ok(p) => p,
+            Err(err) => return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default()),
+        };
+        let entry = Arc::new((opt_program, plan));
+        if req.inputs.is_empty() {
+            if let Ok(mut w) = plan_cache_lock.write() {
+                if w.len() >= 512 {
+                    w.clear();
+                }
+                w.insert(cache_key, entry.clone());
+            }
+        }
+        entry
+    };
+
+    let (opt_program, plan) = (&compiled_entry.0, &compiled_entry.1);
+
+    // 7. Compute tightest effective budget: min(tenant_ceiling, request_override, script_budget).
+    let mut effective_budget = outer_controller.limit();
+    if let Some(ref sb) = opt_program.budget {
+        effective_budget = effective_budget.apply_ast(sb);
     }
+    let budget = Arc::new(outer_controller.with_shared_cancel(effective_budget));
 
-    // 5. Static Security, Effect & Contract Validation
-    let validator = Validator::new(&registry);
-    if let Err(err) = validator.validate(&program, &session.principal) {
-        return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default());
-    }
-
-    // Bind runtime inputs after type validation
-    for decl in &program.inputs {
+    let mut env: HashMap<String, TrackedValue> = HashMap::new();
+    for decl in &opt_program.inputs {
         if let Some(val) = req.inputs.get(&decl.name) {
             env.insert(decl.name.clone(), TrackedValue::pure(val.clone()));
         } else if let Some(ref def_expr) = decl.default {
             match eval_expr(
                 def_expr,
                 &env,
-                &registry,
+                &reg_snap,
                 &refs,
                 &session.principal,
                 &session.id,
@@ -834,28 +993,27 @@ fn execute_compiled_pipeline(
         }
     }
 
-    // 5.5 Optimise validated AST (fusion, predicate/limit pushdown, read CSE)
-    let (opt_program, _opt_stats) = crate::optimiser::optimise_program(&program);
-
-    // 6. Build Execution DAG Plan
-    let plan = match Planner::build_plan(&opt_program.statements) {
-        Ok(p) => p,
-        Err(err) => return failed_response(&req.request_id, &exec_id, err, ExecutionMetrics::default()),
-    };
-
-    // 7. Execute DAG via dependency-aware ready-queue bounded worker pool
+    // 8. Execute DAG via persistent bounded runtime worker pool
     let mut created_refs = Vec::new();
     let ctx = ExecCtx {
-        registry: &registry,
+        registry: &reg_snap,
         refs: &refs,
         principal: &session.principal,
         session_id: &session.id,
         budget: &budget,
     };
+    let principal_arc = Arc::new(session.principal.clone());
+    let session_id_arc: Arc<str> = Arc::from(session.id.as_str());
 
     let mut early_return: Option<(TrackedValue, bool, Option<u64>)> = None;
-    if let Err(err) = execute_plan_ready_queue(&plan, &mut env, &ctx, &mut created_refs, &mut early_return)
-    {
+    if let Err(err) = execute_plan_ready_queue(
+        plan,
+        &mut env,
+        &ctx,
+        Some((&worker_pool, &reg_snap, &refs, &principal_arc, &session_id_arc, &budget)),
+        &mut created_refs,
+        &mut early_return,
+    ) {
         let metrics = ExecutionMetrics {
             ops_executed: budget.ops_used(),
             parallel_waves: plan.waves.len(),
@@ -866,7 +1024,8 @@ fn execute_compiled_pipeline(
         return failed_response(&req.request_id, &exec_id, err, metrics);
     }
 
-    // 8. Resolve final return value
+    // 9. Resolve final return value
+    let registry = &*reg_snap;
     let mut final_tv = if let Some((tv, as_ref, ttl)) = early_return {
         if as_ref {
             match refs.store(&session.principal, &session.id, tv.value, tv.scopes.clone(), ttl) {
@@ -998,12 +1157,22 @@ enum NodeOutcome {
     None,
 }
 
+type PoolCtx<'a> = (
+    &'a Arc<RuntimeWorkerPool>,
+    &'a Arc<CapabilityRegistry>,
+    &'a Arc<ReferenceManager>,
+    &'a Arc<Principal>,
+    &'a Arc<str>,
+    &'a Arc<BudgetController>,
+);
+
 /// Executes an ExecutionPlan using dependency-aware ready-queue scheduling
-/// over a bounded worker pool (no artificial wave-barrier stalls).
+/// over a persistent pre-warmed worker pool (zero per-query OS `CreateThread` overhead).
 fn execute_plan_ready_queue(
     plan: &ExecutionPlan,
     env: &mut HashMap<String, TrackedValue>,
     ctx: &ExecCtx<'_>,
+    pool_ctx: Option<PoolCtx<'_>>,
     created_refs: &mut Vec<RefHandle>,
     early_return: &mut Option<(TrackedValue, bool, Option<u64>)>,
 ) -> UepResult<()> {
@@ -1012,7 +1181,7 @@ fn execute_plan_ready_queue(
         return Ok(());
     }
 
-    // Fast path for sequential plans (avoids thread/channel overhead).
+    // Fast path for sequential plans (avoids queue/channel overhead).
     if plan.max_parallelism <= 1 {
         for node in &plan.nodes {
             ctx.budget.check_time_and_cancel()?;
@@ -1042,17 +1211,23 @@ fn execute_plan_ready_queue(
     let max_workers = thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4)
-        .clamp(2, 8);
+        .clamp(2, 6);
 
     let mut completed = 0usize;
     let mut first_err: Option<UepError> = None;
 
-    thread::scope(|s| {
+    if let Some((pool, reg_arc, refs_arc, prin_arc, sid_arc, budget_arc)) = pool_ctx {
         let (tx, rx) = mpsc::channel::<(usize, UepResult<NodeOutcome>)>();
         let mut in_flight = 0usize;
 
         while completed < n {
-            // Dispatch ready nodes up to bounded worker capacity while no error/early_return occurred.
+            let env_snap = if !ready.is_empty() && ready.len() > 1 && in_flight + 1 < max_workers {
+                Some(Arc::new(env.clone()))
+            } else {
+                None
+            };
+
+            let mut inline_node: Option<usize> = None;
             while in_flight < max_workers && first_err.is_none() && early_return.is_none() {
                 let Some(node_id) = ready.pop_front() else {
                     break;
@@ -1061,19 +1236,68 @@ fn execute_plan_ready_queue(
                     first_err = Some(e);
                     break;
                 }
+                // Run the last ready node of a batch (or sole ready node) inline to prevent thread wakeup latency
+                if ready.is_empty() || in_flight + 1 >= max_workers {
+                    inline_node = Some(node_id);
+                    break;
+                }
                 let node = &plan.nodes[node_id];
-                let env_snap = env.clone();
+                let stmt = node.stmt.clone();
+                let label = node.label.clone();
+                let env_ref = env_snap.clone().unwrap_or_else(|| Arc::new(env.clone()));
+                let reg_c = reg_arc.clone();
+                let refs_c = refs_arc.clone();
+                let prin_c = prin_arc.clone();
+                let sid_c = sid_arc.clone();
+                let bud_c = budget_arc.clone();
                 let tx_c = tx.clone();
                 in_flight += 1;
-                s.spawn(move || {
-                    let res = execute_single_stmt(&node.stmt, &env_snap, ctx)
-                        .map_err(|e| e.with_node(node.label.clone()));
+                pool.submit(Box::new(move || {
+                    let worker_ctx = ExecCtx {
+                        registry: &reg_c,
+                        refs: &refs_c,
+                        principal: &prin_c,
+                        session_id: &sid_c,
+                        budget: &bud_c,
+                    };
+                    let res = execute_single_stmt(&stmt, &env_ref, &worker_ctx)
+                        .map_err(|e| e.with_node(label));
                     let _ = tx_c.send((node_id, res));
-                });
+                }));
+            }
+
+            if let Some(in_id) = inline_node {
+                let node = &plan.nodes[in_id];
+                let res = execute_single_stmt(&node.stmt, env, ctx)
+                    .map_err(|e| e.with_node(node.label.clone()));
+                completed += 1;
+                match res {
+                    Ok(outcome) => {
+                        apply_outcome(outcome, env, created_refs, early_return);
+                        for &child in &dependents[in_id] {
+                            remaining_deps[child] -= 1;
+                            if remaining_deps[child] == 0 {
+                                ready.push_back(child);
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        if first_err.is_none() {
+                            first_err = Some(err);
+                        }
+                    }
+                }
             }
 
             if in_flight == 0 {
-                break;
+                if inline_node.is_none() {
+                    break;
+                }
+                continue;
+            }
+            // Never block on slow in-flight workers while dependent ready nodes are waiting in `ready`!
+            if !ready.is_empty() && first_err.is_none() && early_return.is_none() {
+                continue;
             }
 
             let Ok((done_id, res)) = rx.recv() else {
@@ -1099,7 +1323,60 @@ fn execute_plan_ready_queue(
                 }
             }
         }
-    });
+    } else {
+        thread::scope(|s| {
+            let (tx, rx) = mpsc::channel::<(usize, UepResult<NodeOutcome>)>();
+            let mut in_flight = 0usize;
+
+            while completed < n {
+                while in_flight < max_workers && first_err.is_none() && early_return.is_none() {
+                    let Some(node_id) = ready.pop_front() else {
+                        break;
+                    };
+                    if let Err(e) = ctx.budget.check_time_and_cancel() {
+                        first_err = Some(e);
+                        break;
+                    }
+                    let node = &plan.nodes[node_id];
+                    let env_snap = env.clone();
+                    let tx_c = tx.clone();
+                    in_flight += 1;
+                    s.spawn(move || {
+                        let res = execute_single_stmt(&node.stmt, &env_snap, ctx)
+                            .map_err(|e| e.with_node(node.label.clone()));
+                        let _ = tx_c.send((node_id, res));
+                    });
+                }
+
+                if in_flight == 0 {
+                    break;
+                }
+
+                let Ok((done_id, res)) = rx.recv() else {
+                    break;
+                };
+                in_flight -= 1;
+                completed += 1;
+
+                match res {
+                    Ok(outcome) => {
+                        apply_outcome(outcome, env, created_refs, early_return);
+                        for &child in &dependents[done_id] {
+                            remaining_deps[child] -= 1;
+                            if remaining_deps[child] == 0 {
+                                ready.push_back(child);
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        if first_err.is_none() {
+                            first_err = Some(err);
+                        }
+                    }
+                }
+            }
+        });
+    }
 
     if let Some(err) = first_err {
         return Err(err);
@@ -1263,7 +1540,7 @@ fn run_block(
     let plan = Planner::build_plan(stmts)?;
     let mut created = Vec::new();
     let mut early = None;
-    execute_plan_ready_queue(&plan, &mut local_env, ctx, &mut created, &mut early)?;
+    execute_plan_ready_queue(&plan, &mut local_env, ctx, None, &mut created, &mut early)?;
     if early.is_none() {
         if let Some(r) = ret_stmt {
             let tv = eval_expr(

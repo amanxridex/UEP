@@ -1,7 +1,6 @@
 //! Principal identity, cryptographic HMAC-SHA256 tokens, authorization, rate limiting, and audit logging.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -240,19 +239,25 @@ pub struct AuditEntry {
     pub chain_hash: String,
 }
 
+struct AuditState {
+    entries: Vec<AuditEntry>,
+    seq: u64,
+    last_hash: String,
+}
+
 /// Tamper-evident hash-chained audit log for security and execution events.
 pub struct AuditLogger {
-    entries: Mutex<Vec<AuditEntry>>,
-    seq: AtomicU64,
-    last_hash: Mutex<String>,
+    state: Mutex<AuditState>,
 }
 
 impl AuditLogger {
     pub fn new() -> Self {
         Self {
-            entries: Mutex::new(Vec::new()),
-            seq: AtomicU64::new(1),
-            last_hash: Mutex::new("0".repeat(64)),
+            state: Mutex::new(AuditState {
+                entries: Vec::new(),
+                seq: 1,
+                last_hash: "0".repeat(64),
+            }),
         }
     }
 
@@ -264,7 +269,6 @@ impl AuditLogger {
         target: impl Into<String>,
         outcome: impl Into<String>,
     ) {
-        let seq = self.seq.fetch_add(1, Ordering::SeqCst);
         let timestamp_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -275,9 +279,11 @@ impl AuditLogger {
         let target = target.into();
         let outcome = outcome.into();
 
-        if let (Ok(mut list), Ok(mut prev)) = (self.entries.lock(), self.last_hash.lock()) {
+        if let Ok(mut st) = self.state.lock() {
+            let seq = st.seq;
+            st.seq = seq.saturating_add(1);
             let mut hasher = Sha256::new();
-            hasher.update(prev.as_bytes());
+            hasher.update(st.last_hash.as_bytes());
             hasher.update(format!(
                 "|{}|{}|{}|{}|{}|{}|{}",
                 seq, timestamp_ms, principal_id, tenant, action, target, outcome
@@ -287,8 +293,8 @@ impl AuditLogger {
             for b in digest {
                 hex.push_str(&format!("{:02x}", b));
             }
-            *prev = hex.clone();
-            list.push(AuditEntry {
+            st.last_hash = hex.clone();
+            st.entries.push(AuditEntry {
                 seq,
                 timestamp_ms,
                 principal_id,
@@ -302,9 +308,9 @@ impl AuditLogger {
     }
 
     pub fn snapshot(&self) -> Vec<AuditEntry> {
-        self.entries
+        self.state
             .lock()
-            .map(|g| g.clone())
+            .map(|g| g.entries.clone())
             .unwrap_or_default()
     }
 }

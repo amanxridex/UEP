@@ -79,7 +79,7 @@ struct RefKeyring {
     #[zeroize(skip)]
     key_epoch: u32,
     #[zeroize(skip)]
-    nonce_seq: u64,
+    nonce_seq: AtomicU64,
 }
 
 impl RefKeyring {
@@ -87,7 +87,7 @@ impl RefKeyring {
         Ok(Self {
             master_key: os_random_32()?,
             key_epoch: 1,
-            nonce_seq: 0,
+            nonce_seq: AtomicU64::new(0),
         })
     }
 
@@ -107,7 +107,7 @@ impl RefKeyring {
     }
 
     fn seal_value(
-        &mut self,
+        &self,
         ref_id: &str,
         owner_principal: &str,
         tenant: &str,
@@ -124,10 +124,10 @@ impl RefKeyring {
             ],
         );
         let epoch = self.key_epoch;
-        let seq = self.nonce_seq;
-        self.nonce_seq = seq.checked_add(1).ok_or_else(|| {
-            UepError::new(ErrorCode::CryptographicError, "Reference nonce overflow; rotate key")
-        })?;
+        let seq = self
+            .nonce_seq
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |x| x.checked_add(1))
+            .map_err(|_| UepError::new(ErrorCode::CryptographicError, "Reference nonce overflow; rotate key"))?;
         let mut nonce = [0u8; 12];
         nonce[..4].copy_from_slice(&epoch.to_be_bytes());
         nonce[4..].copy_from_slice(&seq.to_be_bytes());
@@ -359,7 +359,7 @@ impl ReferenceManager {
         body.extend_from_slice(b"UEPVLT01");
         body.extend_from_slice(&kr.master_key);
         body.extend_from_slice(&kr.key_epoch.to_be_bytes());
-        body.extend_from_slice(&kr.nonce_seq.to_be_bytes());
+        body.extend_from_slice(&kr.nonce_seq.load(Ordering::Relaxed).to_be_bytes());
         body.extend_from_slice(&self.snapshot_seq.load(Ordering::Relaxed).to_be_bytes());
 
         body.extend_from_slice(&(rev_refs.len() as u32).to_be_bytes());
@@ -550,7 +550,7 @@ impl ReferenceManager {
         if let Ok(mut kr) = self.keyring.write() {
             kr.master_key = master;
             kr.key_epoch = key_epoch;
-            kr.nonce_seq = nonce_seq;
+            kr.nonce_seq.store(nonce_seq, Ordering::SeqCst);
         }
         self.snapshot_seq.store(snap_seq, Ordering::Relaxed);
         if let Ok(mut g) = self.revoked_refs.write() {
@@ -644,14 +644,11 @@ impl ReferenceManager {
         provenance.created_at_ms = Self::now_ms();
         provenance.snapshot_seq = self.snapshot_seq.fetch_add(1, Ordering::Relaxed);
 
-        let mut guard = self.entries.write().map_err(|_| {
-            UepError::new(ErrorCode::ProviderError, "Reference store lock poisoned")
-        })?;
-        self.gc_and_enforce_quota(&mut guard, principal, byte_size, now);
-
+        // Perform encoding, SHA-384 hashing, and AES-256-GCM sealing outside `entries.write()`
+        // so concurrent threads never serialize on the global reference map lock.
         let id = self.next_opaque_id()?;
         let (content, commitment) = if self.policy.encrypt_at_rest {
-            let mut kr = self.keyring.write().map_err(|_| {
+            let kr = self.keyring.read().map_err(|_| {
                 UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
             })?;
             let (ciphertext, nonce, key_epoch, commitment) =
@@ -696,8 +693,13 @@ impl ReferenceManager {
             last_accessed: now,
         };
         let handle = entry.to_handle(now);
-        guard.insert(id, entry);
-        drop(guard);
+        {
+            let mut guard = self.entries.write().map_err(|_| {
+                UepError::new(ErrorCode::ProviderError, "Reference store lock poisoned")
+            })?;
+            self.gc_and_enforce_quota(&mut guard, principal, byte_size, now);
+            guard.insert(id, entry);
+        }
         self.persist_vault()?;
         Ok(handle)
     }
@@ -884,7 +886,7 @@ impl ReferenceManager {
                 key_epoch,
                 commitment,
             } => {
-                let mut kr = self.keyring.write().map_err(|_| {
+                let kr = self.keyring.read().map_err(|_| {
                     UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
                 })?;
                 let val = kr.open_value(
@@ -1034,23 +1036,32 @@ impl ReferenceManager {
         self.check_not_revoked(&principal.id, Some(ref_id))?;
         let now = Instant::now();
 
+        enum RawStep {
+            Ready(Value, BTreeSet<String>, RefHandle),
+            Encrypted(String, String, String, Vec<u8>, [u8; 12], u32, [u8; 48], BTreeSet<String>, RefHandle),
+            Lazy(String, Vec<PipeOp>, BTreeSet<String>, RefHandle, String),
+        }
+
         enum Step {
             Ready(Value, BTreeSet<String>, RefHandle),
             Lazy(String, Vec<PipeOp>, BTreeSet<String>, RefHandle, String),
         }
 
-        let step = {
-            let mut guard = self.entries.write().map_err(|_| {
+        let raw_step = {
+            let guard = self.entries.read().map_err(|_| {
                 UepError::new(ErrorCode::ProviderError, "Reference store lock poisoned")
             })?;
-            let entry = guard.get_mut(ref_id).ok_or_else(|| {
+            let entry = guard.get(ref_id).ok_or_else(|| {
                 UepError::new(
                     ErrorCode::ReferenceNotFound,
                     format!("Reference '{}' does not exist", ref_id),
                 )
             })?;
             if entry.expires_at <= now {
-                guard.remove(ref_id);
+                drop(guard);
+                if let Ok(mut w) = self.entries.write() {
+                    w.remove(ref_id);
+                }
                 return Err(UepError::new(
                     ErrorCode::ReferenceNotFound,
                     format!("Reference '{}' has expired", ref_id),
@@ -1066,32 +1077,27 @@ impl ReferenceManager {
                 ));
             }
             PermissionEngine::check_all_scopes(principal, &entry.inherited_scopes)?;
-            entry.last_accessed = now;
             let scopes: BTreeSet<String> = entry.inherited_scopes.iter().cloned().collect();
             let handle = entry.to_handle(now);
             match &entry.content {
-                StoredContent::Materialized(val) => Step::Ready(val.clone(), scopes, handle),
+                StoredContent::Materialized(val) => RawStep::Ready(val.clone(), scopes, handle),
                 StoredContent::EncryptedMaterialized {
                     ciphertext,
                     nonce,
                     key_epoch,
                     commitment,
-                } => {
-                    let kr = self.keyring.read().map_err(|_| {
-                        UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
-                    })?;
-                    let val = kr.open_value(
-                        &entry.id,
-                        &entry.owner_principal,
-                        &entry.tenant,
-                        ciphertext,
-                        *nonce,
-                        *key_epoch,
-                        commitment,
-                    )?;
-                    Step::Ready(val, scopes, handle)
-                }
-                StoredContent::LazyPlan { base_ref_id, ops } => Step::Lazy(
+                } => RawStep::Encrypted(
+                    entry.id.clone(),
+                    entry.owner_principal.clone(),
+                    entry.tenant.clone(),
+                    ciphertext.clone(),
+                    *nonce,
+                    *key_epoch,
+                    *commitment,
+                    scopes,
+                    handle,
+                ),
+                StoredContent::LazyPlan { base_ref_id, ops } => RawStep::Lazy(
                     base_ref_id.clone(),
                     ops.clone(),
                     scopes,
@@ -1099,6 +1105,18 @@ impl ReferenceManager {
                     entry.session_id.clone(),
                 ),
             }
+        };
+
+        let step = match raw_step {
+            RawStep::Ready(v, s, h) => Step::Ready(v, s, h),
+            RawStep::Encrypted(eid, owner, tenant, ct, nonce, epoch, comm, scopes, handle) => {
+                let kr = self.keyring.read().map_err(|_| {
+                    UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+                })?;
+                let val = kr.open_value(&eid, &owner, &tenant, &ct, nonce, epoch, &comm)?;
+                Step::Ready(val, scopes, handle)
+            }
+            RawStep::Lazy(b, ops, s, h, sid) => Step::Lazy(b, ops, s, h, sid),
         };
 
         match step {
@@ -1267,7 +1285,7 @@ impl ReferenceManager {
         kr.master_key.zeroize();
         kr.master_key = new_master;
         kr.key_epoch = next_epoch;
-        kr.nonce_seq = 0;
+        kr.nonce_seq.store(0, Ordering::SeqCst);
 
         for (id, val) in decrypted {
             if let Some(entry) = guard.get_mut(&id) {
