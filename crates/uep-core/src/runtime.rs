@@ -825,6 +825,33 @@ impl UepRuntime {
         }
     }
 
+    /// Parses and compiles UEP Semantic Language vNext JSON via `CognitiveCompiler`
+    /// and executes the lowered canonical program under the caller session's principal.
+    pub fn execute_vnext(
+        &self,
+        session_id: &str,
+        raw_vnext_json: &str,
+        schema: &crate::cognitive::CognitiveSchemaGraph,
+        hints: &crate::intent_compiler::SemanticCatalogHints,
+    ) -> UepResult<(crate::cognitive::VNextCompilation, ExecuteResponse)> {
+        use crate::cognitive::CognitiveCompiler;
+        let session = self.get_session(session_id)?;
+        let intent = CognitiveCompiler::parse_vnext_json(raw_vnext_json)?;
+        let reg = self.registry_snap.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Registry snapshot lock poisoned")
+        })?;
+        let comp = CognitiveCompiler::compile(
+            &intent,
+            raw_vnext_json,
+            schema,
+            &session.principal,
+            hints,
+            &reg,
+        )?;
+        let resp = self.execute(ExecuteRequest::new(session_id, &comp.canonical_script));
+        Ok((comp, resp))
+    }
+
     pub fn poll_execution(&self, execution_id: &str) -> UepResult<Option<ExecuteResponse>> {
         let guard = self.async_jobs.read().map_err(|_| {
             UepError::new(ErrorCode::ProviderError, "Async job store poisoned")

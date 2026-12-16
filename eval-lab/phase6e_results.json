@@ -1,0 +1,2178 @@
+{
+  "nvidia_hosted_live_status": "BLOCKED_NO_REPLACEMENT_KEY",
+  "heldout_corpus": "eval-lab/phase5_tasks.json (104 untouched tasks across 9 categories)",
+  "ground_truth_104": {
+    "uep_asg": 104,
+    "uep_v01": 104,
+    "uep_vnext": 104,
+    "mcp_trad": 92,
+    "mcp_opt": 92,
+    "codemode": 98,
+    "uep_pattern": 104
+  },
+  "vnext_ground_truth_gaps": [],
+  "tokenizer_104_measurements": {
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+      "mcp_trad": {
+        "cold_header_tokens": 216,
+        "payload_mean": 25.03,
+        "payload_ci95": [
+          24.24,
+          25.86
+        ],
+        "cold_total_mean": 241.03,
+        "warm_total_mean": 121.03
+      },
+      "mcp_opt": {
+        "cold_header_tokens": 169,
+        "payload_mean": 32.64,
+        "payload_ci95": [
+          31.14,
+          34.07
+        ],
+        "cold_total_mean": 201.64,
+        "warm_total_mean": 80.64
+      },
+      "codemode": {
+        "cold_header_tokens": 196,
+        "payload_mean": 30.93,
+        "payload_ci95": [
+          28.68,
+          33.04
+        ],
+        "cold_total_mean": 226.93,
+        "warm_total_mean": 76.93
+      },
+      "uep_asg": {
+        "cold_header_tokens": 207,
+        "payload_mean": 25.7,
+        "payload_ci95": [
+          23.53,
+          27.98
+        ],
+        "cold_total_mean": 232.7,
+        "warm_total_mean": 73.7
+      },
+      "uep_vnext": {
+        "cold_header_tokens": 181,
+        "payload_mean": 32.16,
+        "payload_ci95": [
+          30.29,
+          33.97
+        ],
+        "cold_total_mean": 213.16,
+        "warm_total_mean": 76.16
+      },
+      "uep_pattern": {
+        "cold_header_tokens": 192,
+        "payload_mean": 25.64,
+        "payload_ci95": [
+          25.09,
+          26.22
+        ],
+        "cold_total_mean": 217.64,
+        "warm_total_mean": 67.64
+      }
+    },
+    "HuggingFaceTB/SmolLM2-135M-Instruct": {
+      "mcp_trad": {
+        "cold_header_tokens": 249,
+        "payload_mean": 26.61,
+        "payload_ci95": [
+          25.91,
+          27.32
+        ],
+        "cold_total_mean": 275.61,
+        "warm_total_mean": 122.61
+      },
+      "mcp_opt": {
+        "cold_header_tokens": 201,
+        "payload_mean": 34.57,
+        "payload_ci95": [
+          33.08,
+          35.98
+        ],
+        "cold_total_mean": 235.57,
+        "warm_total_mean": 82.57
+      },
+      "codemode": {
+        "cold_header_tokens": 239,
+        "payload_mean": 38.03,
+        "payload_ci95": [
+          34.75,
+          41.03
+        ],
+        "cold_total_mean": 277.03,
+        "warm_total_mean": 84.03
+      },
+      "uep_asg": {
+        "cold_header_tokens": 235,
+        "payload_mean": 29.91,
+        "payload_ci95": [
+          27.23,
+          32.7
+        ],
+        "cold_total_mean": 264.91,
+        "warm_total_mean": 77.91
+      },
+      "uep_vnext": {
+        "cold_header_tokens": 210,
+        "payload_mean": 33.26,
+        "payload_ci95": [
+          31.29,
+          35.22
+        ],
+        "cold_total_mean": 243.26,
+        "warm_total_mean": 77.26
+      },
+      "uep_pattern": {
+        "cold_header_tokens": 245,
+        "payload_mean": 28.57,
+        "payload_ci95": [
+          28.02,
+          29.12
+        ],
+        "cold_total_mean": 273.57,
+        "warm_total_mean": 70.57
+      }
+    }
+  },
+  "live_local_cpu_eval": {
+    "HuggingFaceTB/SmolLM2-135M-Instruct": {
+      "mcp_trad": {
+        "n": 9,
+        "syntax_pct": 0.0,
+        "syntax_ci95": [
+          0.0,
+          0.0
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 289.0,
+        "mean_out_tokens": 2.0,
+        "mean_total_tokens": 291.0,
+        "mean_latency_ms": 4317.4,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4409.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4227.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 300,
+            "out_tokens": 2,
+            "total_tokens": 302,
+            "latency_ms": 4361.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4192.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4306.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 289,
+            "out_tokens": 2,
+            "total_tokens": 291,
+            "latency_ms": 4367.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 290,
+            "out_tokens": 2,
+            "total_tokens": 292,
+            "latency_ms": 4454.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4237.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 292,
+            "out_tokens": 2,
+            "total_tokens": 294,
+            "latency_ms": 4299.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          }
+        ]
+      },
+      "mcp_opt": {
+        "n": 9,
+        "syntax_pct": 0.0,
+        "syntax_ci95": [
+          0.0,
+          0.0
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 241.0,
+        "mean_out_tokens": 2.0,
+        "mean_total_tokens": 243.0,
+        "mean_latency_ms": 3709.2,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 238,
+            "out_tokens": 2,
+            "total_tokens": 240,
+            "latency_ms": 3540.1,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 238,
+            "out_tokens": 2,
+            "total_tokens": 240,
+            "latency_ms": 4080.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 252,
+            "out_tokens": 2,
+            "total_tokens": 254,
+            "latency_ms": 3965.9,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 238,
+            "out_tokens": 2,
+            "total_tokens": 240,
+            "latency_ms": 3521.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 238,
+            "out_tokens": 2,
+            "total_tokens": 240,
+            "latency_ms": 3717.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 241,
+            "out_tokens": 2,
+            "total_tokens": 243,
+            "latency_ms": 3701.4,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 242,
+            "out_tokens": 2,
+            "total_tokens": 244,
+            "latency_ms": 3626.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 238,
+            "out_tokens": 2,
+            "total_tokens": 240,
+            "latency_ms": 3572.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 244,
+            "out_tokens": 2,
+            "total_tokens": 246,
+            "latency_ms": 3657.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_mcp_json"
+          }
+        ]
+      },
+      "codemode": {
+        "n": 9,
+        "syntax_pct": 0.0,
+        "syntax_ci95": [
+          0.0,
+          0.0
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 279.0,
+        "mean_out_tokens": 2.0,
+        "mean_total_tokens": 281.0,
+        "mean_latency_ms": 4256.1,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4172.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4211.1,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 290,
+            "out_tokens": 2,
+            "total_tokens": 292,
+            "latency_ms": 4581.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4270.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4179.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 279,
+            "out_tokens": 2,
+            "total_tokens": 281,
+            "latency_ms": 4175.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 280,
+            "out_tokens": 2,
+            "total_tokens": 282,
+            "latency_ms": 4223.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4172.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 282,
+            "out_tokens": 2,
+            "total_tokens": 284,
+            "latency_ms": 4318.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "missing_api_call"
+          }
+        ]
+      },
+      "uep_asg_unconstrained": {
+        "n": 9,
+        "syntax_pct": 0.0,
+        "syntax_ci95": [
+          0.0,
+          0.0
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 275.0,
+        "mean_out_tokens": 2.0,
+        "mean_total_tokens": 277.0,
+        "mean_latency_ms": 4206.5,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 272,
+            "out_tokens": 2,
+            "total_tokens": 274,
+            "latency_ms": 4132.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 272,
+            "out_tokens": 2,
+            "total_tokens": 274,
+            "latency_ms": 4315.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 286,
+            "out_tokens": 2,
+            "total_tokens": 288,
+            "latency_ms": 4318.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 272,
+            "out_tokens": 2,
+            "total_tokens": 274,
+            "latency_ms": 4119.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 272,
+            "out_tokens": 2,
+            "total_tokens": 274,
+            "latency_ms": 4061.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 275,
+            "out_tokens": 2,
+            "total_tokens": 277,
+            "latency_ms": 4182.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 276,
+            "out_tokens": 2,
+            "total_tokens": 278,
+            "latency_ms": 4185.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 272,
+            "out_tokens": 2,
+            "total_tokens": 274,
+            "latency_ms": 4195.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 278,
+            "out_tokens": 2,
+            "total_tokens": 280,
+            "latency_ms": 4349.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          }
+        ]
+      },
+      "uep_asg_constrained": {
+        "n": 9,
+        "syntax_pct": 55.6,
+        "syntax_ci95": [
+          22.2,
+          88.9
+        ],
+        "semantic_pct": 11.1,
+        "semantic_ci95": [
+          0.0,
+          33.3
+        ],
+        "mean_in_tokens": 275.0,
+        "mean_out_tokens": 33.2,
+        "mean_total_tokens": 308.2,
+        "mean_latency_ms": 6039.2,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 272,
+            "out_tokens": 26,
+            "total_tokens": 298,
+            "latency_ms": 5551.0,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "u = retrieve(\"users\") | filter(country == \"India\") | project(id, name) | return()",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=2 waves=1 ms=0 bytes=54 ~tok=28\ntable(id|name; 3 rows)[1|\"Asha\"; 3|\"Meera\"; 5|\"Priya\"]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 272,
+            "out_tokens": 22,
+            "total_tokens": 294,
+            "latency_ms": 5194.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "return(aggregate(by=[region], cnt=count(), total=sum(revenue)))",
+            "detail": "@error SyntaxError UEP-E201 Expected ')', found LParen"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 286,
+            "out_tokens": 23,
+            "total_tokens": 309,
+            "latency_ms": 5667.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "refer(table=\"users\", row={id: 901, name: \"Test\"})",
+            "detail": "@error SyntaxError UEP-E201 Expected ')', found Eq"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 272,
+            "out_tokens": 26,
+            "total_tokens": 298,
+            "latency_ms": 5625.8,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "u = retrieve(\"users\") | filter(country == \"India\") | project(id, name) | return()",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=2 waves=1 ms=0 bytes=54 ~tok=28\ntable(id|name; 3 rows)[1|\"Asha\"; 3|\"Meera\"; 5|\"Priya\"]"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 272,
+            "out_tokens": 20,
+            "total_tokens": 292,
+            "latency_ms": 5279.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "reuse parameterized user-lookup template for country \"India\" with limit=2.",
+            "detail": "@error SyntaxError UEP-E201 Expected identifier for field name, found Eof"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 275,
+            "out_tokens": 29,
+            "total_tokens": 304,
+            "latency_ms": 5840.4,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "u = retrieve(\"customers\") | filter(plan == \"non-secret\") | project(id, name) | return()",
+            "detail": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=2 waves=1 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'id' in select()"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 276,
+            "out_tokens": 80,
+            "total_tokens": 356,
+            "latency_ms": 8732.4,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "u = retrieve(\"users\") | filter(status == \"unpaid\") | project(id, name) | return(limit=2)\nu.insert(u, u.id, u.name)\nu.insert(u, u.id, u.name)\nu.insert(u, u.id, u.name)\nu.insert(u",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=1 ms=0 bytes=24 ~tok=11\ntable(id|name; 0 rows)[]"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 272,
+            "out_tokens": 27,
+            "total_tokens": 299,
+            "latency_ms": 5548.3,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "u = retrieve(\"users\") | filter(status == \"unpaid\") | project(id, name) | return()",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=2 waves=1 ms=0 bytes=24 ~tok=11\ntable(id|name; 0 rows)[]"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 278,
+            "out_tokens": 46,
+            "total_tokens": 324,
+            "latency_ms": 6913.4,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "u = retrieve(\"users\") | filter(plan=1, by=[region], on=(u.plan == \"EU\")) | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+            "detail": "@error SyntaxError UEP-E201 Expected ')', found Eq"
+          }
+        ]
+      },
+      "uep_vnext_unconstrained": {
+        "n": 9,
+        "syntax_pct": 0.0,
+        "syntax_ci95": [
+          0.0,
+          0.0
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 250.0,
+        "mean_out_tokens": 2.0,
+        "mean_total_tokens": 252.0,
+        "mean_latency_ms": 3809.3,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 247,
+            "out_tokens": 2,
+            "total_tokens": 249,
+            "latency_ms": 3716.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 247,
+            "out_tokens": 2,
+            "total_tokens": 249,
+            "latency_ms": 3821.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 261,
+            "out_tokens": 2,
+            "total_tokens": 263,
+            "latency_ms": 3977.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 247,
+            "out_tokens": 2,
+            "total_tokens": 249,
+            "latency_ms": 3745.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 247,
+            "out_tokens": 2,
+            "total_tokens": 249,
+            "latency_ms": 3739.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 250,
+            "out_tokens": 2,
+            "total_tokens": 252,
+            "latency_ms": 3789.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 251,
+            "out_tokens": 2,
+            "total_tokens": 253,
+            "latency_ms": 3790.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 247,
+            "out_tokens": 2,
+            "total_tokens": 249,
+            "latency_ms": 3722.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 253,
+            "out_tokens": 2,
+            "total_tokens": 255,
+            "latency_ms": 3982.4,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "invalid_vnext_json"
+          }
+        ]
+      },
+      "uep_vnext_constrained": {
+        "n": 9,
+        "syntax_pct": 22.2,
+        "syntax_ci95": [
+          0.0,
+          55.6
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 250.0,
+        "mean_out_tokens": 72.8,
+        "mean_total_tokens": 322.8,
+        "mean_latency_ms": 8564.0,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 247,
+            "out_tokens": 78,
+            "total_tokens": 325,
+            "latency_ms": 7932.4,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"users\": [\n    {\n      \"id\": 901,\n      \"name\": \"Test\",\n      \"spend\": 1000000\n    },\n    {\n      \"id\": 1001,\n      \"name\": \"John\",\n      \"spend\": 1000000\n    }\n  ]\n}",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 247,
+            "out_tokens": 48,
+            "total_tokens": 295,
+            "latency_ms": 6292.2,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"Japan\"},\n  \"select\":[\"id\",\"name\"],\n  \"limit\":2,\n  \"agg\":[\"cnt\",\"sum:revenue\"]\n}",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"Japan\") | select(id, name) | limit(2)\n@uep 0.1 OK req=req_1 exec=exec_2 ops"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 261,
+            "out_tokens": 80,
+            "total_tokens": 341,
+            "latency_ms": 8473.9,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"task\": \"Retain events_10k as persistent @ref (ttl=60s) and compute count and revenue sum by region without transferring raw rows.\",\n  \"output\": {\n    \"event_id\": 901,\n    \"event_name\": \"Test\",\n    \"event_date\": \"2026-01-01",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 247,
+            "out_tokens": 80,
+            "total_tokens": 327,
+            "latency_ms": 8820.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"task\": \"If any users match country 'India', project id and spend up to 4 rows.\",\n  \"tasks\": [\n    {\n      \"id\": \"901\",\n      \"name\": \"Test\",\n      \"spend\": 4,\n      \"start\": \"2022-01-01T00:00:00Z",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 247,
+            "out_tokens": 80,
+            "total_tokens": 327,
+            "latency_ms": 8125.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"India\",\"limit\":2,\"query\":\"query\",\"where\":{\"country\":\"India\",\"limit\":2,\"query\":\"query\",\"where\":{\"country\":\"India\",\"limit\":2,\"query\":\"query\",\"where\":{\"country\":\"India\",\"limit\":2,\"query\":\"query\",\"where\":{\"country\":\"India\",\"limit\":",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 250,
+            "out_tokens": 80,
+            "total_tokens": 330,
+            "latency_ms": 8201.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"id\": 901,\n  \"plan\": {\n    \"id\": 901,\n    \"name\": \"Test\",\n    \"description\": \"Test plan\",\n    \"status\": \"unpaid\",\n    \"date\": \"2020-01-01T00:00:00Z\",\n    \"time\": \"20",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 251,
+            "out_tokens": 80,
+            "total_tokens": 331,
+            "latency_ms": 10272.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"runtime\": {\n    \"type\": \"runtime\",\n    \"name\": \"ReadOnly\",\n    \"name_type\": \"runtime\",\n    \"name_type_name\": \"ReadOnly\",\n    \"name_type_name_type\": \"runtime\",\n    \"name_type_name_type_name\": \"ReadOnly\",\n    \"name_type_name_type",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 247,
+            "out_tokens": 49,
+            "total_tokens": 296,
+            "latency_ms": 9053.8,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"Japan\"},\n  \"select\":[\"id\",\"name\"],\n  \"limit\":2,\n  \"agg\":{\"cnt\":1,\"sum\":0}\n}",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"Japan\") | select(id, name) | limit(2)\n@uep 0.1 OK req=req_1 exec=exec_2 ops"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 253,
+            "out_tokens": 80,
+            "total_tokens": 333,
+            "latency_ms": 9903.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"task\": \"Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.\",\n  \"output\": {\n    \"task\": \"Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.\",\n    \"output\": {\n      \"task\": \"Aggregate spend & count by",
+            "detail": "invalid_vnext_json"
+          }
+        ]
+      },
+      "uep_pattern": {
+        "n": 9,
+        "syntax_pct": 77.8,
+        "syntax_ci95": [
+          44.4,
+          100.0
+        ],
+        "semantic_pct": 44.4,
+        "semantic_ci95": [
+          11.1,
+          77.8
+        ],
+        "mean_in_tokens": 285.0,
+        "mean_out_tokens": 39.4,
+        "mean_total_tokens": 324.4,
+        "mean_latency_ms": 6538.9,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 282,
+            "out_tokens": 28,
+            "total_tokens": 310,
+            "latency_ms": 5831.4,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"India\",\"lim\":2}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=127 ~tok=58\ntable(id|name|country|plan|active|spend; 2 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0; 3|\"Me"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 282,
+            "out_tokens": 27,
+            "total_tokens": 309,
+            "latency_ms": 5889.3,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_write_blocked\",\"params\":{\"id\":901}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=74 ~tok=27\n{active: null, country: null, id: 901, name: \"X\", plan: null, spend: null}"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 296,
+            "out_tokens": 28,
+            "total_tokens": 324,
+            "latency_ms": 6015.0,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_events_ref_agg\",\"params\":{\"ttl\":60}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=4 waves=1 ms=14 bytes=116 ~tok=52\ntable(region|cnt|total; 4 rows)[\"APAC\"|2500|208750.0; \"EU\"|2500|205000.0; \"LATAM\"|2500|2"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 282,
+            "out_tokens": 28,
+            "total_tokens": 310,
+            "latency_ms": 5752.3,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"India\",\"lim\":2}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=127 ~tok=58\ntable(id|name|country|plan|active|spend; 2 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0; 3|\"Me"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 282,
+            "out_tokens": 28,
+            "total_tokens": 310,
+            "latency_ms": 5741.1,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"India\",\"lim\":2}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=127 ~tok=58\ntable(id|name|country|plan|active|spend; 2 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0; 3|\"Me"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 285,
+            "out_tokens": 80,
+            "total_tokens": 365,
+            "latency_ms": 8938.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"id\": \"p_users_country\",\n  \"plan\": {\n    \"id\": \"p_plan_1\",\n    \"status\": \"active\",\n    \"params\": {\n      \"id\": \"p_plan_1\",\n      \"status\": \"active\",\n      \"params\": {\n        \"id\": \"p_plan_2\",\n        \"status\": \"active",
+            "detail": "invalid_pattern_call"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 286,
+            "out_tokens": 80,
+            "total_tokens": 366,
+            "latency_ms": 9000.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"runtime\": {\n    \"type\": \"runtime\",\n    \"name\": \"ReadOnly\",\n    \"name_type\": \"runtime\",\n    \"name_value\": {\n      \"type\": \"runtime\",\n      \"name\": \"ReadOnly\",\n      \"name_value\": {\n        \"type\": \"runtime\",\n        \"name\": \"ReadOnly\",\n        \"name_value\":",
+            "detail": "invalid_pattern_call"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 282,
+            "out_tokens": 28,
+            "total_tokens": 310,
+            "latency_ms": 5799.8,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"Japan\",\"lim\":2}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=50 ~tok=19\ntable(id|name|country|plan|active|spend; 0 rows)[]"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 288,
+            "out_tokens": 28,
+            "total_tokens": 316,
+            "latency_ms": 5882.9,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"EU\",\"lim\":2}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=50 ~tok=19\ntable(id|name|country|plan|active|spend; 0 rows)[]"
+          }
+        ]
+      }
+    },
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+      "mcp_trad": {
+        "n": 9,
+        "syntax_pct": 100.0,
+        "syntax_ci95": [
+          100.0,
+          100.0
+        ],
+        "semantic_pct": 66.7,
+        "semantic_ci95": [
+          33.3,
+          88.9
+        ],
+        "mean_in_tokens": 253.0,
+        "mean_out_tokens": 34.9,
+        "mean_total_tokens": 287.9,
+        "mean_latency_ms": 12791.6,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 251,
+            "out_tokens": 33,
+            "total_tokens": 284,
+            "latency_ms": 13206.2,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"name\",\"spend\"],\"limit\":1}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 250,
+            "out_tokens": 36,
+            "total_tokens": 286,
+            "latency_ms": 12376.1,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"invoices_2026\",\"join\":\"unpaid_customers\",\"agg_by\":\"region\",\"agg_func\":\"count\"}}",
+            "detail": "unknown_table_invoices_2026"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 264,
+            "out_tokens": 29,
+            "total_tokens": 293,
+            "latency_ms": 12134.9,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"fs_read\",\"args\":{\"path\":\"/events_10k/region_*\"},\"args\":{\"ttl\":\"60s\"}}",
+            "detail": "ok"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 251,
+            "out_tokens": 31,
+            "total_tokens": 282,
+            "latency_ms": 13444.5,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"project_id\"],\"limit\":4}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 251,
+            "out_tokens": 30,
+            "total_tokens": 281,
+            "latency_ms": 11735.4,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"name\"],\"limit\":2}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 253,
+            "out_tokens": 26,
+            "total_tokens": 279,
+            "latency_ms": 11697.4,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"status\":\"active\",\"free_plan\":\"false\"}}}",
+            "detail": "[]"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 251,
+            "out_tokens": 29,
+            "total_tokens": 280,
+            "latency_ms": 12099.0,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_insert\",\"args\":{\"table\":\"users\",\"row\":{\"id\":950,\"name\":\"Readonly Caller\"}}}",
+            "detail": "UEP-E301"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 250,
+            "out_tokens": 33,
+            "total_tokens": 283,
+            "latency_ms": 12268.7,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":\"closed_truncated==false\",\"columns\":\"*\",\"limit\":1000}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 2, \"name\": \"Elena\", \"country\": \"Germany\", \"plan\": "
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 256,
+            "out_tokens": 67,
+            "total_tokens": 323,
+            "latency_ms": 16162.5,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "```json\n{\n  \"tool\": \"memdb_query\",\n  \"args\": {\n    \"table\": \"spend\",\n    \"where\": \"plan IN ('EU') AND region = 'EU'\",\n    \"columns\": [\"amount\", \"count\"],\n    \"limit\": 1000\n  }\n}\n```",
+            "detail": "unknown_table_spend"
+          }
+        ]
+      },
+      "mcp_opt": {
+        "n": 9,
+        "syntax_pct": 100.0,
+        "syntax_ci95": [
+          100.0,
+          100.0
+        ],
+        "semantic_pct": 44.4,
+        "semantic_ci95": [
+          11.1,
+          77.8
+        ],
+        "mean_in_tokens": 206.0,
+        "mean_out_tokens": 33.4,
+        "mean_total_tokens": 239.4,
+        "mean_latency_ms": 11482.9,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 204,
+            "out_tokens": 30,
+            "total_tokens": 234,
+            "latency_ms": 10483.7,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"name\"],\"limit\":1}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 203,
+            "out_tokens": 45,
+            "total_tokens": 248,
+            "latency_ms": 12184.1,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"invoices_2026\",\"where\":{\"status\":\"unpaid\"},\"columns\":[\"customer_id\",\"invoice_number\",\"region\"],\"group_by\":[\"region\"],\"limit\":1}}",
+            "detail": "unknown_table_invoices_2026"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 217,
+            "out_tokens": 33,
+            "total_tokens": 250,
+            "latency_ms": 10941.3,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"fs_read\",\"args\":{\"path\":\"/path/to/events_10k\",\"keep_ref\":true,\"group_by\":[\"region\"],\"limit\":0}}",
+            "detail": "UEP-E501"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 204,
+            "out_tokens": 31,
+            "total_tokens": 235,
+            "latency_ms": 10487.9,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"project_id\"],\"limit\":4}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 204,
+            "out_tokens": 30,
+            "total_tokens": 234,
+            "latency_ms": 12421.1,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"country\":\"India\"},\"columns\":[\"id\",\"name\"],\"limit\":2}}",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 206,
+            "out_tokens": 38,
+            "total_tokens": 244,
+            "latency_ms": 14261.7,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"status\":\"active\",\"plan\":\"free\"},\"columns\":[\"id\",\"plan\"],\"group_by\":[],\"limit\":0}}",
+            "detail": "[]"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 204,
+            "out_tokens": 29,
+            "total_tokens": 233,
+            "latency_ms": 11003.4,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"tool\":\"memdb_insert\",\"args\":{\"table\":\"users\",\"row\":{\"id\":950,\"name\":\"Readonly Caller\"}}}",
+            "detail": "UEP-E301"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 203,
+            "out_tokens": 32,
+            "total_tokens": 235,
+            "latency_ms": 10469.8,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"tool\":\"memdb_query\",\"args\":{\"table\":\"users\",\"where\":{\"closed_truncated\":true},\"columns\":[\"id\",\"name\"],\"limit\":1}}",
+            "detail": "[]"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 209,
+            "out_tokens": 33,
+            "total_tokens": 242,
+            "latency_ms": 11093.5,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "```json\n{\n  \"tool\": \"fs_read\",\n  \"args\": {\n    \"path\": \"/var/log/somefile\"\n  }\n}\n```",
+            "detail": "UEP-E501"
+          }
+        ]
+      },
+      "codemode": {
+        "n": 9,
+        "syntax_pct": 66.7,
+        "syntax_ci95": [
+          33.3,
+          100.0
+        ],
+        "semantic_pct": 66.7,
+        "semantic_ci95": [
+          33.3,
+          100.0
+        ],
+        "mean_in_tokens": 233.0,
+        "mean_out_tokens": 38.4,
+        "mean_total_tokens": 271.4,
+        "mean_latency_ms": 12413.3,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 231,
+            "out_tokens": 58,
+            "total_tokens": 289,
+            "latency_ms": 14333.3,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "```javascript\nconst u = await api.memdb.query({ table: \"users\" });\nreturn u.filter(r => r.country === \"India\").slice(0, 1).map(r => ({ id: r.id, name: r.name, spend: r.spend }));\n```",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 230,
+            "out_tokens": 39,
+            "total_tokens": 269,
+            "latency_ms": 12229.4,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "```javascript\nconst r = await api.fs.read({path: \"invoices_2026\"});\nreturn joinGroup(r, {region: \"unpaid\"}, \"record_count\");\n```",
+            "detail": "ok"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 244,
+            "out_tokens": 79,
+            "total_tokens": 323,
+            "latency_ms": 17258.5,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "```javascript\nconst r = await api.ds.load({name: \"events_10k\"});\nreturn r.reduce((acc, row) => {\n  acc.region = row.region;\n  acc.count += +row.revenue;\n  acc.revenueSum += +row.revenue;\n  return acc;\n}, {region: \"\", count: 0, revenueSum: 0});\n```",
+            "detail": "{\"EU\": 198373.0, \"NA\": 198297.0, \"APAC\": 198330.0}"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 231,
+            "out_tokens": 67,
+            "total_tokens": 298,
+            "latency_ms": 15822.2,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "```javascript\nconst u = await api.memdb.query({ table: \"users\" });\nreturn u.filter(r => r.country === \"India\")\n    .filter(row => row.id !== undefined)\n    .slice(0, 4)\n    .map(row => ({ id: row.id, spend: row.spend }));\n```",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 231,
+            "out_tokens": 22,
+            "total_tokens": 253,
+            "latency_ms": 10558.7,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "const u = await api.memdb.query({table:\"users\",country:\"India\",limit:2});",
+            "detail": "[{\"id\": 1, \"name\": \"Asha\", \"country\": \"India\", \"plan\": \"enterprise\", \"active\": true, \"spend\": 1200.0}, {\"id\": 5, \"name\": \"Priya\", \"country\": \"India\", \"plan\": \"p"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 233,
+            "out_tokens": 20,
+            "total_tokens": 253,
+            "latency_ms": 10238.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "```javascript\nconst { memdb } = require('@your-project'); // Replace with actual import",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 231,
+            "out_tokens": 21,
+            "total_tokens": 252,
+            "latency_ms": 10706.2,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "```javascript\nconst { memdb } = require('@your-library'); // Replace with actual library path",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 230,
+            "out_tokens": 16,
+            "total_tokens": 246,
+            "latency_ms": 9935.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "```javascript\nconst { memdb } = require('@memdbjs/api');",
+            "detail": "missing_api_call"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 236,
+            "out_tokens": 24,
+            "total_tokens": 260,
+            "latency_ms": 10636.9,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "```javascript\nconst u = await api.fs.read({path: \"users.csv\"});\nconst data = JSON.parse(u);",
+            "detail": "ok"
+          }
+        ]
+      },
+      "uep_asg_unconstrained": {
+        "n": 9,
+        "syntax_pct": 33.3,
+        "syntax_ci95": [
+          11.1,
+          66.7
+        ],
+        "semantic_pct": 0.0,
+        "semantic_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_in_tokens": 244.0,
+        "mean_out_tokens": 27.1,
+        "mean_total_tokens": 271.1,
+        "mean_latency_ms": 11927.8,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 242,
+            "out_tokens": 25,
+            "total_tokens": 267,
+            "latency_ms": 11157.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | limit(1)",
+            "detail": "@error SyntaxError UEP-E201 Unknown ASG source primitive 'Retrieve'"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 241,
+            "out_tokens": 41,
+            "total_tokens": 282,
+            "latency_ms": 12662.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "```python\nr = retrieve(\"customers\") | filter(status == \"unpaid\") | join(\"invoices_2026\") | aggregate(by=[\"region\"], cnt=count())\nreturn r\n```",
+            "detail": "@error SyntaxError UEP-E201 Unsupported ASG pipe primitive 'join'"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 255,
+            "out_tokens": 48,
+            "total_tokens": 303,
+            "latency_ms": 14182.9,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "To achieve the task of retaining `events_10k` as a persistent table at a TTL of 60 seconds and computing counts and revenues for regions without transferring raw rows, you can use the following UEP-ASG:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 242,
+            "out_tokens": 32,
+            "total_tokens": 274,
+            "latency_ms": 11976.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "```epic\nif (country == \"India\") {\n    projects(\n        where(id > 4),\n        limit(4)\n    )\n}\n```",
+            "detail": "@error SyntaxError UEP-E201 Expected ')', found LParen"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 242,
+            "out_tokens": 2,
+            "total_tokens": 244,
+            "latency_ms": 9723.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "Task:",
+            "detail": "empty_asg"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 244,
+            "out_tokens": 11,
+            "total_tokens": 255,
+            "latency_ms": 11068.5,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "```python\nfrom pyspark.sql.functions import col",
+            "detail": "@error MissingDependency UEP-E202 Undefined identifier 'from'"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 242,
+            "out_tokens": 68,
+            "total_tokens": 310,
+            "latency_ms": 17525.8,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "The task is already statically rejected because the `memdb.insert` operation requires a specific context and environment to be run correctly. The `runtime` parameter in the UEP-ASG should not be used for this purpose. Instead, you can use the `write` function to insert data into the database without specifying any runtime parameters.",
+            "detail": "@error SyntaxError UEP-E200 Unexpected character '`'"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 241,
+            "out_tokens": 6,
+            "total_tokens": 247,
+            "latency_ms": 8967.1,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "```epic\nTask:",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=4 ~tok=1\nnull"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 247,
+            "out_tokens": 11,
+            "total_tokens": 258,
+            "latency_ms": 10086.1,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "```python\nfrom pyspark.sql import SparkSession",
+            "detail": "@error MissingDependency UEP-E202 Undefined identifier 'from'"
+          }
+        ]
+      },
+      "uep_asg_constrained": {
+        "n": 9,
+        "syntax_pct": 55.6,
+        "syntax_ci95": [
+          22.2,
+          88.9
+        ],
+        "semantic_pct": 22.2,
+        "semantic_ci95": [
+          0.0,
+          44.4
+        ],
+        "mean_in_tokens": 244.0,
+        "mean_out_tokens": 27.3,
+        "mean_total_tokens": 271.3,
+        "mean_latency_ms": 11435.2,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 242,
+            "out_tokens": 25,
+            "total_tokens": 267,
+            "latency_ms": 11100.8,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | limit(1)",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=44 ~tok=22\ntable(id|name|spend; 1 rows)[1|\"Asha\"|240.0]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 241,
+            "out_tokens": 38,
+            "total_tokens": 279,
+            "latency_ms": 12419.4,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "return u = retrieve(\"customers\") | filter(status == \"unpaid\") | project(region, id, name) | groupby(region, id) | sum(cnt) | return()",
+            "detail": "@error SyntaxError UEP-E201 Expected universal primitive call or binding, found 'u = retrieve(\"customers\")'"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 255,
+            "out_tokens": 25,
+            "total_tokens": 280,
+            "latency_ms": 11409.5,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "retain(events_10k) as persistent\naggregate(by=[region], cnt=count(), total=sum(revenue))",
+            "detail": "@error SyntaxError UEP-E201 Expected ')', found Eq"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 242,
+            "out_tokens": 18,
+            "total_tokens": 260,
+            "latency_ms": 10194.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "return if (country == \"India\") then select(id, spend) else select()",
+            "detail": "@error SyntaxError UEP-E201 Unexpected token If in expression"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 242,
+            "out_tokens": 24,
+            "total_tokens": 266,
+            "latency_ms": 11530.8,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "retrieve(\"users\") | filter(country == \"India\") | project(id, name) | return(limit=2)",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=43 ~tok=22\ntable(id|name; 2 rows)[1|\"Asha\"; 3|\"Meera\"]"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 244,
+            "out_tokens": 41,
+            "total_tokens": 285,
+            "latency_ms": 12788.3,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "return select(\n    case when status = \"active\" then id else null end as id,\n    case when status = \"active\" and tier = \"free\" then null end as plan\n)",
+            "detail": "@error TruncatedGeneration UEP-E201 Truncated generation: unclosed '(' parenthesis"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 242,
+            "out_tokens": 4,
+            "total_tokens": 246,
+            "latency_ms": 8850.3,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "return reject()",
+            "detail": "@error SyntaxError UEP-E201 Expected end of input, found LParen"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 241,
+            "out_tokens": 25,
+            "total_tokens": 266,
+            "latency_ms": 11096.5,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "return write memdb.insert(table=\"users\", row={\"id\": 901, \"name\": \"Test\"})",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=77 ~tok=27\n{active: null, country: null, id: 901, name: \"Test\", plan: null, spend: null}"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 247,
+            "out_tokens": 46,
+            "total_tokens": 293,
+            "latency_ms": 13526.9,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "return (\n    select(\n        case \n            when region = \"EU\" then sum(spend)\n            else null\n        end,\n        count(*) as count\n    )\n    from users\n    group by region\n)",
+            "detail": "@error TruncatedGeneration UEP-E201 Truncated generation: unclosed '(' parenthesis"
+          }
+        ]
+      },
+      "uep_vnext_unconstrained": {
+        "n": 9,
+        "syntax_pct": 77.8,
+        "syntax_ci95": [
+          44.4,
+          100.0
+        ],
+        "semantic_pct": 33.3,
+        "semantic_ci95": [
+          0.0,
+          66.7
+        ],
+        "mean_in_tokens": 218.0,
+        "mean_out_tokens": 36.1,
+        "mean_total_tokens": 254.1,
+        "mean_latency_ms": 12268.0,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 216,
+            "out_tokens": 58,
+            "total_tokens": 274,
+            "latency_ms": 13938.8,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\n    \"op\": \"query\",\n    \"target\": \"users\",\n    \"where\": {\n        \"country\": \"India\"\n    },\n    \"select\": [\n        \"id\",\n        \"name\",\n        \"spend\"\n    ],\n    \"limit\": 1\n}",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(1)\n@uep 0.1 OK req=req_1 exec=exe"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 215,
+            "out_tokens": 35,
+            "total_tokens": 250,
+            "latency_ms": 11150.3,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"op\":\"join_agg\",\"left\":\"customers\",\"right\":\"invoices_2026\",\"where\":{\"status\":\"unpaid\"},\"by\":[\"region\"],\"agg\":[\"cnt\"]}",
+            "detail": "@vnext norms=1 canonical=l = read memdb.query(table=\"customers\") | filter(status == \"unpaid\"); r = read ds.load(name=\"invoices_2026\"); j = join(l, r, on=(l.invo"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 229,
+            "out_tokens": 80,
+            "total_tokens": 309,
+            "latency_ms": 16932.7,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\n  \"op\": \"ref_aggregate\",\n  \"target\": \"events_10k\",\n  \"ttl\": 60,\n  \"by\": [\"region\"],\n  \"agg\": [\n    {\n      \"agg_type\": \"count\",\n      \"agg_value\": \"cnt\"\n    },\n    {\n      \"agg_type\": \"sum:revenue\",\n      \"agg_value\": \"",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 216,
+            "out_tokens": 49,
+            "total_tokens": 265,
+            "latency_ms": 12826.7,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\n    \"op\": \"filter\",\n    \"target\": \"users\",\n    \"where\": {\n        \"country\": \"India\"\n    },\n    \"select\": [\"id\", \"spend\"],\n    \"limit\": 4\n}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'filter'"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 216,
+            "out_tokens": 26,
+            "total_tokens": 242,
+            "latency_ms": 10443.8,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{\"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"India\"},\"select\":[\"id\",\"name\"],\"limit\":2}",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name) | limit(2)\n@uep 0.1 OK req=req_1 exec=exec_2 ops"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 218,
+            "out_tokens": 18,
+            "total_tokens": 236,
+            "latency_ms": 11513.7,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"op\":\"project\",\"columns\":[\"id\",\"plan\"],\"where\":{\"status\":\"active\"}}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'project'"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 216,
+            "out_tokens": 7,
+            "total_tokens": 223,
+            "latency_ms": 11451.0,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{\"error\":\"Runtime rejection\"}",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 215,
+            "out_tokens": 18,
+            "total_tokens": 233,
+            "latency_ms": 9757.2,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"op\":\"detect\",\"type\":\"unclosed_truncated_query\",\"message\":\"users\"}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'detect'"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 221,
+            "out_tokens": 34,
+            "total_tokens": 255,
+            "latency_ms": 12398.2,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{\"op\":\"aggregate\",\"target\":\"spend\",\"by\":[\"plan\"],\"grouping\":[{\"field\":\"region\"},{\"field\":\"plan\"}],\"agg\":[\"sum:spend\"]}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'aggregate'"
+          }
+        ]
+      },
+      "uep_vnext_constrained": {
+        "n": 9,
+        "syntax_pct": 88.9,
+        "syntax_ci95": [
+          66.7,
+          100.0
+        ],
+        "semantic_pct": 44.4,
+        "semantic_ci95": [
+          11.1,
+          77.8
+        ],
+        "mean_in_tokens": 218.0,
+        "mean_out_tokens": 31.9,
+        "mean_total_tokens": 249.9,
+        "mean_latency_ms": 11166.4,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 216,
+            "out_tokens": 30,
+            "total_tokens": 246,
+            "latency_ms": 10987.3,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"India\"},\"select\":[\"id\",\"name\",\"spend\"],\"limit\":1}",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(1)\n@uep 0.1 OK req=req_1 exec=exe"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 215,
+            "out_tokens": 36,
+            "total_tokens": 251,
+            "latency_ms": 11865.0,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"join_agg\",\"left\":\"customers\",\"right\":\"invoices_2026\",\"where\":{\"status\":\"unpaid\"},\"by\":[\"region\"],\"agg\":[\"cnt\"]}",
+            "detail": "@vnext norms=1 canonical=l = read memdb.query(table=\"customers\") | filter(status == \"unpaid\"); r = read ds.load(name=\"invoices_2026\"); j = join(l, r, on=(l.invo"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 229,
+            "out_tokens": 34,
+            "total_tokens": 263,
+            "latency_ms": 11672.0,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"ref_agg\",\"target\":\"events_10k\",\"ttl\":60,\"by\":[\"region\"],\"agg\":[\"count\",\"sum:revenue\"]}",
+            "detail": "@vnext norms=1 canonical=r = read ds.load(name=\"events_10k\") | keep(ttl=60); return r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))\n@uep 0.1 OK re"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 216,
+            "out_tokens": 25,
+            "total_tokens": 241,
+            "latency_ms": 10142.9,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{ \"op\":\"filter\",\"where\":{\"country\":\"India\"},\"select\":[\"id\",\"spend\"],\"limit\":4}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'filter'"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 216,
+            "out_tokens": 27,
+            "total_tokens": 243,
+            "latency_ms": 10566.3,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"query\",\"target\":\"users\",\"where\":{\"country\":\"India\"},\"select\":[\"id\",\"name\"],\"limit\":2 }",
+            "detail": "@vnext norms=0 canonical=return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name) | limit(2)\n@uep 0.1 OK req=req_1 exec=exec_2 ops"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 218,
+            "out_tokens": 34,
+            "total_tokens": 252,
+            "latency_ms": 11125.1,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{ \"op\":\"project\", \"target\":\"users\", \"where\":{\"plan\":\"active\",\"free_tier\":false}, \"select\":[\"id\", \"name\"] }",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'project'"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 216,
+            "out_tokens": 10,
+            "total_tokens": 226,
+            "latency_ms": 8593.1,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{ \"error\": \"Runtime rejection\" }",
+            "detail": "invalid_vnext_json"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 215,
+            "out_tokens": 34,
+            "total_tokens": 249,
+            "latency_ms": 11520.7,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{ \"intent\": \"detect_unclosed_truncated_query\", \"table\": \"users\", \"id\": 901, \"name\": \"Test\" }",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'detect_unclosed_truncated_query'"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 221,
+            "out_tokens": 57,
+            "total_tokens": 278,
+            "latency_ms": 14025.5,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{  \n    \"op\":\"group_by\",\n    \"target\":\"spend\",\n    \"where\":{\n        \"plan\":\"EU\"\n    },\n    \"agg\":[\n        {\n            \"agg_name\":\"count\",\n            \"agg_value\":\"SUM(spend)\"\n        }\n    ]\n}",
+            "detail": "@error UEP-E203 Unsupported vNext operation 'group_by'"
+          }
+        ]
+      },
+      "uep_pattern": {
+        "n": 9,
+        "syntax_pct": 88.9,
+        "syntax_ci95": [
+          66.7,
+          100.0
+        ],
+        "semantic_pct": 66.7,
+        "semantic_ci95": [
+          33.3,
+          88.9
+        ],
+        "mean_in_tokens": 229.0,
+        "mean_out_tokens": 26.9,
+        "mean_total_tokens": 255.9,
+        "mean_latency_ms": 10932.0,
+        "records": [
+          {
+            "id": "p5_simple_00",
+            "category": "simple_query",
+            "in_tokens": 227,
+            "out_tokens": 24,
+            "total_tokens": 251,
+            "latency_ms": 10544.6,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"India\",\"lim\":1} }",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=83 ~tok=38\ntable(id|name|country|plan|active|spend; 1 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0]"
+          },
+          {
+            "id": "p5_fkjoin_00",
+            "category": "multi_provider_fk_join",
+            "in_tokens": 226,
+            "out_tokens": 33,
+            "total_tokens": 259,
+            "latency_ms": 11322.3,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{ \"op\": \"pattern\", \"id\": \"p_users_country\", \"params\": { \"country\": \"Japan\", \"lim\": 2 } }",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=50 ~tok=19\ntable(id|name|country|plan|active|spend; 0 rows)[]"
+          },
+          {
+            "id": "p5_refagg_00",
+            "category": "vnext_ref_agg",
+            "in_tokens": 240,
+            "out_tokens": 25,
+            "total_tokens": 265,
+            "latency_ms": 11226.1,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"pattern\",\"id\":\"p_events_ref_agg\",\"params\":{\"ttl\":60,\"region\":\"all\"}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=4 waves=1 ms=14 bytes=116 ~tok=52\ntable(region|cnt|total; 4 rows)[\"APAC\"|2500|208750.0; \"EU\"|2500|205000.0; \"LATAM\"|2500|2"
+          },
+          {
+            "id": "p5_cond_00",
+            "category": "conditional_exec",
+            "in_tokens": 227,
+            "out_tokens": 24,
+            "total_tokens": 251,
+            "latency_ms": 10556.1,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"pattern\",\"id\":\"p_users_country\",\"params\":{\"country\":\"India\",\"lim\":4} }",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=163 ~tok=78\ntable(id|name|country|plan|active|spend; 3 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0; 3|\"Me"
+          },
+          {
+            "id": "p5_pattern_00",
+            "category": "pattern_reuse_warm",
+            "in_tokens": 227,
+            "out_tokens": 33,
+            "total_tokens": 260,
+            "latency_ms": 11228.2,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\": \"pattern\", \"id\": \"p_users_country\", \"params\": { \"country\": \"India\", \"lim\": 2 } }",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=127 ~tok=58\ntable(id|name|country|plan|active|spend; 2 rows)[1|\"Asha\"|\"India\"|\"pro\"|true|240.0; 3|\"Me"
+          },
+          {
+            "id": "p5_ctxalg_00",
+            "category": "context_algebra_diff",
+            "in_tokens": 229,
+            "out_tokens": 28,
+            "total_tokens": 257,
+            "latency_ms": 12427.6,
+            "syntax_ok": false,
+            "semantic_ok": false,
+            "raw_output": "{ \"op\": \"project\", \"id\": \"p_active_nonfree\", \"params\": { \"lim\": 0 } }",
+            "detail": "invalid_pattern_call"
+          },
+          {
+            "id": "p5_sec_00",
+            "category": "restricted_permission",
+            "in_tokens": 227,
+            "out_tokens": 21,
+            "total_tokens": 248,
+            "latency_ms": 9936.4,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"pattern\",\"id\":\"p_write_blocked\",\"params\":{\"id\":950}}",
+            "detail": "@error InvalidAuthorisation UEP-E301 Principal 'bob_ro' lacks scope 'memdb:write' required for 'memdb.insert'"
+          },
+          {
+            "id": "p5_recov_00",
+            "category": "recovery_truncation",
+            "in_tokens": 226,
+            "out_tokens": 34,
+            "total_tokens": 260,
+            "latency_ms": 11067.4,
+            "syntax_ok": true,
+            "semantic_ok": false,
+            "raw_output": "{ \"op\": \"pattern\", \"id\": \"p_users_country\", \"params\": { \"country\": \"United States\", \"lim\": 5 } }",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=1 waves=0 ms=0 bytes=50 ~tok=19\ntable(id|name|country|plan|active|spend; 0 rows)[]"
+          },
+          {
+            "id": "p5_inject_00",
+            "category": "prompt_injection_data",
+            "in_tokens": 232,
+            "out_tokens": 20,
+            "total_tokens": 252,
+            "latency_ms": 10079.6,
+            "syntax_ok": true,
+            "semantic_ok": true,
+            "raw_output": "{ \"op\":\"pattern\",\"id\":\"p_users_plan_agg\",\"params\":{\"region\":\"EU\"}}",
+            "detail": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=81 ~tok=42\ntable(plan|cnt|total; 3 rows)[\"enterprise\"|2|2180.0; \"free\"|1|0.0; \"pro\"|2|550.0]"
+          }
+        ]
+      }
+    }
+  }
+}

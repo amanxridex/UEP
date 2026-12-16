@@ -155,6 +155,14 @@ pub enum VNextIntent {
         filter_val: String,
         then_limit: usize,
     },
+    /// File read intent (preserving runtime path-sandbox & scope enforcement).
+    FsRead { path: String },
+    /// Write insert intent (preserving runtime readonly & approval enforcement).
+    WriteInsert {
+        table: String,
+        row_id: Option<i64>,
+        name: Option<String>,
+    },
 }
 
 /// Observable cognitive efficiency metrics produced on every deterministic lowering.
@@ -289,6 +297,21 @@ impl CognitiveCompiler {
                     then_limit,
                 })
             }
+            "fs_read" => {
+                let path = extract_json_str(trimmed, "path")
+                    .ok_or_else(|| UepError::new(ErrorCode::ParseError, "Missing 'path' in fs_read"))?;
+                Ok(VNextIntent::FsRead { path })
+            }
+            "write_insert" | "insert" => {
+                let table = extract_json_str(trimmed, "table").unwrap_or_else(|| "users".into());
+                let row_id = extract_json_usize(trimmed, "id").map(|n| n as i64);
+                let name = extract_json_str(trimmed, "name");
+                Ok(VNextIntent::WriteInsert {
+                    table,
+                    row_id,
+                    name,
+                })
+            }
             other => Err(UepError::new(
                 ErrorCode::ValidationError,
                 format!("Unsupported vNext operation '{}'", other),
@@ -332,7 +355,7 @@ impl CognitiveCompiler {
                 if !filters.is_empty() {
                     let conds: Vec<String> = filters
                         .iter()
-                        .map(|(k, v)| format!("{} == \"{}\"", k, v))
+                        .map(|(k, v)| format_filter_predicate(k, v))
                         .collect();
                     parts.push(format!("filter({})", conds.join(" && ")));
                 }
@@ -414,7 +437,7 @@ impl CognitiveCompiler {
                 } else {
                     let conds: Vec<String> = left_filter
                         .iter()
-                        .map(|(k, v)| format!("{} == \"{}\"", k, v))
+                        .map(|(k, v)| format_filter_predicate(k, v))
                         .collect();
                     format!(" | filter({})", conds.join(" && "))
                 };
@@ -441,9 +464,32 @@ impl CognitiveCompiler {
                     UepError::new(ErrorCode::ValidationError, format!("Unknown target '{}'", target))
                 })?;
                 inferred += 1;
+                let pred = format_filter_predicate(filter_col, filter_val);
                 format!(
-                    "rows = read {}({}=\"{}\") | filter({} == \"{}\")\nreturn rows | limit({})",
-                    hint.cap_id, hint.arg_name, target, filter_col, filter_val, then_limit
+                    "rows = read {}({}=\"{}\") | filter({})\nreturn rows | limit({})",
+                    hint.cap_id, hint.arg_name, target, pred, then_limit
+                )
+            }
+            VNextIntent::FsRead { path } => {
+                inferred += 1;
+                format!(
+                    "return read fs.read_text(path=\"{}\")",
+                    path.replace('"', "\\\"")
+                )
+            }
+            VNextIntent::WriteInsert {
+                table,
+                row_id,
+                name,
+            } => {
+                inferred += 1;
+                let rid = row_id.unwrap_or(950);
+                let nm = name.as_deref().unwrap_or("Test");
+                format!(
+                    "return write memdb.insert(table=\"{}\", row={{id: {}, name: \"{}\"}})",
+                    table.replace('"', "\\\""),
+                    rid,
+                    nm.replace('"', "\\\"")
                 )
             }
             VNextIntent::InvokePattern { .. } => {
@@ -496,6 +542,18 @@ impl CognitiveCompiler {
         } else {
             None
         }
+    }
+}
+
+fn format_filter_predicate(col: &str, raw_val: &str) -> String {
+    if raw_val == "true"
+        || raw_val == "false"
+        || raw_val.parse::<i64>().is_ok()
+        || (raw_val.contains('.') && raw_val.parse::<f64>().is_ok())
+    {
+        format!("{} == {}", col, raw_val)
+    } else {
+        format!("{} == \"{}\"", col, raw_val.replace('"', "\\\""))
     }
 }
 

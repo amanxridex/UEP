@@ -65,6 +65,19 @@ fn main() {
                 run_eval_intent_with_token(script, "tok_admin");
             }
         }
+        "eval-vnext" => {
+            if args.get(2).map(String::as_str) == Some("--readonly") {
+                let script = args
+                    .get(3)
+                    .expect("Usage: uep-cli eval-vnext [--readonly] \"<vnext_json>\"");
+                run_eval_vnext_with_token(script, "tok_readonly");
+            } else {
+                let script = args
+                    .get(2)
+                    .expect("Usage: uep-cli eval-vnext [--readonly] \"<vnext_json>\"");
+                run_eval_vnext_with_token(script, "tok_admin");
+            }
+        }
         "eval" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -370,6 +383,43 @@ fn run_eval_intent_with_token(raw_intent: &str, token: &str) {
         }
         IntentCompileOutcome::Failed { kind, error, .. } => {
             println!("@error {:?} {} {}", kind, error.code.as_str(), error.message);
+            std::process::exit(1);
+        }
+    }
+}
+
+fn run_eval_vnext_with_token(raw_vnext: &str, token: &str) {
+    use uep_core::cognitive::CognitiveSchemaGraph;
+    use uep_core::intent_compiler::SemanticCatalogHints;
+
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_vnext".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: token.into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+
+    let schema = CognitiveSchemaGraph::with_default_demo();
+    let hints = SemanticCatalogHints::with_default_demo();
+    match rt.execute_vnext(&ack.session_id, raw_vnext, &schema, &hints) {
+        Ok((comp, resp)) => {
+            println!(
+                "@vnext norms={} canonical={}",
+                comp.normalizations.len(),
+                comp.canonical_script.replace('\n', "; ")
+            );
+            println!("{}", encode_response_uctf(&resp));
+            if resp.status != ExecutionStatus::Completed {
+                std::process::exit(1);
+            }
+        }
+        Err(err) => {
+            println!("@error {} {}", err.code.as_str(), err.message);
             std::process::exit(1);
         }
     }
