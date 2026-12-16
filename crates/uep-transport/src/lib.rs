@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
 
+use uep_core::authority::ExecutionAuthority;
 use uep_core::capability::{CapabilitySpec, CapabilitySummary, Provider};
 use uep_core::error::{ErrorCode, UepError, UepResult};
 use uep_core::protocol::{
@@ -16,8 +17,9 @@ use uep_core::protocol::{
 };
 use uep_core::quantum::{
     begin_client_handshake, client_finish_handshake, server_accept_handshake,
-    server_verify_confirm, CryptoPolicy, IdentityKeyPair, QuantumClientConfirm, QuantumHello,
-    QuantumServerAuth, ReplayCache, SecurityProfile, SessionCipher,
+    server_verify_confirm, CryptoPolicy, EphemeralKemPublic, EphemeralKemSecret, IdentityKeyPair,
+    IdentityPublicKey, KemCiphertext, KemScheme, QuantumClientConfirm, QuantumHello,
+    QuantumServerAuth, ReplayCache, SecurityProfile, SessionCipher, TransportSecurityMode,
 };
 use uep_core::runtime::UepRuntime;
 use uep_core::security::{PermissionEngine, Principal, TokenAuthority};
@@ -144,6 +146,7 @@ impl FrameTransport for TcpFrameTransport {
                 | WireMessage::QuantumServerAuth(_)
                 | WireMessage::QuantumClientConfirm(_)
                 | WireMessage::QuantumRekey { .. }
+                | WireMessage::QuantumPcsRekey { .. }
         ) {
             let cur = self.credits_available.load(Ordering::SeqCst);
             if cur == 0 {
@@ -372,16 +375,53 @@ fn handle_registry_conn(
 // Standalone UEP Provider Server & Remote Provider Proxy
 // ============================================================================
 
+/// Independent provider-side security policy enforcing ExecutionAuthority verification
+/// separately from the Runtime (prevents compromised runtime from escalating writes).
+pub struct ProviderSecurityConfig {
+    pub pinned_authority_key: IdentityPublicKey,
+    pub min_policy_version: u32,
+    pub require_authority: bool,
+    pub replay_cache: Mutex<ReplayCache>,
+}
+
+impl ProviderSecurityConfig {
+    pub fn new(pinned_authority_key: IdentityPublicKey, min_policy_version: u32) -> Self {
+        Self {
+            pinned_authority_key,
+            min_policy_version,
+            require_authority: true,
+            replay_cache: Mutex::new(ReplayCache::default()),
+        }
+    }
+}
+
 /// Hosts any `Arc<dyn Provider>` as an independent network process serving `ProviderInvoke`.
 pub struct ProviderServer {
     listener: TcpListener,
     addr: SocketAddr,
     provider: Arc<dyn Provider>,
     running: Arc<AtomicBool>,
+    security: Option<Arc<ProviderSecurityConfig>>,
 }
 
 impl ProviderServer {
     pub fn bind(bind_addr: &str, provider: Arc<dyn Provider>) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, provider, None)
+    }
+
+    pub fn bind_secured(
+        bind_addr: &str,
+        provider: Arc<dyn Provider>,
+        security: Arc<ProviderSecurityConfig>,
+    ) -> UepResult<Self> {
+        Self::bind_internal(bind_addr, provider, Some(security))
+    }
+
+    fn bind_internal(
+        bind_addr: &str,
+        provider: Arc<dyn Provider>,
+        security: Option<Arc<ProviderSecurityConfig>>,
+    ) -> UepResult<Self> {
         let listener = TcpListener::bind(bind_addr).map_err(|e| {
             UepError::new(
                 ErrorCode::ProviderError,
@@ -397,6 +437,7 @@ impl ProviderServer {
             addr,
             provider,
             running: Arc::new(AtomicBool::new(true)),
+            security,
         })
     }
 
@@ -476,6 +517,7 @@ impl ProviderServer {
         let r_flag = running.clone();
         let listener = self.listener;
         let provider = self.provider;
+        let sec = self.security;
         let handle = thread::spawn(move || {
             let cfg = TransportConfig::default();
             while r_flag.load(Ordering::SeqCst) {
@@ -483,8 +525,9 @@ impl ProviderServer {
                     Ok((stream, _)) => {
                         let p = provider.clone();
                         let c = cfg.clone();
+                        let s = sec.clone();
                         thread::spawn(move || {
-                            let _ = handle_provider_conn(stream, &c, p);
+                            let _ = handle_provider_conn(stream, &c, p, s);
                         });
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -527,17 +570,101 @@ fn handle_provider_conn(
     stream: TcpStream,
     cfg: &TransportConfig,
     provider: Arc<dyn Provider>,
+    security: Option<Arc<ProviderSecurityConfig>>,
 ) -> UepResult<()> {
     let mut tx = TcpFrameTransport::from_stream(stream, cfg)?;
     while let Some(env) = tx.recv_envelope()? {
         tx.add_credits(1);
         let resp_msg = match env.msg {
             WireMessage::ProviderInvoke { cap_id, args, .. } => {
-                match provider.invoke(&cap_id, args) {
-                    Ok(val) => WireMessage::ProviderInvokeResult {
-                        ok: true,
-                        value: Some(val),
-                        error: None,
+                if security.as_ref().map_or(false, |s| s.require_authority) {
+                    WireMessage::ProviderInvokeResult {
+                        ok: false,
+                        value: None,
+                        error: Some(UepError::new(
+                            ErrorCode::Unauthenticated,
+                            "Provider requires cryptographically signed ExecutionAuthority",
+                        )),
+                    }
+                } else {
+                    match provider.invoke(&cap_id, args) {
+                        Ok(val) => WireMessage::ProviderInvokeResult {
+                            ok: true,
+                            value: Some(val),
+                            error: None,
+                        },
+                        Err(err) => WireMessage::ProviderInvokeResult {
+                            ok: false,
+                            value: None,
+                            error: Some(err),
+                        },
+                    }
+                }
+            }
+            WireMessage::ProviderInvokeAuthorized {
+                cap_id,
+                args,
+                principal_id,
+                tenant_id,
+                authority_bytes,
+                ..
+            } => {
+                let auth_check = (|| -> UepResult<()> {
+                    let sec = security.as_ref().ok_or_else(|| {
+                        UepError::new(
+                            ErrorCode::Unauthenticated,
+                            "ProviderSecurityConfig not set on provider",
+                        )
+                    })?;
+                    let auth = ExecutionAuthority::decode(&authority_bytes)?;
+                    auth.verify_envelope_only(
+                        &sec.pinned_authority_key,
+                        sec.min_policy_version,
+                        &principal_id,
+                        &tenant_id,
+                    )?;
+                    let spec = provider
+                        .capabilities()
+                        .into_iter()
+                        .find(|c| c.id == cap_id)
+                        .ok_or_else(|| {
+                            UepError::new(
+                                ErrorCode::ValidationError,
+                                format!("Unknown capability '{}'", cap_id),
+                            )
+                        })?;
+                    let req_scopes: Vec<String> = if spec.required_scope.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![spec.required_scope.clone()]
+                    };
+                    auth.authorize_capability_call(
+                        provider.namespace(),
+                        &cap_id,
+                        spec.effect,
+                        &req_scopes,
+                    )?;
+                    if spec.effect == uep_core::ast::Effect::Write || auth.requires_approval {
+                        let mut rc = sec.replay_cache.lock().map_err(|_| {
+                            UepError::new(ErrorCode::ProviderError, "Replay cache poisoned")
+                        })?;
+                        rc.check_and_record(auth.replay_nonce, auth.expires_at)?;
+                    }
+                    Ok(())
+                })();
+
+                match auth_check {
+                    Ok(()) => match provider.invoke(&cap_id, args) {
+                        Ok(val) => WireMessage::ProviderInvokeResult {
+                            ok: true,
+                            value: Some(val),
+                            error: None,
+                        },
+                        Err(err) => WireMessage::ProviderInvokeResult {
+                            ok: false,
+                            value: None,
+                            error: Some(err),
+                        },
                     },
                     Err(err) => WireMessage::ProviderInvokeResult {
                         ok: false,
@@ -632,6 +759,64 @@ impl Provider for RemoteProviderProxy {
         Err(last_err.unwrap_or_else(|| {
             UepError::new(ErrorCode::ProviderError, "Remote provider invocation failed")
         }))
+    }
+}
+
+/// Invokes a remote `ProviderServer` passing a cryptographically signed `ExecutionAuthority`
+/// for independent provider-side verification.
+pub fn invoke_remote_authorized(
+    endpoint_addr: &str,
+    cfg: &TransportConfig,
+    cap_id: &str,
+    args: BTreeMap<String, Value>,
+    principal_id: &str,
+    tenant_id: &str,
+    authority: &ExecutionAuthority,
+) -> UepResult<Value> {
+    let mut tx = TcpFrameTransport::connect(endpoint_addr, cfg)?;
+    tx.send_envelope(
+        &WireEnvelope {
+            correlation_id: 1,
+            msg: WireMessage::ProviderInvokeAuthorized {
+                cap_id: cap_id.to_string(),
+                args,
+                deadline_ms: cfg.read_timeout.as_millis() as u64,
+                principal_id: principal_id.to_string(),
+                tenant_id: tenant_id.to_string(),
+                authority_bytes: authority.encode(),
+            },
+        },
+        CodecKind::UbfV2,
+    )?;
+    let resp = tx.recv_envelope()?.ok_or_else(|| {
+        UepError::new(
+            ErrorCode::ProviderError,
+            "Remote provider closed connection unexpectedly",
+        )
+    })?;
+    let _ = tx.send_envelope(
+        &WireEnvelope {
+            correlation_id: 2,
+            msg: WireMessage::Close {
+                reason: "done".into(),
+            },
+        },
+        CodecKind::UbfV2,
+    );
+    match resp.msg {
+        WireMessage::ProviderInvokeResult {
+            ok: true,
+            value: Some(v),
+            ..
+        } => Ok(v),
+        WireMessage::ProviderInvokeResult {
+            error: Some(err), ..
+        }
+        | WireMessage::Error { error: err } => Err(err),
+        _ => Err(UepError::new(
+            ErrorCode::MalformedFrame,
+            "Unexpected response from authorized RemoteProvider",
+        )),
     }
 }
 
@@ -868,7 +1053,24 @@ fn handle_runtime_conn(
         match env.msg {
             WireMessage::QuantumHello(hello_bytes) => {
                 let qcfg = match quantum_cfg.as_ref() {
-                    Some(q) => q,
+                    Some(q) => {
+                        if q.policy.transport_mode == TransportSecurityMode::RequireStandardPqTls {
+                            tx.send_envelope(
+                                &WireEnvelope {
+                                    correlation_id: corr,
+                                    msg: WireMessage::Error {
+                                        error: UepError::new(
+                                            ErrorCode::DowngradeRejected,
+                                            "Unreviewed ExperimentalCustomHandshake disabled; standard PQ TLS required",
+                                        ),
+                                    },
+                                },
+                                negotiated_codec,
+                            )?;
+                            continue;
+                        }
+                        q
+                    }
                     None => {
                         tx.send_envelope(
                             &WireEnvelope {
@@ -1004,6 +1206,51 @@ fn handle_runtime_conn(
                                 error: UepError::new(
                                     ErrorCode::Unauthenticated,
                                     "Cannot rekey unencrypted session",
+                                ),
+                            },
+                        },
+                        negotiated_codec,
+                    )?;
+                }
+            }
+            WireMessage::QuantumPcsRekey {
+                next_epoch,
+                kem_scheme,
+                kem_payload,
+            } => {
+                if tx.cipher().is_some() {
+                    let scheme = KemScheme::from_u8(kem_scheme)?;
+                    let pub_k = EphemeralKemPublic {
+                        scheme,
+                        bytes: kem_payload,
+                    };
+                    let (ct, ss) = pub_k.encapsulate()?;
+                    tx.send_envelope(
+                        &WireEnvelope {
+                            correlation_id: corr,
+                            msg: WireMessage::QuantumPcsRekey {
+                                next_epoch,
+                                kem_scheme,
+                                kem_payload: ct.bytes,
+                            },
+                        },
+                        negotiated_codec,
+                    )?;
+                    let rotated = tx.cipher_mut().unwrap().rekey_pcs(ss.as_slice(), false)?;
+                    if rotated != next_epoch {
+                        return Err(UepError::new(
+                            ErrorCode::CryptographicError,
+                            "PCS rekey epoch mismatch",
+                        ));
+                    }
+                } else {
+                    tx.send_envelope(
+                        &WireEnvelope {
+                            correlation_id: corr,
+                            msg: WireMessage::Error {
+                                error: UepError::new(
+                                    ErrorCode::Unauthenticated,
+                                    "Cannot PCS rekey unencrypted session",
                                 ),
                             },
                         },
@@ -1467,6 +1714,67 @@ impl UepTcpClient {
                 "Unexpected response during QuantumRekey",
             )),
         }
+    }
+
+    /// Performs a true Post-Compromise Security (PCS) rekey over TCP by exchanging fresh
+    /// ephemeral ML-KEM / Hybrid shared keying material and ratcheting `rekey_root`.
+    pub fn rekey_quantum_pcs(&mut self) -> UepResult<u32> {
+        let (next_epoch, scheme) = {
+            let c = self.tx.cipher().ok_or_else(|| {
+                UepError::new(ErrorCode::Unauthenticated, "No active Quantum Guard session")
+            })?;
+            (c.epoch() + 1, c.profile.kem_scheme())
+        };
+        let eph = EphemeralKemSecret::generate(scheme)?;
+        let pub_k = eph.public_key();
+        let corr = self.next_corr();
+        self.tx.send_envelope(
+            &WireEnvelope {
+                correlation_id: corr,
+                msg: WireMessage::QuantumPcsRekey {
+                    next_epoch,
+                    kem_scheme: scheme as u8,
+                    kem_payload: pub_k.bytes,
+                },
+            },
+            self.codec,
+        )?;
+        let ct_bytes = match self.tx.recv_envelope()? {
+            Some(WireEnvelope {
+                msg:
+                    WireMessage::QuantumPcsRekey {
+                        next_epoch: ack_ep,
+                        kem_payload,
+                        ..
+                    },
+                ..
+            }) if ack_ep == next_epoch => kem_payload,
+            Some(WireEnvelope {
+                msg: WireMessage::Error { error },
+                ..
+            }) => return Err(error),
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::CryptographicError,
+                    "Unexpected response during QuantumPcsRekey",
+                ))
+            }
+        };
+        let ss = eph.decapsulate(&KemCiphertext {
+            scheme,
+            bytes: ct_bytes,
+        })?;
+        let c = self.tx.cipher_mut().ok_or_else(|| {
+            UepError::new(ErrorCode::Unauthenticated, "Lost cipher during PCS rekey")
+        })?;
+        let rotated = c.rekey_pcs(ss.as_slice(), true)?;
+        if rotated != next_epoch {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Client PCS rekey epoch mismatch",
+            ));
+        }
+        Ok(rotated)
     }
 
     fn next_corr(&self) -> u64 {

@@ -435,22 +435,40 @@ impl MerkleAuditLog {
         if self.leaves.is_empty() {
             return sha384_commit(b"UEP-MERKLE-EMPTY-v1", &[]);
         }
-        let mut level = self.leaves.clone();
-        while level.len() > 1 {
-            let mut next = Vec::with_capacity((level.len() + 1) / 2);
-            let mut i = 0;
-            while i < level.len() {
-                if i + 1 < level.len() {
-                    next.push(Self::node_hash(&level[i], &level[i + 1]));
-                } else {
-                    // Explicit domain-distinct self-promotion avoids duplicate sibling attack
-                    next.push(Self::node_hash(&level[i], &level[i]));
-                }
-                i += 2;
-            }
-            level = next;
+        Self::mth(&self.leaves)
+    }
+
+    /// RFC 6962 recursive Merkle Tree Hash (MTH) guaranteeing canonical prefix-splitting
+    /// so O(log N) append-only consistency proofs cannot be spoofed via duplicate nodes.
+    fn mth(slice: &[[u8; 48]]) -> [u8; 48] {
+        debug_assert!(!slice.is_empty());
+        if slice.len() == 1 {
+            return slice[0];
         }
-        level[0]
+        let k = slice.len().next_power_of_two() >> 1;
+        let left = Self::mth(&slice[..k]);
+        let right = Self::mth(&slice[k..]);
+        Self::node_hash(&left, &right)
+    }
+
+    fn audit_path(index: usize, slice: &[[u8; 48]], steps: &mut Vec<MerkleStep>) {
+        if slice.len() <= 1 {
+            return;
+        }
+        let k = slice.len().next_power_of_two() >> 1;
+        if index < k {
+            Self::audit_path(index, &slice[..k], steps);
+            steps.push(MerkleStep {
+                sibling: Self::mth(&slice[k..]),
+                sibling_is_right: true,
+            });
+        } else {
+            Self::audit_path(index - k, &slice[k..], steps);
+            steps.push(MerkleStep {
+                sibling: Self::mth(&slice[..k]),
+                sibling_is_right: false,
+            });
+        }
     }
 
     pub fn inclusion_proof(&self, leaf_index: usize) -> UepResult<MerkleProof> {
@@ -462,36 +480,7 @@ impl MerkleAuditLog {
         }
         let leaf_hash = self.leaves[leaf_index];
         let mut steps = Vec::new();
-        let mut level = self.leaves.clone();
-        let mut idx = leaf_index;
-        while level.len() > 1 {
-            let sibling_is_right = (idx % 2) == 0;
-            let sibling = if sibling_is_right {
-                if idx + 1 < level.len() {
-                    level[idx + 1]
-                } else {
-                    level[idx]
-                }
-            } else {
-                level[idx - 1]
-            };
-            steps.push(MerkleStep {
-                sibling,
-                sibling_is_right,
-            });
-            let mut next = Vec::with_capacity((level.len() + 1) / 2);
-            let mut i = 0;
-            while i < level.len() {
-                if i + 1 < level.len() {
-                    next.push(Self::node_hash(&level[i], &level[i + 1]));
-                } else {
-                    next.push(Self::node_hash(&level[i], &level[i]));
-                }
-                i += 2;
-            }
-            level = next;
-            idx /= 2;
-        }
+        Self::audit_path(leaf_index, &self.leaves, &mut steps);
         Ok(MerkleProof {
             leaf_index,
             total_leaves: self.leaves.len(),
@@ -527,6 +516,207 @@ impl MerkleAuditLog {
             ));
         }
         Ok(())
+    }
+
+    /// Produces an RFC 6962 consistency proof showing that tree size `old_size` (with `old_root`)
+    /// is an exact append-only prefix of tree size `new_size` (<= `self.leaves.len()`).
+    pub fn consistency_proof(&self, old_size: usize, new_size: usize) -> UepResult<MerkleConsistencyProof> {
+        if old_size == 0 || old_size > new_size || new_size > self.leaves.len() {
+            return Err(UepError::new(
+                ErrorCode::ValidationError,
+                "Invalid Merkle consistency sizes",
+            ));
+        }
+        let mut path = Vec::new();
+        Self::subproof(old_size, &self.leaves[..new_size], true, &mut path);
+        Ok(MerkleConsistencyProof {
+            old_size,
+            new_size,
+            path,
+        })
+    }
+
+    fn subproof(m: usize, slice: &[[u8; 48]], complete: bool, path: &mut Vec<[u8; 48]>) {
+        let n = slice.len();
+        if m == n {
+            if !complete {
+                path.push(Self::mth(slice));
+            }
+            return;
+        }
+        let k = n.next_power_of_two() >> 1;
+        if m <= k {
+            Self::subproof(m, &slice[..k], complete, path);
+            path.push(Self::mth(&slice[k..]));
+        } else {
+            Self::subproof(m - k, &slice[k..], false, path);
+            path.push(Self::mth(&slice[..k]));
+        }
+    }
+
+    /// Verifies that `(old_size, old_root)` is an append-only prefix of `(new_size, new_root)`,
+    /// rejecting log truncation, history rewrite, and split-view forks.
+    pub fn verify_consistency(
+        old_size: usize,
+        old_root: &[u8; 48],
+        new_size: usize,
+        new_root: &[u8; 48],
+        proof: &MerkleConsistencyProof,
+    ) -> UepResult<()> {
+        if proof.old_size != old_size || proof.new_size != new_size || old_size == 0 || old_size > new_size {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Invalid consistency proof bounds",
+            ));
+        }
+        if old_size == new_size {
+            if proof.path.is_empty() && crate::quantum::constant_time_eq(old_root, new_root) {
+                return Ok(());
+            }
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Merkle root mismatch for identical tree size (possible truncation or equivocation)",
+            ));
+        }
+        let mut iter = proof.path.iter().copied();
+        let (computed_old, computed_new) = Self::eval_consistency(old_size, new_size, true, old_root, &mut iter)?;
+        if iter.next().is_some() {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Trailing hashes in consistency proof",
+            ));
+        }
+        if !crate::quantum::constant_time_eq(&computed_old, old_root)
+            || !crate::quantum::constant_time_eq(&computed_new, new_root)
+        {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Merkle log consistency failed (audit history truncated or inconsistent)",
+            ));
+        }
+        Ok(())
+    }
+
+    fn eval_consistency<I: Iterator<Item = [u8; 48]>>(
+        m: usize,
+        n: usize,
+        complete: bool,
+        old_root: &[u8; 48],
+        it: &mut I,
+    ) -> UepResult<([u8; 48], [u8; 48])> {
+        if m == n {
+            let h = if complete {
+                *old_root
+            } else {
+                it.next().ok_or_else(|| {
+                    UepError::new(ErrorCode::CryptographicError, "Truncated consistency proof")
+                })?
+            };
+            return Ok((h, h));
+        }
+        let k = n.next_power_of_two() >> 1;
+        if m <= k {
+            let (ol, nl) = Self::eval_consistency(m, k, complete, old_root, it)?;
+            let r = it.next().ok_or_else(|| {
+                UepError::new(ErrorCode::CryptographicError, "Missing sibling in consistency proof")
+            })?;
+            Ok((ol, Self::node_hash(&nl, &r)))
+        } else {
+            let (or_, nr) = Self::eval_consistency(m - k, n - k, false, old_root, it)?;
+            let l = it.next().ok_or_else(|| {
+                UepError::new(ErrorCode::CryptographicError, "Missing prefix sibling in consistency proof")
+            })?;
+            Ok((Self::node_hash(&l, &or_), Self::node_hash(&l, &nr)))
+        }
+    }
+}
+
+/// Append-only Merkle consistency proof between `old_size` and `new_size`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MerkleConsistencyProof {
+    pub old_size: usize,
+    pub new_size: usize,
+    pub path: Vec<[u8; 48]>,
+}
+
+/// Durable persisted root checkpoint blocking log truncation across restarts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersistedAuditCheckpoint {
+    pub tree_size: usize,
+    pub root: [u8; 48],
+}
+
+impl PersistedAuditCheckpoint {
+    pub fn save_atomic(path: impl AsRef<std::path::Path>, log: &MerkleAuditLog) -> UepResult<Self> {
+        let cp = Self {
+            tree_size: log.len(),
+            root: log.root(),
+        };
+        let mut out = Vec::with_capacity(64);
+        out.extend_from_slice(b"UEPCHK01");
+        out.extend_from_slice(&(cp.tree_size as u64).to_be_bytes());
+        out.extend_from_slice(&cp.root);
+        let mac = sha384_commit(b"UEP-AUDIT-CKPT-v1", &[&out]);
+        out.extend_from_slice(&mac);
+        let p = path.as_ref();
+        let tmp = p.with_extension("tmp");
+        std::fs::write(&tmp, &out).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed writing audit checkpoint: {}", e),
+            )
+        })?;
+        std::fs::rename(&tmp, p).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed renaming audit checkpoint: {}", e),
+            )
+        })?;
+        Ok(cp)
+    }
+
+    pub fn load_and_verify_against(
+        path: impl AsRef<std::path::Path>,
+        log: &MerkleAuditLog,
+    ) -> UepResult<Self> {
+        let raw = std::fs::read(path).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed reading audit checkpoint: {}", e),
+            )
+        })?;
+        if raw.len() != 8 + 8 + 48 + 48 || &raw[0..8] != b"UEPCHK01" {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Corrupted audit checkpoint header",
+            ));
+        }
+        let mac = sha384_commit(b"UEP-AUDIT-CKPT-v1", &[&raw[..64]]);
+        if !crate::quantum::constant_time_eq(&mac, &raw[64..]) {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Audit checkpoint checksum verification failed",
+            ));
+        }
+        let tree_size = u64::from_be_bytes(raw[8..16].try_into().unwrap()) as usize;
+        let mut root = [0u8; 48];
+        root.copy_from_slice(&raw[16..64]);
+        if log.len() < tree_size {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                format!(
+                    "Audit log truncation detected: log len {} < persisted checkpoint {}",
+                    log.len(),
+                    tree_size
+                ),
+            ));
+        }
+        if tree_size > 0 {
+            let new_root = log.root();
+            let proof = log.consistency_proof(tree_size, log.len())?;
+            MerkleAuditLog::verify_consistency(tree_size, &root, log.len(), &new_root, &proof)?;
+        }
+        Ok(Self { tree_size, root })
     }
 }
 

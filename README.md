@@ -30,10 +30,10 @@ UEP cleanly separates its **Semantic Layer**, **Wire Codec Layer (`UEP\x02`)**, 
 ```text
 +------------------+       UEP Wire v0.2 (TCP)       +-------------------+
 |   UEP Client     | <=============================> |    UEP Runtime    |
-| (Rust / Python)  |   Handshake, Discover, Execute  |  Compiler, DAG,   |
-+------------------+   StreamChunk, Cancel, RefDrop  |  Optimiser, Refs, |
-                                                     |  Auth & Budgets   |
-                                                     +---------+---------+
+| (Rust/Py/TS)     |   Handshake, Discover, Execute  |  Semantic, Context, |
++------------------+   StreamChunk, Cancel, RefDrop  |  ExecMem, DAG,      |
+                                                     |  MathOpt, Auth, Refs|
+                                                     +---------+-----------+
                                                                |
                      +-----------------------------------------+
                      |                                         |
@@ -100,6 +100,23 @@ return { ref_handle: saved, summary: report }
 
 ---
 
+## UEP Phase 3: Intelligence, Optimisation, Verification & Cross-Language Interop
+
+1. **Deterministic Semantic Core & Adaptive Context (`uep-core::semantic`, `uep-core::context_engine`)**
+   - `SemanticPlan` intermediate representation compiles outcomes deterministically against `CapabilityRegistry` without an auxiliary router LLM, returning `ClarificationRequired` on ambiguous or write operations.
+   - `AdaptiveContextEngine` shapes responses into explicit `ResultContract` representations (`ExactComplete`, `ProjectedSubset`, `OffloadedReference`, `LossySummary`, `UnchangedFingerprint`) while refusing to drop `mandatory_fields`.
+2. **Authority-Preserving Pareto Optimisation & Execution Memory (`uep-core::math_opt`, `uep-core::exec_memory`, `uep-core::recovery`)**
+   - `AuthorityProofVerifier` verifies every optimised AST rewrite as authority-monotone (capabilities ⊆, effects ≤, ref scopes ⊆, budget ≤) and issues `TransformationProofCertificate`, gating 5-tuple `CostVector` Pareto ranking.
+   - Privilege-free `ExecutionMemory` revalidates caller scopes, `cap_digest`, `policy_version`, and TTL live on every parameterised plan reuse; `ExecutionRecoveryPlanner` refuses blind retries of uncertain writes.
+3. **Security Gate Hardening & Official TLA+ TLC Model Checking (`SECURITY_ASSURANCE.md`, `FORMAL_VERIFICATION.md`)**
+   - Production default `TransportSecurityMode::RequireStandardPqTls`, KEM-refreshed post-compromise security (`rekey_pcs`), persistent replay WAL (`UEPRPL01`), durable `UEPVLT01` AES-256-GCM reference persistence, provider-side `ExecutionAuthority` enforcement (`MSG_PROVIDER_INVOKE_AUTH`), and RFC 6962 `MerkleConsistencyProof` checkpoints.
+   - Verified `formal/UEPQuantumGuard.tla` (`Inv1`..`Inv11`) with the official TLA+ TLC model checker (`76,874,753` states generated, `2,653,056` distinct states, depth `15`, zero errors).
+4. **Independent TypeScript Client & Isolated AI Eval Lab (`clients/typescript/`, `eval-lab/`)**
+   - Third independent wire client in TypeScript (Node.js) passing conformance vectors and live 5-process cross-language TCP interoperability.
+   - Isolated `eval-lab/` measuring `108` tasks (`108/108` ground truth passed) against real `Qwen2.5-0.5B-Instruct` & `SmolLM2-135M-Instruct` tokenizers (`Semantic IR` cuts total cold context tokens by `~91%` vs JSON-Schema MCP) plus honest live CPU failure taxonomy in [AI_EVALUATION.md](AI_EVALUATION.md).
+
+---
+
 ## UEP Quantum Guard (Phase 2 Security Addendum)
 
 > **Security Note:** Security profile names (`PqStandard`, `PqHybrid`, `PqHighAssurance`) describe internal protocol configurations over NIST-standardized algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`, `AES-256-GCM`, `SHA-384/512`, `SHAKE256`). They do not imply external certifications; independent third-party cryptographic review is required before production deployment.
@@ -128,7 +145,9 @@ UEP/
 │   └── uep-cli/          # CLI runner, demo, net-demo, and benchmarks (bench, bench-p2, bench-pqc)
 ├── formal/               # TLA+ safety model (UEPQuantumGuard.tla / UEPQuantumGuard.cfg)
 ├── clients/
-│   └── python/           # Independent stdlib Python 3 UEP client & live conformance runner
+│   ├── python/           # Independent stdlib Python 3 UEP client & live conformance runner
+│   └── typescript/       # Independent Node.js TypeScript UEP client & live conformance runner
+├── eval-lab/             # Strictly isolated AI tokenizer & local open-weight model eval suite
 ├── conformance/          # Language-agnostic wire vectors and script conformance fixtures (vectors.json)
 ├── examples/             # Example UEP v0.1 scripts
 └── *.md                  # Architecture, spec, quantum security, cryptography, formal verification & benchmarks docs
@@ -140,12 +159,13 @@ UEP/
 
 ### Prerequisites
 - **Rust toolchain** (`rustc` & `cargo` 1.80+ / tested on `1.100.1`)
-- **Python 3.10+** (optional, for running the independent Python client & cross-language conformance suite)
+- **Python 3.10+** (optional, for running the independent Python client & isolated `eval-lab`)
+- **Node.js 22.6+ / 24+** (optional, for running the independent TypeScript client natively)
 
 ### Build & Run Tests
 
 ```bash
-# Run all 39 Rust tests (core, audit regressions, formal invariants, adversarial PQC, conformance, fuzz, providers, network)
+# Run the full Rust workspace test suite (core, Phase 3 intelligence, formal invariants, adversarial PQC, conformance, fuzz, providers, network)
 cargo test --workspace
 
 # Run local single-process demonstration
@@ -158,11 +178,12 @@ cargo run -p uep-cli -- net-demo
 cargo run -p uep-cli -- run examples/cross_source_demo.uep
 ```
 
-### Run Independent Python Conformance Suite
+### Run Independent Python & TypeScript Conformance Suites
 
 ```bash
 cargo build -p uep-cli
 python clients/python/test_conformance.py
+node clients/typescript/test_conformance.ts
 ```
 
 ### Run Reproducible Local Benchmarks
@@ -176,6 +197,9 @@ cargo run -p uep-cli --release -- bench-p2
 
 # UEP Quantum Guard security & post-quantum cryptographic benchmarks
 cargo run -p uep-cli --release -- bench-pqc
+
+# Phase 3 controlled benchmarks (zlib parity, early-exit ref scans, Pareto+proof overhead, 500-req TCP)
+cargo run -p uep-cli --release -- bench-p3
 ```
 
 ---
@@ -217,7 +241,14 @@ All metrics below are directly measured locally via `uep-cli bench-p2` (detailed
 | [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) | Signed Execution Receipts & domain-tagged SHA-384 Merkle audit logs |
 | [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) & [UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) | Formal TLA+ model & exhaustive verifier for 10 mandatory safety invariants |
 | [QUANTUM_RESEARCH.md](QUANTUM_RESEARCH.md) | Physical quantum track (QKD/QRNG) & isolated experimental privacy research |
-| [BENCHMARKS.md](BENCHMARKS.md) & [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) | Core & Quantum Guard benchmark methodology, p50/p95/p99 results, & caveats |
+| [PRIOR_ART.md](PRIOR_ART.md) | Literature & prior-art comparison isolating established art vs. UEP contributions |
+| [SEMANTIC_CORE.md](SEMANTIC_CORE.md) & [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md) | Outcome-driven semantic planning & contract-bound adaptive context |
+| [ADAPTIVE_LANGUAGE.md](ADAPTIVE_LANGUAGE.md) & [AI_EVALUATION.md](AI_EVALUATION.md) | Tokeniser efficiency & local open-weight CPU evaluation report (`eval-lab`) |
+| [EXECUTION_MEMORY.md](EXECUTION_MEMORY.md) & [EXECUTION_RECOVERY.md](EXECUTION_RECOVERY.md) | Privilege-free parameterised plan caching & deterministic recovery |
+| [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) & [AUTHORITY_PRESERVING_EXECUTION.md](AUTHORITY_PRESERVING_EXECUTION.md) | 5-tuple Pareto query planning & AST monotonicity proof certificates |
+| [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md) | Phase 3 security gate hardening, PCS rekey, WALs, & unresolved assumptions |
+| [PHASE3_COMPLETION_REPORT.md](PHASE3_COMPLETION_REPORT.md) | Consolidated 15-section Phase 3 verification, eval-lab, dependency, & gap report |
+| [BENCHMARKS.md](BENCHMARKS.md) & [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) | Phase 1/2/3 controlled benchmarks, p50/p95/p99 results, & Quantum Guard costs |
 | [DECISIONS.md](DECISIONS.md) | Architectural Decision Records (ADRs) |
 | [CONTEXT.md](CONTEXT.md) | Background research and design evolution |
 | [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md) | Phased roadmap and release history |

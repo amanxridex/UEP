@@ -16,7 +16,19 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Local secrets / environment
+# Local secrets / environment / vaults / runtime state
 .env
 *.pem
 *.key
+*.p12
+*.pfx
+*.crt
+*.der
+*.wal
+*.vlt
+*.chk
+*.db
+*.sqlite
+*credentials*.json
+*oauth*.json
+*service_account*.json

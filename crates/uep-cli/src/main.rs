@@ -39,9 +39,19 @@ fn main() {
         "bench" => run_benchmarks(),
         "bench-p2" => run_phase2_benchmarks(),
         "bench-pqc" => run_pqc_benchmarks(),
+        "bench-p3" => run_phase3_benchmarks(),
         "eval" => {
-            let script = args.get(2).expect("Usage: uep-cli eval \"<script>\"");
-            run_eval(script);
+            if args.get(2).map(String::as_str) == Some("--readonly") {
+                let script = args
+                    .get(3)
+                    .expect("Usage: uep-cli eval [--readonly] \"<script>\"");
+                run_eval_with_token(script, "tok_readonly");
+            } else {
+                let script = args
+                    .get(2)
+                    .expect("Usage: uep-cli eval [--readonly] \"<script>\"");
+                run_eval(script);
+            }
         }
         "run" => {
             let path = args.get(2).expect("Usage: uep-cli run <file.uep>");
@@ -274,13 +284,17 @@ fn generate_synthetic_events_v2(n: usize) -> TableData {
 }
 
 fn run_eval(script: &str) {
+    run_eval_with_token(script, "tok_admin");
+}
+
+fn run_eval_with_token(script: &str, token: &str) {
     let sandbox = env::temp_dir().join("uep_cli_sandbox");
     let rt = build_demo_runtime(&sandbox);
     let ack = rt
         .handshake(HandshakeRequest {
             client_id: "cli".into(),
             supported_versions: vec!["0.1".into()],
-            auth_token: "tok_admin".into(),
+            auth_token: token.into(),
             requested_codec: CodecKind::Uctf,
             session_id: None,
         })
@@ -1723,4 +1737,230 @@ fn run_pqc_benchmarks() {
     );
 
     rt_handle.shutdown();
+}
+
+fn run_phase3_benchmarks() {
+    use std::collections::BTreeSet;
+    use uep_core::ast::{BinOp, Expr, ExprKind};
+    use uep_core::error::Span;
+    use uep_core::budget::BudgetController;
+    use uep_core::capability::CapabilityRegistry;
+    use uep_core::exec_memory::ExecutionMemory;
+    use uep_core::math_opt::{select_pareto_strategy, AuthorityProofVerifier};
+    use uep_core::optimiser::optimise_program;
+    use uep_core::parser::parse_program;
+    use uep_core::refs::ReferenceManager;
+    use uep_core::wire::{decode_envelope, encode_value_cbor_diag, encode_value_to_vec, zlib_fast_len};
+
+    println!("==========================================================================");
+    println!(" UEP Phase 3 Controlled Benchmarks (release, host-local)");
+    println!("==========================================================================");
+
+    // 1. Equally Compressed Formats: UBFv2+Zlib vs JSON+Zlib vs CBOR+Zlib (5,000 rows)
+    println!("\n[1] Equally Compressed Encodings across Distributions (5,000 rows, 4 cols):");
+    for (dist_name, mod_n) in [("low_cardinality_10", 10i64), ("medium_cardinality_500", 500i64), ("high_cardinality_unique", 5000i64)] {
+        let rows: Vec<Vec<Value>> = (0..5000i64)
+            .map(|i| {
+                vec![
+                    Value::Int(i),
+                    Value::Text(format!("region_{}", i % mod_n)),
+                    Value::Bool(i % 2 == 0),
+                    Value::Float((i % 1000) as f64 * 1.25),
+                ]
+            })
+            .collect();
+        let val = Value::Table(TableData::new(
+            vec!["id".into(), "region".into(), "active".into(), "amount".into()],
+            rows,
+        ));
+        let json_raw = encode_value_json_diag(&val);
+        let cbor_raw = encode_value_cbor_diag(&val);
+        let ubf2_raw = encode_value_to_vec(&val);
+        let json_gz = zlib_fast_len(json_raw.as_bytes());
+        let cbor_gz = zlib_fast_len(&cbor_raw);
+        let ubf2_gz = zlib_fast_len(&ubf2_raw);
+        println!(
+            "  {:<24} raw(JSON={} B, CBOR={} B, UBFv2={} B) | zlib(JSON={} B, CBOR={} B, UBFv2={} B)",
+            dist_name, json_raw.len(), cbor_raw.len(), ubf2_raw.len(), json_gz, cbor_gz, ubf2_gz
+        );
+    }
+
+    // 2. Early-Exit Reference Queries vs Full Scan across Selectivity Levels (100,000 rows)
+    println!("\n[2] 100,000-Row Ref Early-Exit Filter+Limit(25) vs Full Scan:");
+    let big_rows: Vec<Vec<Value>> = (0..100_000i64)
+        .map(|i| vec![Value::Int(i), Value::Int(i % 100)])
+        .collect();
+    let big_tbl = Value::Table(TableData::new(vec!["id".into(), "bucket".into()], big_rows));
+    let owner = Principal::new("b_u", "b_t", ["memdb:read"]);
+    let rm = ReferenceManager::new(ReferencePolicy::default());
+    let h = rm.store(&owner, "s", big_tbl, BTreeSet::new(), Some(120)).unwrap();
+    let bc = BudgetController::new(BudgetSpec { rows: 200_000, bytes: 100_000_000, ops: 100, ms: 5000, tokens: 1_000_000 });
+    let sp = Span::new(1, 1, 0);
+    for (label, target_bucket, limit_opt) in [
+        ("High selectivity (1% match, limit=25 early exit)", 0i64, Some(25)),
+        ("Low selectivity (all buckets match, limit=25 early exit)", -1i64, Some(25)),
+        ("Full scan baseline (no early exit)", -1i64, None),
+    ] {
+        let pred = if target_bucket >= 0 {
+            Some(Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::Eq,
+                    left: Box::new(Expr { kind: ExprKind::Ident("bucket".into()), span: sp }),
+                    right: Box::new(Expr { kind: ExprKind::Int(target_bucket), span: sp }),
+                },
+                span: sp,
+            })
+        } else {
+            None
+        };
+        let mut lats = Vec::with_capacity(20);
+        let mut rows_ret = 0usize;
+        for _ in 0..20 {
+            let t = Instant::now();
+            let (res, _) = rm.selective_filter_limit(&owner, &h.id, pred.as_ref(), limit_opt, &bc).unwrap();
+            rows_ret = res.rows.len();
+            lats.push(t.elapsed().as_secs_f64() * 1000.0);
+        }
+        let (_, p50, p95, p99) = percentiles_f64(&mut lats);
+        println!(
+            "  {:<58} rows={} | p50={:.3}ms p95={:.3}ms p99={:.3}ms",
+            label, rows_ret, p50, p95, p99
+        );
+    }
+
+    // 3. Large Cross-Provider Join (5,000 x 1,000) + Optimiser & Planner Overhead
+    println!("\n[3] Cross-Provider Join (5,000 x 1,000) & Planning/Verification Overhead:");
+    let memdb = Arc::new(MemDbProvider::new());
+    let orders_rows: Vec<Vec<Value>> = (0..5000i64)
+        .map(|i| vec![Value::Int(i), Value::Int(i % 1000), Value::Float((i % 50) as f64 * 10.0)])
+        .collect();
+    memdb.seed_table("orders", TableData::new(vec!["oid".into(), "uid".into(), "amt".into()], orders_rows));
+    let ds = Arc::new(DatasetProvider::new());
+    let users_rows: Vec<Vec<Value>> = (0..1000i64)
+        .map(|i| vec![Value::Int(i), Value::Text(format!("tier_{}", i % 4))])
+        .collect();
+    ds.register_dataset("profiles", TableData::new(vec!["id".into(), "tier".into()], users_rows));
+
+    let auth_hmac = Arc::new(TokenAuthority::new(DEMO_HMAC_SECRET.to_vec()));
+    let mut rt = UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth_hmac.clone());
+    rt.register_provider(memdb).unwrap();
+    rt.register_provider(ds).unwrap();
+    let tok = auth_hmac.issue_token(&Principal::new("b", "t", ["memdb:read", "ds:read"]), 300).unwrap();
+    let ack = rt.handshake(HandshakeRequest {
+        client_id: "b".into(),
+        supported_versions: vec!["0.1".into()],
+        auth_token: tok,
+        requested_codec: CodecKind::UbfV2,
+        session_id: None,
+    }).unwrap();
+    let join_script = r#"
+        o = read memdb.query(table="orders")
+        u = read ds.load(name="profiles")
+        j = join(o, u, on=(o.uid == u.id), kind="inner")
+        return j | group(by=[tier]) | agg(total=sum(amt), cnt=count())
+    "#;
+    let mut join_lats = Vec::with_capacity(15);
+    for _ in 0..15 {
+        let t = Instant::now();
+        let r = rt.execute(ExecuteRequest::new(&ack.session_id, join_script));
+        assert_eq!(r.status, ExecutionStatus::Completed);
+        join_lats.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (_, jp50, jp95, jp99) = percentiles_f64(&mut join_lats);
+    println!("  5k x 1k HashJoin+GroupAgg (15 iters): p50={:.2}ms p95={:.2}ms p99={:.2}ms", jp50, jp95, jp99);
+
+    let prog = parse_program(join_script).unwrap();
+    let reg_bench = CapabilityRegistry::new();
+    let mut plan_lats = Vec::with_capacity(200);
+    for _ in 0..200 {
+        let t = Instant::now();
+        let (opt_p, _) = optimise_program(&prog);
+        let _ = AuthorityProofVerifier::verify_transformation(&prog, &opt_p, None, &reg_bench).unwrap();
+        let _ = select_pareto_strategy(&opt_p, 5000, 0.25, 1024, false);
+        plan_lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, pp50, pp95, pp99) = percentiles_f64(&mut plan_lats);
+    println!("  Optimise+AuthorityProof+Pareto (200 iters): p50={:.1}us p95={:.1}us p99={:.1}us", pp50, pp95, pp99);
+
+    // 4. ExecutionMemory Reuse & Malformed/Malicious Request Rejection
+    println!("\n[4] ExecutionMemory Reuse Latency & Malformed/Adversarial Rejection Latency:");
+    let mut mem = ExecutionMemory::new();
+    let reg_mem = CapabilityRegistry::new();
+    let p_ro = Principal::new("b", "t", ["memdb:read"]);
+    mem.store_plan("j1", "t", "join", prog, BTreeMap::new(), &[], &reg_mem, BudgetSpec::default(), 1, 300).unwrap();
+    let mut mem_lats = Vec::with_capacity(200);
+    for _ in 0..200 {
+        let t = Instant::now();
+        let _ = mem.resolve_for_reuse("j1", &p_ro, &BTreeMap::new(), &reg_mem, 1).unwrap();
+        mem_lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, mp50, mp95, mp99) = percentiles_f64(&mut mem_lats);
+    println!("  ExecutionMemory resolve_for_reuse (200 iters): p50={:.1}us p95={:.1}us p99={:.1}us", mp50, mp95, mp99);
+
+    let bad_magic = b"BAD\x02\x00\x13\x00\x00\x00\x02\x07\x2a";
+    let bad_len = b"UEP\x02\x00\x13\x7f\xff\xff\xff\x07\x2a";
+    let mut mal_lats = Vec::with_capacity(500);
+    for i in 0..500 {
+        let frame: &[u8] = if i % 2 == 0 { bad_magic } else { bad_len };
+        let t = Instant::now();
+        assert!(decode_envelope(frame).is_err());
+        mal_lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, ml50, ml95, ml99) = percentiles_f64(&mut mal_lats);
+    println!("  Malformed/oversized wire rejection (500 iters): p50={:.2}us p95={:.2}us p99={:.2}us", ml50, ml95, ml99);
+
+    // 5. Sustained 500-Request Concurrent TCP Workload (Cold vs Reused Sockets)
+    println!("\n[5] Sustained 500-Request TCP Workload (Reused Conns vs Cold Conns):");
+    let memdb_s = Arc::new(MemDbProvider::new());
+    memdb_s.seed_table("users", TableData::new(vec!["id".into(), "country".into()], vec![vec![Value::Int(1), Value::Text("IN".into())]]));
+    let mut rt_s = UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth_hmac.clone());
+    rt_s.register_provider(memdb_s).unwrap();
+    let srv_s = RuntimeServer::bind("127.0.0.1:0", Arc::new(rt_s)).unwrap();
+    let s_addr = srv_s.addr().to_string();
+    let s_handle = srv_s.spawn();
+    let tok_s = auth_hmac.issue_token(&Principal::new("sust", "t", ["memdb:read"]), 300).unwrap();
+
+    let mut sust_lats = Vec::with_capacity(500);
+    let t_s = Instant::now();
+    let ws: Vec<_> = (0..5)
+        .map(|_| {
+            let a = s_addr.clone();
+            let tk = tok_s.clone();
+            thread::spawn(move || {
+                let mut cli = UepTcpClient::connect(&a, TransportConfig::default()).unwrap();
+                let ak = cli.handshake("sust", &tk, CodecKind::UbfV2).unwrap();
+                let mut out = Vec::with_capacity(100);
+                for _ in 0..100 {
+                    let t = Instant::now();
+                    let r = cli.execute(ExecuteRequest::new(&ak.session_id, r#"return read memdb.query(table="users") | count()"#)).unwrap();
+                    assert_eq!(r.value, Some(Value::Int(1)));
+                    out.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let _ = cli.close();
+                out
+            })
+        })
+        .collect();
+    for w in ws {
+        sust_lats.extend(w.join().unwrap());
+    }
+    let tot_s_ms = t_s.elapsed().as_secs_f64() * 1000.0;
+    let (_, sp50, sp95, sp99) = percentiles_f64(&mut sust_lats);
+    println!(
+        "  500 TCP requests / 5 sockets: total={:.2}ms ({:.0} req/s) | p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        tot_s_ms, 500.0 / (tot_s_ms / 1000.0), sp50, sp95, sp99
+    );
+
+    let mut cold_lats = Vec::with_capacity(20);
+    for _ in 0..20 {
+        let t = Instant::now();
+        let mut cli = UepTcpClient::connect(&s_addr, TransportConfig::default()).unwrap();
+        let ak = cli.handshake("cold", &tok_s, CodecKind::UbfV2).unwrap();
+        let _ = cli.execute(ExecuteRequest::new(&ak.session_id, r#"return read memdb.query(table="users") | count()"#)).unwrap();
+        let _ = cli.close();
+        cold_lats.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (_, cp50, cp95, cp99) = percentiles_f64(&mut cold_lats);
+    println!("  Cold TCP+Handshake+Query (20 iters): p50={:.2}ms p95={:.2}ms p99={:.2}ms", cp50, cp95, cp99);
+    s_handle.shutdown();
 }

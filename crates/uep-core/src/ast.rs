@@ -3,7 +3,7 @@
 use crate::error::Span;
 use crate::value::UepType;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Effect {
     Read,
     Write,

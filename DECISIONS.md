@@ -171,3 +171,66 @@ This document records the foundational architectural decisions for the **Univers
 - **Status:** Accepted
 - **Decision:** Specify the core protocol state machine and 10 safety invariants formally in TLA+ (`formal/UEPQuantumGuard.tla`) AND pair it with an automated, deterministic exhaustive finite-state & symbolic property verifier inside `crates/uep-core/tests/formal_invariants.rs` that runs in standard CI (`cargo test`) without requiring external proprietary provers.
 - **Rationale:** Ensures formal invariants are continuously machine-checked on every code change under explicitly documented cryptographic assumptions.
+
+---
+
+## ADR-016: Official TLA+ TLC Execution & Standardised PQ Transport Gate
+
+- **Status:** Accepted
+- **Context:** Phase 2 Addendum built a custom `QuantumHandshake` and checked invariants using a Rust finite-state verifier alongside `UEPQuantumGuard.tla`, leaving custom transport unreviewed by external cryptographers and leaving `proverif`/`tamarin-prover` unexecuted locally.
+- **Decision:**
+  1. Run the official TLA+ TLC model checker (`tla2tools.jar`) directly against `formal/UEPQuantumGuard.tla` and `formal/UEPQuantumGuard.cfg` (`Inv1`..`Inv11`).
+  2. Introduce `TransportSecurityMode` with `RequireStandardPqTls` as the production default (`CryptoPolicy::production_standard_tls_required()`), gating `ExperimentalCustomHandshake` behind explicit non-production opt-in.
+  3. Separate deterministic epoch `rekey()` (forward secrecy only) from KEM-refreshed `rekey_pcs()` (post-compromise security) across wire (`MSG_QUANTUM_PCS_REKEY`) and TCP transport, and persist write replay nonces (`UEPRPL01`), reference vaults (`UEPVLT01` + `SHA-384`), and RFC 6962 `MerkleAuditLog` consistency checkpoints atomically to survive crashes/restarts.
+- **Rejected Alternative:** Treating in-process Rust tests alone as formal model checking, or deploying custom cryptographic handshakes without external audit.
+
+---
+
+## ADR-017: Deterministic Semantic Core (`uep-core::semantic`) Without Auxiliary Router LLMs
+
+- **Status:** Accepted
+- **Context:** Tool-driven agents depend on memorizing provider-specific capability IDs, whereas heuristic router LLMs re-introduce latency, non-determinism, and prompt-injection exposure inside the control plane.
+- **Decision:** Represent high-level outcomes as `SemanticPlan` / `SemanticOp` (`Effect`, `SemanticCapabilityKind`, preconditions, postconditions, constraints) and compile them deterministically via `SemanticResolver` against scoped `CapabilityRegistry` metadata into canonical `Program` ASTs. If capability selection is ambiguous or involves a `Write`/destructive side effect without unambiguous unique match, return structured `ClarificationRequired` rather than guessing.
+- **Rationale:** Zero auxiliary LLM dependency, deterministic lowered execution, and fail-closed safety on mutating actions.
+
+---
+
+## ADR-018: Contract-Bound Adaptive Context (`uep-core::context_engine`)
+
+- **Status:** Accepted
+- **Context:** Returning raw datasets blows up LLM context windows, yet silently truncating fields degrades accuracy and hides missing information from model reasoning.
+- **Decision:** Route final values through `AdaptiveContextEngine` to produce explicit `ResultContract` metadata (`ExactComplete`, `ProjectedSubset`, `OffloadedReference`, `LossySummary`, `UnchangedFingerprint`), tracking `provenance`, `completeness`, `omitted_fields`, and `permitted_followups`, while refusing to drop `mandatory_fields` even under tight token budgets.
+- **Rejected Alternative:** Silent string truncation or returning opaque server-side IDs without schema/provenance/follow-up contracts.
+
+---
+
+## ADR-019: Authority-Preserving Query Optimisation & Proof Certificates (`uep-core::math_opt`)
+
+- **Status:** Accepted
+- **Context:** Cross-provider rewriting (CSE, predicate/limit pushdown, strategy selection) could accidentally expand scopes, turn a read into a write, weaken provenance, or drop mandatory outputs if left unchecked.
+- **Decision:** Formalize security/authority as hard constraints in `AuthorityProofVerifier::verify_transformation(original, optimised, policy)`: any transformation must satisfy capability subset inclusion, `Effect` monotonicity (`Write` cannot replace `Read`/`Pure`), reference scope preservation, budget non-expansion, and explicit non-empty output guarantees before issuing a compact `TransformationProofCertificate`. Rank compliant candidate plans on a 5-tuple Pareto frontier (`CostVector`: latency µs, model tokens, payload bytes, external requests, memory bytes).
+- **Rationale:** Separates untrusted algebraic rewriting from fail-closed mathematical verification (translation-validation / PCC pattern).
+
+---
+
+## ADR-020: Privilege-Free Execution Memory (`uep-core::exec_memory`)
+
+- **Status:** Accepted
+- **Context:** Re-parsing and re-planning identical recurring workflows wastes tokens and latency, but cached execution plans must never become ambient bearer capabilities across policy updates, capability upgrades, or tenant boundaries.
+- **Decision:** Cache validated, parameterised AST plans in tenant-isolated `ExecutionMemory` entries containing **zero** stored privileges. Every `resolve_for_reuse` call revalidates live caller principal scopes, live `cap_digest` hashes, minimum `policy_version`, entry TTL freshness, and static parameter types.
+
+---
+
+## ADR-021: Grammar Preservation & Optional External Constraint Experiments (`ADAPTIVE_LANGUAGE.md`)
+
+- **Status:** Accepted
+- **Context:** Pretrained LLMs are overwhelmingly biased toward JSON and JavaScript/Python syntax, causing small open models to emit trailing semicolons or omit `return` on UEP Language v0.1 without grammar-constrained decoding.
+- **Decision:** Keep the UEP Language v0.1 wire semantics unified and model-agnostic inside `crates/*` without adding model-specific syntax branches or mandatory LLM wrappers. Evaluate compact shorthand, Semantic Core IR, and external bounded syntax-repair/constrained-decoding inside the strictly isolated `eval-lab/` workspace.
+
+---
+
+## ADR-022: Third-Language Wire Interoperability (`clients/typescript`)
+
+- **Status:** Accepted
+- **Context:** Relying only on Rust and Python clients risks overfitting wire framing to two implementations.
+- **Decision:** Implement a third independent TypeScript client (`clients/typescript/uep_client.ts`) targeting Node.js using zero UEP Rust imports and verified against shared conformance fixtures (`conformance/vectors.json`) plus a live 5-process TCP cross-language session.

@@ -182,11 +182,24 @@ Every registered capability declares:
 
 ---
 
-## 12. UEP Quantum Guard Protocol Extensions (`v0.2-pq`)
+## 12. UEP Quantum Guard Protocol Extensions (`v0.2-pq` & Phase 3 Security Gate)
 
-See [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md), [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md), [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md), and [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) for normative specifications covering:
+See [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md), [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md), [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md), [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md), and [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md) for normative specifications covering:
 
-- **Wire Frames:** `MSG_QUANTUM_HELLO (0x18)`, `MSG_QUANTUM_SERVER_AUTH (0x19)`, `MSG_QUANTUM_CONFIRM (0x1A)`, `MSG_QUANTUM_REKEY (0x1B)`, and `MSG_SEALED_ENVELOPE (0x1C)` (`FLAG_ENCRYPTED = 0x10`).
-- **Mutual Quantum Handshake:** Establishes AES-256-GCM traffic keys via `ML-KEM-768/1024` (or `X25519 + ML-KEM-768`), mutually authenticated via `ML-DSA-65/87`, `SLH-DSA`, or dual hybrid signatures with strict `SecurityProfile` anti-downgrade negotiation and epoch/sequence nonces.
-- **Cryptographic Execution Authority (`ExecutionAuthority`):** Signed plan-digest-bound authorization enforced independently by runtime and providers.
-- **Encrypted References & Merkle Receipts:** Optional AES-256-GCM at-rest reference storage with snapshot commitments plus signed `ExecutionReceipt` records aggregated into `0x00`/`0x01` domain-tagged `SHA-384` Merkle trees.
+- **Wire Frames:** `MSG_QUANTUM_HELLO (0x18)`, `MSG_QUANTUM_SERVER_AUTH (0x19)`, `MSG_QUANTUM_CONFIRM (0x1A)`, `MSG_QUANTUM_REKEY (0x1B)`, `MSG_SEALED_ENVELOPE (0x1C)`, `MSG_PROVIDER_INVOKE_AUTH (0x1D)`, and `MSG_QUANTUM_PCS_REKEY (0x1E)` (`FLAG_ENCRYPTED = 0x10`).
+- **Transport Security Policy (`TransportSecurityMode`):** `RequireStandardPqTls` is the production default (`CryptoPolicy::production_standard_tls_required()`); `ExperimentalCustomHandshake` requires explicit non-production opt-in.
+- **Mutual Quantum Handshake & PCS:** Establishes AES-256-GCM traffic keys via `ML-KEM-768/1024` (or `X25519 + ML-KEM-768`), mutually authenticated via `ML-DSA-65/87`, `SLH-DSA`, or dual hybrid signatures with strict `SecurityProfile` anti-downgrade negotiation, epoch/sequence nonces, and separate KEM-refreshed post-compromise security ratcheting (`rekey_pcs`).
+- **Dual-Enforced Cryptographic Execution Authority (`ExecutionAuthority`):** Signed plan-digest-bound authorization enforced independently by runtime and remote providers (`ProviderServer::bind_secured`), surviving process restarts via persistent `PersistentReplayLog` (`UEPRPL01`).
+- **Encrypted Persistent References & RFC 6962 Receipts:** Durable `UEPVLT01` AES-256-GCM encrypted reference vault + signed `ExecutionReceipt` records aggregated into RFC 6962 `MTH` `SHA-384` Merkle audit logs with `MerkleConsistencyProof` checkpoints.
+
+---
+
+## 13. Phase 3 Intelligence, Optimisation & Recovery Subsystems
+
+See [SEMANTIC_CORE.md](SEMANTIC_CORE.md), [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md), [EXECUTION_MEMORY.md](EXECUTION_MEMORY.md), [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md), [AUTHORITY_PRESERVING_EXECUTION.md](AUTHORITY_PRESERVING_EXECUTION.md), and [EXECUTION_RECOVERY.md](EXECUTION_RECOVERY.md) for detailed specifications:
+
+- **Semantic Core (`uep-core::semantic`):** Outcome-based `SemanticPlan` IR compiled deterministically into UEP Language v0.1 ASTs without requiring auxiliary LLMs, failing closed (`ClarificationRequired`) on ambiguous or sensitive/write capabilities.
+- **Adaptive Context Engine (`uep-core::context_engine`):** Returns explicit `ResultContract` shapes (`ExactComplete`, `ProjectedSubset`, `OffloadedReference`, `LossySummary`, `UnchangedFingerprint`) preserving `mandatory_fields`, provenance, and permitted follow-up actions.
+- **Privilege-Free Execution Memory (`uep-core::exec_memory`):** Tenant-isolated parameterised plan cache requiring live revalidation of caller scopes, `cap_digest`, `policy_version`, TTL freshness, and parameter types on every reuse.
+- **Authority-Preserving Pareto Optimisation (`uep-core::math_opt`):** Hard security/authority monotonicity verifier (`AuthorityProofVerifier::verify_transformation` issuing `TransformationProofCertificate`) gating 5-tuple `CostVector` Pareto plan selection.
+- **Deterministic Execution Recovery (`uep-core::recovery`):** Typed recovery classification enabling read-only failover or reference reacquisition while refusing automatic retries for non-idempotent write failures (`RequireModelOrApproval`).

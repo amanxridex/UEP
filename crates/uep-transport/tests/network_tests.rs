@@ -345,9 +345,11 @@ fn test_quantum_guard_tcp_handshake_downgrade_and_rekey() {
     assert_eq!(resp.status, ExecutionStatus::Completed);
     assert_eq!(resp.value.unwrap().row_count(), 1);
 
-    // 4. Mid-session key rotation (forward secrecy epoch advance)
+    // 4. Mid-session key rotation + PCS fresh ML-KEM exchange
     assert_eq!(qclient.rekey_quantum().unwrap(), 1);
     assert_eq!(qclient.quantum_epoch(), Some(1));
+    assert_eq!(qclient.rekey_quantum_pcs().unwrap(), 2);
+    assert_eq!(qclient.quantum_epoch(), Some(2));
 
     let resp2 = qclient
         .execute(ExecuteRequest::new(
@@ -359,4 +361,142 @@ fn test_quantum_guard_tcp_handshake_downgrade_and_rekey() {
 
     let _ = qclient.close();
     srv_handle.shutdown();
+}
+
+#[test]
+fn test_provider_independent_cea_and_production_tls_gate() {
+    use std::collections::BTreeSet;
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::budget::BudgetSpec;
+    use uep_core::parser::parse_program;
+    use uep_core::quantum::{CryptoPolicy, IdentityKeyPair, SignatureScheme};
+    use uep_transport::{
+        invoke_remote_authorized, ProviderSecurityConfig, QuantumGuardServerConfig,
+    };
+
+    // 1. ProviderServer independently enforces signed ExecutionAuthority
+    let memdb = Arc::new(MemDbProvider::new());
+    memdb.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into()],
+            vec![vec![Value::Int(1), Value::Text("DE".into())]],
+        ),
+    );
+    let issuer = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let issuer_pk = issuer.public_key();
+    let sec_cfg = Arc::new(ProviderSecurityConfig::new(issuer_pk.clone(), 1));
+    let p_srv = ProviderServer::bind_secured("127.0.0.1:0", memdb, sec_cfg).unwrap();
+    let p_addr = p_srv.addr().to_string();
+    let p_handle = p_srv.spawn();
+
+    // Runtime attempting unsigned ProviderInvoke (proxy/runtime compromise simulation) fails!
+    let mut tx = TcpFrameTransport::connect(&p_addr, &TransportConfig::default()).unwrap();
+    let mut q_args = BTreeMap::new();
+    q_args.insert("table".into(), Value::Text("users".into()));
+    tx.send_envelope(
+        &WireEnvelope {
+            correlation_id: 1,
+            msg: WireMessage::ProviderInvoke {
+                cap_id: "memdb.query".into(),
+                args: q_args.clone(),
+                deadline_ms: 1000,
+                principal_id: "compromised_rt".into(),
+            },
+        },
+        CodecKind::UbfV2,
+    )
+    .unwrap();
+    match tx.recv_envelope().unwrap().unwrap().msg {
+        WireMessage::ProviderInvokeResult {
+            ok: false,
+            error: Some(e),
+            ..
+        } => assert_eq!(e.code, ErrorCode::Unauthenticated),
+        other => panic!("Expected Unauthenticated, got {:?}", other),
+    }
+
+    // Valid read-only ExecutionAuthority allows memdb.query directly on ProviderServer
+    let prog = parse_program(r#"return read memdb.query(table="users")"#).unwrap();
+    let ro_auth = ExecutionAuthority::issue(
+        AuthorityGrantSpec {
+            request_id: "req_prov_1".into(),
+            client_id: "alice".into(),
+            tenant_id: "t1".into(),
+            plan_digest: canonical_plan_digest(&prog),
+            authorized_providers: ["memdb"].iter().map(|s| s.to_string()).collect(),
+            permitted_capabilities: ["memdb.query"].iter().map(|s| s.to_string()).collect(),
+            allow_read: true,
+            allow_write: false,
+            data_scopes: ["memdb:read"].iter().map(|s| s.to_string()).collect(),
+            ref_scopes: BTreeSet::new(),
+            max_budget: BudgetSpec::default(),
+            requires_approval: false,
+            approved_by: None,
+            ttl_secs: 60,
+            policy_version: 1,
+        },
+        &issuer,
+    )
+    .unwrap();
+    let res = invoke_remote_authorized(
+        &p_addr,
+        &TransportConfig::default(),
+        "memdb.query",
+        q_args,
+        "alice",
+        "t1",
+        &ro_auth,
+    )
+    .unwrap();
+    assert_eq!(res.row_count(), 1);
+
+    // Same read-only authority attempting memdb.insert (Write) is blocked directly by ProviderServer!
+    let mut ins_args = BTreeMap::new();
+    ins_args.insert("table".into(), Value::Text("users".into()));
+    ins_args.insert(
+        "row".into(),
+        Value::Record(BTreeMap::from([(
+            "id".into(),
+            Value::Int(99),
+        )])),
+    );
+    let err_w = invoke_remote_authorized(
+        &p_addr,
+        &TransportConfig::default(),
+        "memdb.insert",
+        ins_args,
+        "alice",
+        "t1",
+        &ro_auth,
+    )
+    .unwrap_err();
+    assert_eq!(err_w.code, ErrorCode::PermissionDenied);
+    p_handle.shutdown();
+
+    // 2. RequireStandardPqTls disables unreviewed custom QuantumHandshake
+    let srv_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let cli_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let rt = Arc::new(UepRuntime::new(ReferencePolicy::quantum_protected()));
+    let prod_cfg = Arc::new(QuantumGuardServerConfig::new(
+        "prod-tls-gate",
+        srv_id,
+        CryptoPolicy::production_standard_tls_required(),
+    ));
+    let rt_srv = RuntimeServer::bind_with_quantum_guard("127.0.0.1:0", rt, prod_cfg).unwrap();
+    let rt_addr = rt_srv.addr().to_string();
+    let rt_handle = rt_srv.spawn();
+    let custom_err = UepTcpClient::connect_quantum(
+        &rt_addr,
+        "alice",
+        "t1",
+        &cli_id,
+        CryptoPolicy::pq_default(),
+        None,
+        TransportConfig::default(),
+    )
+    .err()
+    .expect("RequireStandardPqTls must reject unreviewed custom handshake");
+    assert_eq!(custom_err.code, ErrorCode::DowngradeRejected);
+    rt_handle.shutdown();
 }

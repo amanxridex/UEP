@@ -2,6 +2,7 @@
 //! revocable, snapshot-capable, lazy-evaluated persistent references.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -276,6 +277,7 @@ pub struct ReferenceManager {
     revoked_principals: RwLock<HashSet<String>>,
     snapshot_seq: AtomicU64,
     keyring: RwLock<RefKeyring>,
+    storage_path: Option<PathBuf>,
 }
 
 impl ReferenceManager {
@@ -288,12 +290,279 @@ impl ReferenceManager {
             revoked_principals: RwLock::new(HashSet::new()),
             snapshot_seq: AtomicU64::new(1),
             keyring: RwLock::new(keyring),
+            storage_path: None,
         }
     }
 
     pub fn new_encrypted(mut policy: ReferencePolicy) -> Self {
         policy.encrypt_at_rest = true;
         Self::new(policy)
+    }
+
+    /// Opens or initializes a durable encrypted reference store on disk (`refs_vault.bin`).
+    /// Survives process crashes/restarts while preserving AES-256-GCM ciphertext entries,
+    /// epoch master keys, snapshot commitments, and revoked ref/principal tombstones.
+    pub fn open_persistent(dir: impl AsRef<Path>, mut policy: ReferencePolicy) -> UepResult<Self> {
+        policy.encrypt_at_rest = true;
+        std::fs::create_dir_all(dir.as_ref()).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed creating ref vault dir: {}", e),
+            )
+        })?;
+        let vault_path = dir.as_ref().join("refs_vault.bin");
+        let rm = Self {
+            policy,
+            entries: RwLock::new(HashMap::new()),
+            revoked_refs: RwLock::new(HashSet::new()),
+            revoked_principals: RwLock::new(HashSet::new()),
+            snapshot_seq: AtomicU64::new(1),
+            keyring: RwLock::new(RefKeyring::new_random()?),
+            storage_path: Some(vault_path.clone()),
+        };
+        if vault_path.exists() {
+            rm.load_vault(&vault_path)?;
+        } else {
+            rm.persist_vault()?;
+        }
+        Ok(rm)
+    }
+
+    fn now_unix_secs() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+    }
+
+    fn persist_vault(&self) -> UepResult<()> {
+        let Some(ref path) = self.storage_path else {
+            return Ok(());
+        };
+        let now_inst = Instant::now();
+        let now_unix = Self::now_unix_secs();
+
+        let kr = self.keyring.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Reference keyring lock poisoned")
+        })?;
+        let rev_refs = self.revoked_refs.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Revoked refs lock poisoned")
+        })?;
+        let rev_princ = self.revoked_principals.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Revoked principals lock poisoned")
+        })?;
+        let entries = self.entries.read().map_err(|_| {
+            UepError::new(ErrorCode::ProviderError, "Entries lock poisoned")
+        })?;
+
+        let mut body = Vec::new();
+        body.extend_from_slice(b"UEPVLT01");
+        body.extend_from_slice(&kr.master_key);
+        body.extend_from_slice(&kr.key_epoch.to_be_bytes());
+        body.extend_from_slice(&kr.nonce_seq.to_be_bytes());
+        body.extend_from_slice(&self.snapshot_seq.load(Ordering::Relaxed).to_be_bytes());
+
+        body.extend_from_slice(&(rev_refs.len() as u32).to_be_bytes());
+        for r in rev_refs.iter() {
+            v_write_str(&mut body, r);
+        }
+        body.extend_from_slice(&(rev_princ.len() as u32).to_be_bytes());
+        for p in rev_princ.iter() {
+            v_write_str(&mut body, p);
+        }
+
+        let mut enc_entries = Vec::new();
+        for e in entries.values() {
+            if e.expires_at <= now_inst {
+                continue;
+            }
+            if let StoredContent::EncryptedMaterialized {
+                ciphertext,
+                nonce,
+                key_epoch,
+                commitment,
+            } = &e.content
+            {
+                enc_entries.push((e, ciphertext, *nonce, *key_epoch, *commitment));
+            }
+        }
+        body.extend_from_slice(&(enc_entries.len() as u32).to_be_bytes());
+        for (e, ct, nonce, epoch, comm) in enc_entries {
+            v_write_str(&mut body, &e.id);
+            v_write_str(&mut body, &e.owner_principal);
+            v_write_str(&mut body, &e.tenant);
+            v_write_str(&mut body, &e.session_id);
+            body.extend_from_slice(&(e.inherited_scopes.len() as u32).to_be_bytes());
+            for s in &e.inherited_scopes {
+                v_write_str(&mut body, s);
+            }
+            body.extend_from_slice(&(e.row_count as u64).to_be_bytes());
+            body.extend_from_slice(&(e.byte_size as u64).to_be_bytes());
+            body.push(match e.mutability {
+                RefMutability::Immutable => 0,
+                RefMutability::Mutable => 1,
+            });
+            let rem_secs = e.expires_at.saturating_duration_since(now_inst).as_secs();
+            let exp_unix = now_unix.saturating_add(rem_secs);
+            body.extend_from_slice(&exp_unix.to_be_bytes());
+            body.extend_from_slice(&e.provenance.created_at_ms.to_be_bytes());
+            body.extend_from_slice(&e.provenance.snapshot_seq.to_be_bytes());
+            body.extend_from_slice(&nonce);
+            body.extend_from_slice(&epoch.to_be_bytes());
+            body.extend_from_slice(&comm);
+            body.extend_from_slice(&(ct.len() as u32).to_be_bytes());
+            body.extend_from_slice(ct);
+        }
+
+        let mac = sha384_commit(b"UEP-REF-VAULT-v1", &[&body]);
+        body.extend_from_slice(&mac);
+
+        let tmp = path.with_extension("tmp");
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp).map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed creating temp ref vault: {}", e),
+                )
+            })?;
+            f.write_all(&body).and_then(|_| f.sync_all()).map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed syncing ref vault: {}", e),
+                )
+            })?;
+        }
+        std::fs::rename(&tmp, path).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed replacing ref vault: {}", e),
+            )
+        })
+    }
+
+    fn load_vault(&self, path: &Path) -> UepResult<()> {
+        let raw = std::fs::read(path).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed reading ref vault: {}", e),
+            )
+        })?;
+        if raw.len() < 8 + 32 + 4 + 8 + 8 + 48 || &raw[0..8] != b"UEPVLT01" {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Invalid persisted reference vault header",
+            ));
+        }
+        let payload_end = raw.len() - 48;
+        let mac = sha384_commit(b"UEP-REF-VAULT-v1", &[&raw[..payload_end]]);
+        if !constant_time_eq(&mac, &raw[payload_end..]) {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "Persisted reference vault integrity verification failed",
+            ));
+        }
+        let d = &raw[..payload_end];
+        let mut p = 8usize;
+        let mut master = [0u8; 32];
+        master.copy_from_slice(v_read_bytes(d, &mut p, 32)?);
+        let key_epoch = v_read_u32(d, &mut p)?;
+        let nonce_seq = v_read_u64(d, &mut p)?;
+        let snap_seq = v_read_u64(d, &mut p)?;
+
+        let n_rr = v_read_u32(d, &mut p)? as usize;
+        let mut rr = HashSet::with_capacity(n_rr);
+        for _ in 0..n_rr {
+            rr.insert(v_read_str(d, &mut p)?);
+        }
+        let n_rp = v_read_u32(d, &mut p)? as usize;
+        let mut rp = HashSet::with_capacity(n_rp);
+        for _ in 0..n_rp {
+            rp.insert(v_read_str(d, &mut p)?);
+        }
+
+        let n_ent = v_read_u32(d, &mut p)? as usize;
+        let now_unix = Self::now_unix_secs();
+        let now_inst = Instant::now();
+        let mut loaded = HashMap::new();
+        for _ in 0..n_ent {
+            let id = v_read_str(d, &mut p)?;
+            let owner_principal = v_read_str(d, &mut p)?;
+            let tenant = v_read_str(d, &mut p)?;
+            let session_id = v_read_str(d, &mut p)?;
+            let sc_n = v_read_u32(d, &mut p)? as usize;
+            let mut inherited_scopes = Vec::with_capacity(sc_n);
+            for _ in 0..sc_n {
+                inherited_scopes.push(v_read_str(d, &mut p)?);
+            }
+            let row_count = v_read_u64(d, &mut p)? as usize;
+            let byte_size = v_read_u64(d, &mut p)? as usize;
+            let mutability = if v_read_bytes(d, &mut p, 1)?[0] == 1 {
+                RefMutability::Mutable
+            } else {
+                RefMutability::Immutable
+            };
+            let exp_unix = v_read_u64(d, &mut p)?;
+            let created_at_ms = v_read_u64(d, &mut p)?;
+            let snapshot_seq = v_read_u64(d, &mut p)?;
+            let mut nonce = [0u8; 12];
+            nonce.copy_from_slice(v_read_bytes(d, &mut p, 12)?);
+            let epoch = v_read_u32(d, &mut p)?;
+            let mut commitment = [0u8; 48];
+            commitment.copy_from_slice(v_read_bytes(d, &mut p, 48)?);
+            let ct_len = v_read_u32(d, &mut p)? as usize;
+            let ciphertext = v_read_bytes(d, &mut p, ct_len)?.to_vec();
+
+            if exp_unix > now_unix && !rr.contains(&id) && !rp.contains(&owner_principal) {
+                loaded.insert(
+                    id.clone(),
+                    StoredRef {
+                        id,
+                        owner_principal,
+                        tenant,
+                        session_id,
+                        inherited_scopes,
+                        inner_type: UepType::Table,
+                        row_count,
+                        byte_size,
+                        mutability,
+                        provenance: RefProvenance {
+                            source_capabilities: Vec::new(),
+                            parent_refs: Vec::new(),
+                            transforms_applied: Vec::new(),
+                            created_at_ms,
+                            snapshot_seq,
+                            snapshot_commitment: Some(commitment),
+                        },
+                        content: StoredContent::EncryptedMaterialized {
+                            ciphertext,
+                            nonce,
+                            key_epoch: epoch,
+                            commitment,
+                        },
+                        expires_at: now_inst + Duration::from_secs(exp_unix - now_unix),
+                        last_accessed: now_inst,
+                    },
+                );
+            }
+        }
+
+        if let Ok(mut kr) = self.keyring.write() {
+            kr.master_key = master;
+            kr.key_epoch = key_epoch;
+            kr.nonce_seq = nonce_seq;
+        }
+        self.snapshot_seq.store(snap_seq, Ordering::Relaxed);
+        if let Ok(mut g) = self.revoked_refs.write() {
+            *g = rr;
+        }
+        if let Ok(mut g) = self.revoked_principals.write() {
+            *g = rp;
+        }
+        if let Ok(mut g) = self.entries.write() {
+            *g = loaded;
+        }
+        Ok(())
     }
 
     fn next_opaque_id(&self) -> UepResult<String> {
@@ -428,6 +697,8 @@ impl ReferenceManager {
         };
         let handle = entry.to_handle(now);
         guard.insert(id, entry);
+        drop(guard);
+        self.persist_vault()?;
         Ok(handle)
     }
 
@@ -513,6 +784,8 @@ impl ReferenceManager {
         };
         let handle = entry.to_handle(now);
         guard.insert(id, entry);
+        drop(guard);
+        self.persist_vault()?;
         Ok(handle)
     }
 
@@ -1009,6 +1282,9 @@ impl ReferenceManager {
                 };
             }
         }
+        drop(kr);
+        drop(guard);
+        self.persist_vault()?;
         Ok(next_epoch)
     }
 
@@ -1020,6 +1296,7 @@ impl ReferenceManager {
         if let Ok(mut guard) = self.entries.write() {
             guard.remove(ref_id);
         }
+        let _ = self.persist_vault();
     }
 
     /// Revokes all references for a principal immediately.
@@ -1027,13 +1304,15 @@ impl ReferenceManager {
         if let Ok(mut rev) = self.revoked_principals.write() {
             rev.insert(principal_id.to_string());
         }
-        if let Ok(mut guard) = self.entries.write() {
+        let removed = if let Ok(mut guard) = self.entries.write() {
             let before = guard.len();
             guard.retain(|_, v| v.owner_principal != principal_id);
             before - guard.len()
         } else {
             0
-        }
+        };
+        let _ = self.persist_vault();
+        removed
     }
 
     fn check_not_revoked(&self, principal_id: &str, ref_id: Option<&str>) -> UepResult<()> {
@@ -1084,6 +1363,8 @@ impl ReferenceManager {
         }
         PermissionEngine::check_all_scopes(principal, &entry.inherited_scopes)?;
         guard.remove(ref_id);
+        drop(guard);
+        self.persist_vault()?;
         Ok(true)
     }
 
@@ -1176,4 +1457,43 @@ fn fuse_pipe_ops(ops: Vec<PipeOp>) -> Vec<PipeOp> {
         }
     }
     out
+}
+
+fn v_write_str(out: &mut Vec<u8>, s: &str) {
+    out.extend_from_slice(&(s.len() as u32).to_be_bytes());
+    out.extend_from_slice(s.as_bytes());
+}
+
+fn v_read_u32(d: &[u8], pos: &mut usize) -> UepResult<u32> {
+    if *pos + 4 > d.len() {
+        return Err(UepError::new(ErrorCode::MalformedFrame, "EOF in ref vault"));
+    }
+    let v = u32::from_be_bytes(d[*pos..*pos + 4].try_into().unwrap());
+    *pos += 4;
+    Ok(v)
+}
+
+fn v_read_u64(d: &[u8], pos: &mut usize) -> UepResult<u64> {
+    if *pos + 8 > d.len() {
+        return Err(UepError::new(ErrorCode::MalformedFrame, "EOF in ref vault"));
+    }
+    let v = u64::from_be_bytes(d[*pos..*pos + 8].try_into().unwrap());
+    *pos += 8;
+    Ok(v)
+}
+
+fn v_read_bytes<'a>(d: &'a [u8], pos: &mut usize, len: usize) -> UepResult<&'a [u8]> {
+    if *pos + len > d.len() {
+        return Err(UepError::new(ErrorCode::MalformedFrame, "Truncated ref vault"));
+    }
+    let s = &d[*pos..*pos + len];
+    *pos += len;
+    Ok(s)
+}
+
+fn v_read_str(d: &[u8], pos: &mut usize) -> UepResult<String> {
+    let n = v_read_u32(d, pos)? as usize;
+    let b = v_read_bytes(d, pos, n)?;
+    String::from_utf8(b.to_vec())
+        .map_err(|_| UepError::new(ErrorCode::MalformedFrame, "Invalid UTF-8 in ref vault"))
 }

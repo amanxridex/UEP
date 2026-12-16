@@ -57,6 +57,8 @@ pub const MSG_QUANTUM_SERVER_AUTH: u8 = 0x19;
 pub const MSG_QUANTUM_CONFIRM: u8 = 0x1A;
 pub const MSG_QUANTUM_REKEY: u8 = 0x1B;
 pub const MSG_SEALED_ENVELOPE: u8 = 0x1C;
+pub const MSG_PROVIDER_INVOKE_AUTH: u8 = 0x1D;
+pub const MSG_QUANTUM_PCS_REKEY: u8 = 0x1E;
 pub const MSG_ERROR: u8 = 0xFF;
 
 // Value tags in UBFv2
@@ -187,6 +189,14 @@ pub enum WireMessage {
         deadline_ms: u64,
         principal_id: String,
     },
+    ProviderInvokeAuthorized {
+        cap_id: String,
+        args: BTreeMap<String, Value>,
+        deadline_ms: u64,
+        principal_id: String,
+        tenant_id: String,
+        authority_bytes: Vec<u8>,
+    },
     ProviderInvokeResult {
         ok: bool,
         value: Option<Value>,
@@ -235,6 +245,11 @@ pub enum WireMessage {
     QuantumRekey {
         next_epoch: u32,
     },
+    QuantumPcsRekey {
+        next_epoch: u32,
+        kem_scheme: u8,
+        kem_payload: Vec<u8>,
+    },
     Error {
         error: UepError,
     },
@@ -255,6 +270,7 @@ impl WireMessage {
             Self::ExecuteResponse { .. } => MSG_EXECUTE_RESP,
             Self::StreamChunk { .. } => MSG_STREAM_CHUNK,
             Self::ProviderInvoke { .. } => MSG_PROVIDER_INVOKE,
+            Self::ProviderInvokeAuthorized { .. } => MSG_PROVIDER_INVOKE_AUTH,
             Self::ProviderInvokeResult { .. } => MSG_PROVIDER_INVOKE_RESULT,
             Self::StatusRequest { .. } => MSG_STATUS_REQ,
             Self::CancelRequest { .. } => MSG_CANCEL_REQ,
@@ -270,6 +286,7 @@ impl WireMessage {
             Self::QuantumServerAuth(_) => MSG_QUANTUM_SERVER_AUTH,
             Self::QuantumClientConfirm(_) => MSG_QUANTUM_CONFIRM,
             Self::QuantumRekey { .. } => MSG_QUANTUM_REKEY,
+            Self::QuantumPcsRekey { .. } => MSG_QUANTUM_PCS_REKEY,
             Self::Error { .. } => MSG_ERROR,
         }
     }
@@ -1204,6 +1221,26 @@ fn encode_body_v2(env: &WireEnvelope) -> UepResult<Vec<u8>> {
             write_varuint(&mut out, *deadline_ms);
             write_vstr(&mut out, principal_id);
         }
+        WireMessage::ProviderInvokeAuthorized {
+            cap_id,
+            args,
+            deadline_ms,
+            principal_id,
+            tenant_id,
+            authority_bytes,
+        } => {
+            write_vstr(&mut out, cap_id);
+            write_varuint(&mut out, args.len() as u64);
+            for (k, v) in args {
+                write_vstr(&mut out, k);
+                encode_value_v2(&mut out, v);
+            }
+            write_varuint(&mut out, *deadline_ms);
+            write_vstr(&mut out, principal_id);
+            write_vstr(&mut out, tenant_id);
+            write_varuint(&mut out, authority_bytes.len() as u64);
+            out.extend_from_slice(authority_bytes);
+        }
         WireMessage::ProviderInvokeResult { ok, value, error } => {
             out.push(u8::from(*ok));
             match value {
@@ -1270,6 +1307,16 @@ fn encode_body_v2(env: &WireEnvelope) -> UepResult<Vec<u8>> {
         }
         WireMessage::QuantumRekey { next_epoch } => {
             write_varuint(&mut out, *next_epoch as u64);
+        }
+        WireMessage::QuantumPcsRekey {
+            next_epoch,
+            kem_scheme,
+            kem_payload,
+        } => {
+            write_varuint(&mut out, *next_epoch as u64);
+            out.push(*kem_scheme);
+            write_varuint(&mut out, kem_payload.len() as u64);
+            out.extend_from_slice(kem_payload);
         }
         WireMessage::Error { error } => {
             write_vstr(&mut out, error.code.as_str());
@@ -1556,6 +1603,29 @@ fn decode_body_v2(msg_type: u8, payload: &[u8]) -> UepResult<WireEnvelope> {
                 principal_id,
             }
         }
+        MSG_PROVIDER_INVOKE_AUTH => {
+            let cap_id = cur.read_vstr()?;
+            let alen = cur.read_checked_count(2)?;
+            let mut args = BTreeMap::new();
+            for _ in 0..alen {
+                let k = cur.read_vstr()?;
+                let v = decode_value_v2(&mut cur, 0)?;
+                args.insert(k, v);
+            }
+            let deadline_ms = cur.read_varuint()?;
+            let principal_id = cur.read_vstr()?;
+            let tenant_id = cur.read_vstr()?;
+            let auth_len = cur.read_checked_count(1)?;
+            let authority_bytes = cur.read_bytes(auth_len)?.to_vec();
+            WireMessage::ProviderInvokeAuthorized {
+                cap_id,
+                args,
+                deadline_ms,
+                principal_id,
+                tenant_id,
+                authority_bytes,
+            }
+        }
         MSG_PROVIDER_INVOKE_RESULT => {
             let ok = cur.read_u8()? != 0;
             let value = if cur.read_u8()? != 0 {
@@ -1630,6 +1700,16 @@ fn decode_body_v2(msg_type: u8, payload: &[u8]) -> UepResult<WireEnvelope> {
         MSG_QUANTUM_REKEY => WireMessage::QuantumRekey {
             next_epoch: cur.read_varuint()? as u32,
         },
+        MSG_QUANTUM_PCS_REKEY => {
+            let next_epoch = cur.read_varuint()? as u32;
+            let kem_scheme = cur.read_u8()?;
+            let n = cur.read_checked_count(1)?;
+            WireMessage::QuantumPcsRekey {
+                next_epoch,
+                kem_scheme,
+                kem_payload: cur.read_bytes(n)?.to_vec(),
+            }
+        }
         MSG_ERROR => {
             let code = parse_error_code(&cur.read_vstr()?);
             let message = cur.read_vstr()?;
@@ -2041,4 +2121,16 @@ fn encode_cbor_item(out: &mut Vec<u8>, val: &Value) {
             }
         }
     }
+}
+
+/// Compresses any byte buffer with exact `Compression::fast()` used by UBFv2
+/// for fair compressed JSON/CBOR vs UBFv2 comparisons.
+pub fn zlib_fast_len(bytes: &[u8]) -> usize {
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
+    if enc.write_all(bytes).is_ok() {
+        if let Ok(done) = enc.finish() {
+            return done.len();
+        }
+    }
+    bytes.len()
 }

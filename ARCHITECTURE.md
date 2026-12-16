@@ -54,26 +54,33 @@ UEP/
 │   ├── uep-core/               # Protocol types, compiler, planner, runtime, codecs
 │   │   └── src/
 │   │       ├── lib.rs
+│   │       ├── ast.rs          # Strongly-typed AST nodes (with Ord on Effect for verification)
+│   │       ├── authority.rs    # Cryptographic Execution Authority binding AST SHA-384 plan digests
+│   │       ├── budget.rs       # Atomic BudgetController (ops, ms, rows, bytes, tokens)
+│   │       ├── capability.rs   # Native Provider trait, Indexed CapabilityRegistry, Deltas
+│   │       ├── codec.rs        # Legacy/diagnostic text+JSON wire helpers
+│   │       ├── context_engine.rs # Phase 3 AdaptiveContextEngine & ResultContract negotiation
 │   │       ├── error.rs        # Structured UEP-E* error system
-│   │       ├── value.rs        # Typed runtime values (Scalar, Record, Table, Ref)
-│   │       ├── codec.rs        # Wire codecs: UCTF (text), UBF (binary TLV), JSON compare
+│   │       ├── exec_memory.rs  # Phase 3 Privilege-free ExecutionMemory plan cache & revalidation
+│   │       ├── experimental_privacy.rs # Isolated Research Track B (SHAKE256 commitments + DP)
+│   │       ├── lexer.rs        # Bounded Tokenizer with source spans
+│   │       ├── math_opt.rs     # Phase 3 5-tuple Pareto CostVector & AuthorityProofVerifier
+│   │       ├── optimiser.rs    # Phase 2 AST Optimiser (fusion, pushdown, read CSE)
+│   │       ├── parser.rs       # Bounded Recursive-descent parser
+│   │       ├── planner.rs      # Execution Graph (DAG) builder & ready-queue scheduler
 │   │       ├── protocol.rs     # Request/Response envelopes, Discovery, Auth, Budgets
-│   │       ├── lexer.rs        # Tokenizer with source spans
-│   │       ├── ast.rs          # Strongly-typed AST nodes
-│   │       ├── parser.rs       # Recursive-descent parser
+│   │       ├── quantum.rs      # UEP Quantum Guard + TransportSecurityMode + PCS Rekey + Replay WAL
+│   │       ├── receipts.rs     # Signed ExecutionReceipt + RFC 6962 MerkleAuditLog & ConsistencyProof
+│   │       ├── recovery.rs     # Phase 3 Deterministic ExecutionRecoveryPlanner
+│   │       ├── refs.rs         # ReferenceManager (encrypted persistent UEPVLT01 vault, lazy plans, scans)
+│   │       ├── runtime.rs      # Top-level UepRuntime orchestrator, Quantum Guard verifier & executor
+│   │       ├── security.rs     # Principal identity, scopes, PermissionEngine, HMAC TokenAuthority
+│   │       ├── semantic.rs     # Phase 3 Deterministic Semantic Core & SemanticResolver
+│   │       ├── transforms.rs   # Deterministic pipe/join/compare engine
 │   │       ├── types.rs        # Static type checker & inference
 │   │       ├── validator.rs    # Effect (read/write), budget, & graph safety validator
-│   │       ├── capability.rs   # Native Provider trait, Capability schema, Registry
-│   │       ├── planner.rs      # Execution Graph (DAG) builder & wave scheduler
-│   │       ├── security.rs     # Principal identity, scopes, PermissionEngine
-│   │       ├── budget.rs       # Atomic BudgetController (ops, ms, rows, bytes, tokens)
-│   │       ├── refs.rs         # Secure ReferenceManager (AES-256-GCM optional, TTL, owner, scope taint, LRU)
-│   │       ├── quantum.rs      # UEP Quantum Guard: PQ agility, ML-KEM/ML-DSA/SLH-DSA, AEAD & Handshake
-│   │       ├── authority.rs    # Cryptographic Execution Authority binding AST SHA-384 plan digests
-│   │       ├── receipts.rs     # Signed ExecutionReceipt attestations & SHA-384 MerkleAuditLog
-│   │       ├── experimental_privacy.rs # Isolated Research Track B (SHAKE256 commitments + DP)
-│   │       ├── transforms.rs   # Deterministic pipe/join/compare engine
-│   │       └── runtime.rs      # Top-level UepRuntime orchestrator, Quantum Guard verifier & executor
+│   │       ├── value.rs        # Typed runtime values (Scalar, Record, Table, Ref)
+│   │       └── wire.rs         # Adaptive UEP\x02 / UBFv2 columnar binary TLV + Zlib + PQ frames
 │   ├── uep-transport/          # Framed TCP/IPC network transport + Quantum Guard TCP sessions
 │   │   └── src/
 │   │       └── lib.rs
@@ -84,11 +91,15 @@ UEP/
 │   │       ├── fs.rs           # Sandboxed local directory provider
 │   │       ├── dataset.rs      # Structured dataset provider
 │   │       └── math.rs         # Mathematical & statistical aggregation provider
-│   └── uep-cli/                # CLI demonstration & reproducible benchmark runner (`bench`, `bench-p2`, `bench-pqc`)
-│       └── src/
-│           └── main.rs
+│   ├── uep-cli/                # CLI demonstration, server binaries & benchmarks (`bench`, `bench-p2`, `bench-pqc`, `bench-p3`)
+│   │       └── src/
+│   │           └── main.rs
+├── clients/
+│   ├── python/                 # Independent stdlib Python 3 UEP TCP client & conformance tests
+│   └── typescript/             # Independent Node.js TypeScript UEP TCP client & conformance tests
+├── eval-lab/                   # Strictly isolated AI tokenizer & local LLM evaluation laboratory
 ├── formal/
-│   ├── UEPQuantumGuard.tla     # TLA+ specification of the 10 mandatory safety invariants
+│   ├── UEPQuantumGuard.tla     # TLA+ specification checked by official TLC (`Inv1`..`Inv11`)
 │   └── UEPQuantumGuard.cfg
 └── tests / examples / docs
 ```
@@ -127,7 +138,7 @@ UEP/
 3. Subsequent requests pass the `RefHandle` into `| filter(...)`, `| agg(...)`, `join(...)`, `compare(...)`, or `drop(...)`.
 4. `ReferenceManager` validates `principal_id`, `expires_at`, and `inherited_scopes` on every access.
 
-### Step 5: Result Encoding & Verifiable Receipts
-1. Final return values are bounded by `budget.rows`, `budget.bytes`, and `budget.tokens`.
+### Step 5: Result Encoding, Adaptive Context & Verifiable Receipts
+1. Final return values are bounded by `budget.rows`, `budget.bytes`, and `budget.tokens`, and shaped by `AdaptiveContextEngine` (`context_engine.rs`) into explicit `ResultContract` representations (`ExactComplete`, `ProjectedSubset`, `OffloadedReference`, `LossySummary`, `UnchangedFingerprint`) preserving `mandatory_fields` and provenance.
 2. `ResultEncoder` formats the response envelope into UCTF (compact text), UBFv2 (columnar binary TLV), or diagnostic JSON, attaching execution metrics (`ops_executed`, `waves`, `elapsed_ms`, `bytes_out`, `approx_tokens`).
-3. Under Quantum Guard execution (`execute_with_quantum_guard`), `UepRuntime` verifies the signed `ExecutionAuthority` AST digest prior to execution, signs an `ExecutionReceipt`, and appends it to the domain-tagged `SHA-384` `MerkleAuditLog`.
+3. Under Quantum Guard execution (`execute_with_quantum_guard`), `UepRuntime` verifies the signed `ExecutionAuthority` AST digest (and any `TransformationProofCertificate`), enforces provider-side `MSG_PROVIDER_INVOKE_AUTH`, signs an `ExecutionReceipt`, and appends it to the RFC 6962 `SHA-384` `MerkleAuditLog` with persistent consistency checkpoints.

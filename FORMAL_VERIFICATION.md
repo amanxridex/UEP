@@ -6,13 +6,13 @@ UEP Quantum Guard treats authorization boundaries, tenant isolation, downgrade p
 
 ---
 
-## 1. Tooling Selection Rationale
+## 1. Tooling Selection Rationale & Verification Runs
 
-| Tool / Technology | Suitability for UEP | Status in Repository |
+| Tool / Technology | Suitability for UEP | Status & Measured Results |
 | :--- | :--- | :--- |
-| **TLA+ / TLC** | Ideal for state machines, handshake negotiation, capability monotonicity, revocation, replay caches, and concurrent interleavings | Formal module authored in [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) (`tla2tools.jar` not pre-installed on host) |
-| **Exhaustive Rust BFS State-Space Verifier** | Directly checks all reachable protocol states in CI without external prover binaries, AND cross-verifies every abstract transition against live `uep-core` runtime functions | Implemented and executed in [crates/uep-core/tests/formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs) |
-| **ProVerif / Tamarin** | Symbolic Dolev-Yao trace equivalence for key exchange secrecy | Future Phase 3 verification target for expanded multi-party delegation |
+| **TLA+ / Official `tlc2.TLC`** | Ideal for state machines, handshake negotiation, capability monotonicity, revocation, replay caches, and concurrent interleavings | **Executed (`TLC2 Version 2026.12.16.022133`, 6 cores):** checked [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) with [formal/UEPQuantumGuard.cfg](formal/UEPQuantumGuard.cfg) (`76,874,753` states generated, `2,653,056` distinct states, depth `15`, `0` left on queue, `0` counterexamples across `TypeOK` and `Inv1`–`Inv11`). |
+| **Exhaustive Rust BFS State-Space Verifier** | Separate CI executable checking an abstract transition graph and cross-verifying concrete `uep-core` runtime functions (NOT a substitute for TLC) | Implemented and executed on every `cargo test` run in [crates/uep-core/tests/formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs). |
+| **ProVerif / Tamarin** | Symbolic Dolev-Yao trace equivalence for key exchange secrecy | **Not run on host** (`proverif` and `tamarin-prover` not installed); documented as unresolved symbolic proof gate in [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md). |
 | **Kani / Lean / Rocq** | Bit-level Rust verification & mechanized math proofs | Complements unit/fuzz suites; not required for high-level state invariants |
 
 ---

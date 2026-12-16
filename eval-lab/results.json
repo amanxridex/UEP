@@ -1,0 +1,301 @@
+{
+  "total_tasks": 108,
+  "dev_tasks": 33,
+  "held_out_tasks": 75,
+  "ground_truth_verified": 108,
+  "ground_truth_mismatches": [],
+  "tokenizer_measurements": {
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+      "held_out_tasks": 75,
+      "catalog_prompt_tokens": {
+        "mcp": 429,
+        "codemode": 40,
+        "uep_sigs": 64
+      },
+      "mean_output_tokens": {
+        "mcp": 50.36,
+        "codemode": 26.23,
+        "uep_v01": 27.91,
+        "uep_compact": 24.77,
+        "semantic_ir": 25.91
+      },
+      "mean_total_context_tokens_cold": {
+        "mcp": 497.03,
+        "codemode": 83.89,
+        "uep_v01": 109.57,
+        "uep_compact": 106.44,
+        "semantic_ir": 43.57
+      }
+    },
+    "HuggingFaceTB/SmolLM2-135M-Instruct": {
+      "held_out_tasks": 75,
+      "catalog_prompt_tokens": {
+        "mcp": 446,
+        "codemode": 51,
+        "uep_sigs": 87
+      },
+      "mean_output_tokens": {
+        "mcp": 52.47,
+        "codemode": 31.93,
+        "uep_v01": 33.0,
+        "uep_compact": 30.15,
+        "semantic_ir": 29.36
+      },
+      "mean_total_context_tokens_cold": {
+        "mcp": 517.21,
+        "codemode": 101.68,
+        "uep_v01": 138.75,
+        "uep_compact": 135.89,
+        "semantic_ir": 48.11
+      }
+    }
+  },
+  "live_model_evals": [
+    {
+      "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "device": "cpu",
+      "evaluated_held_out_tasks": 10,
+      "first_attempt_valid_count": 6,
+      "first_attempt_valid_pct": 60.0,
+      "after_deterministic_syntax_repair_count": 6,
+      "after_deterministic_syntax_repair_pct": 60.0,
+      "mean_output_tokens": 64.0,
+      "mean_generation_ms": 6457.2,
+      "cases": [
+        {
+          "id": "simple_query_03",
+          "category": "simple_query",
+          "generated_tokens": 64,
+          "gen_ms": 6812.9,
+          "exec_ms": 22.2,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"Japan\") | limit(8)",
+          "error_snippet": ""
+        },
+        {
+          "id": "simple_query_04",
+          "category": "simple_query",
+          "generated_tokens": 64,
+          "gen_ms": 6615.9,
+          "exec_ms": 51.8,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"Brazil\") | limit(9)",
+          "error_snippet": ""
+        },
+        {
+          "id": "large_dataset_03",
+          "category": "large_dataset",
+          "generated_tokens": 64,
+          "gen_ms": 9312.7,
+          "exec_ms": 32.7,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(25)",
+          "error_snippet": ""
+        },
+        {
+          "id": "large_dataset_04",
+          "category": "large_dataset",
+          "generated_tokens": 64,
+          "gen_ms": 8591.0,
+          "exec_ms": 29.4,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(30)",
+          "error_snippet": ""
+        },
+        {
+          "id": "aggregation_03",
+          "category": "aggregation",
+          "generated_tokens": 64,
+          "gen_ms": 5757.8,
+          "exec_ms": 24.8,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "n = read memdb.query(table=\"users\") | filter(country == \"Japan\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
+          "error_snippet": ""
+        },
+        {
+          "id": "aggregation_04",
+          "category": "aggregation",
+          "generated_tokens": 64,
+          "gen_ms": 5787.9,
+          "exec_ms": 23.0,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "n = read memdb.query(table=\"users\") | filter(country == \"Brazil\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
+          "error_snippet": ""
+        },
+        {
+          "id": "persistent_ref_03",
+          "category": "persistent_ref",
+          "generated_tokens": 64,
+          "gen_ms": 5163.8,
+          "exec_ms": 24.8,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return read memdb.query(table=\"events\") | filter(country == \"India\") | limit(150)",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E500 Table 'events' does not exist"
+        },
+        {
+          "id": "persistent_ref_04",
+          "category": "persistent_ref",
+          "generated_tokens": 64,
+          "gen_ms": 5768.3,
+          "exec_ms": 24.6,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return read memdb.query(table=\"events\") | filter(country == \"India\") | limit(10)",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E500 Table 'events' does not exist"
+        },
+        {
+          "id": "multi_provider_03",
+          "category": "multi_provider",
+          "generated_tokens": 64,
+          "gen_ms": 5347.2,
+          "exec_ms": 19.6,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\") | group(by=[region]) | count()\nif u >= 2 { return \"large\" } else { return \"small\" }",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=3 waves=2 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'region' in group()"
+        },
+        {
+          "id": "multi_provider_04",
+          "category": "multi_provider",
+          "generated_tokens": 64,
+          "gen_ms": 5414.3,
+          "exec_ms": 22.8,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\") | group(by=[region]) | count()\nif u >= 2 { return \"large\" } else { return \"small\" }",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=3 waves=2 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'region' in group()"
+        }
+      ]
+    },
+    {
+      "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+      "device": "cpu",
+      "evaluated_held_out_tasks": 10,
+      "first_attempt_valid_count": 4,
+      "first_attempt_valid_pct": 40.0,
+      "after_deterministic_syntax_repair_count": 4,
+      "after_deterministic_syntax_repair_pct": 40.0,
+      "mean_output_tokens": 64.0,
+      "mean_generation_ms": 15254.2,
+      "cases": [
+        {
+          "id": "simple_query_03",
+          "category": "simple_query",
+          "generated_tokens": 64,
+          "gen_ms": 13523.0,
+          "exec_ms": 294.4,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"Japan\") | limit(8)",
+          "error_snippet": ""
+        },
+        {
+          "id": "simple_query_04",
+          "category": "simple_query",
+          "generated_tokens": 64,
+          "gen_ms": 11933.8,
+          "exec_ms": 18.2,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return read memdb.query(table=\"users\") | filter(country == \"Brazil\", plan == \"pro\") | limit(9)",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected ')', found Comma"
+        },
+        {
+          "id": "large_dataset_03",
+          "category": "large_dataset",
+          "generated_tokens": 64,
+          "gen_ms": 12034.4,
+          "exec_ms": 30.2,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(25)",
+          "error_snippet": ""
+        },
+        {
+          "id": "large_dataset_04",
+          "category": "large_dataset",
+          "generated_tokens": 64,
+          "gen_ms": 13159.9,
+          "exec_ms": 47.1,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(30)",
+          "error_snippet": ""
+        },
+        {
+          "id": "aggregation_03",
+          "category": "aggregation",
+          "generated_tokens": 64,
+          "gen_ms": 15758.3,
+          "exec_ms": 99.1,
+          "first_attempt_valid": true,
+          "deterministic_repair_valid": true,
+          "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+          "error_snippet": ""
+        },
+        {
+          "id": "aggregation_04",
+          "category": "aggregation",
+          "generated_tokens": 64,
+          "gen_ms": 16556.1,
+          "exec_ms": 29.2,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend)) | where(plan == \"Brazil\")",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Unknown pipe operator 'where'"
+        },
+        {
+          "id": "persistent_ref_03",
+          "category": "persistent_ref",
+          "generated_tokens": 64,
+          "gen_ms": 16260.0,
+          "exec_ms": 58.5,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return read ds.load(name=\"events_10k\") | persist(ref=150s) | limit(10000)",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Unknown pipe operator 'persist'"
+        },
+        {
+          "id": "persistent_ref_04",
+          "category": "persistent_ref",
+          "generated_tokens": 64,
+          "gen_ms": 17205.4,
+          "exec_ms": 33.4,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "return write fs.write(path=\"events_10k\", content=read memdb.query(table=\"events\")) | limit(10000) | ref(ref=\"events_10k\", duration=180s)",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected identifier for capability segment, found Write"
+        },
+        {
+          "id": "multi_provider_03",
+          "category": "multi_provider",
+          "generated_tokens": 64,
+          "gen_ms": 17629.6,
+          "exec_ms": 26.3,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected '(', found Eof"
+        },
+        {
+          "id": "multi_provider_04",
+          "category": "multi_provider",
+          "generated_tokens": 64,
+          "gen_ms": 18481.2,
+          "exec_ms": 26.2,
+          "first_attempt_valid": false,
+          "deterministic_repair_valid": false,
+          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count",
+          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected '(', found Eof"
+        }
+      ]
+    }
+  ]
+}

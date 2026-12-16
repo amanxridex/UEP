@@ -413,3 +413,192 @@ fn experimental_privacy_commitments_and_dp_budget() {
         ErrorCode::BudgetExceeded
     );
 }
+
+#[test]
+fn persistent_replay_crash_recovery_refs_and_merkle_consistency_anti_truncation() {
+    use uep_core::quantum::{current_unix_secs, os_random_32, PersistentReplayLog};
+    use uep_core::receipts::PersistedAuditCheckpoint;
+
+    let tmp_dir = std::env::temp_dir().join(format!(
+        "uep_p3_secgate_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&tmp_dir).unwrap();
+
+    // 1. Replay protection across simulated process restarts
+    let wal_path = tmp_dir.join("replay.wal");
+    let nonce1 = os_random_32().unwrap();
+    let exp = current_unix_secs() + 300;
+    {
+        let mut rpl = PersistentReplayLog::open(&wal_path).unwrap();
+        rpl.check_and_record(nonce1, exp).unwrap();
+        assert_eq!(rpl.active_count(), 1);
+    }
+    // Simulated restart: reopen from disk
+    {
+        let mut rpl2 = PersistentReplayLog::open(&wal_path).unwrap();
+        assert_eq!(
+            rpl2.check_and_record(nonce1, exp).unwrap_err().code,
+            ErrorCode::ReplayDetected
+        );
+        rpl2.compact().unwrap();
+        assert_eq!(rpl2.active_count(), 1);
+    }
+
+    // 2. Durable encrypted reference recovery + revocation + key rotation across crash/restart
+    let alice = Principal {
+        id: "alice".into(),
+        tenant: "tenant_a".into(),
+        scopes: ["dataset:read"].iter().map(|s| s.to_string()).collect(),
+        budget_ceiling: BudgetSpec::default(),
+    };
+    let vault_dir = tmp_dir.join("refs_vault");
+    let (id_keep, id_revoke);
+    {
+        let rm = ReferenceManager::open_persistent(&vault_dir, ReferencePolicy::quantum_protected())
+            .unwrap();
+        let t1 = Value::Table(TableData::new(
+            vec!["k".into()],
+            vec![vec![Value::Int(101)]],
+        ));
+        let t2 = Value::Table(TableData::new(
+            vec!["k".into()],
+            vec![vec![Value::Int(202)]],
+        ));
+        id_keep = rm
+            .store(
+                &alice,
+                "s1",
+                t1,
+                ["dataset:read"].iter().map(|s| s.to_string()).collect(),
+                Some(120),
+            )
+            .unwrap()
+            .id;
+        id_revoke = rm
+            .store(
+                &alice,
+                "s1",
+                t2,
+                ["dataset:read"].iter().map(|s| s.to_string()).collect(),
+                Some(120),
+            )
+            .unwrap()
+            .id;
+        assert_eq!(rm.rotate_master_key().unwrap(), 2);
+        rm.revoke_ref(&id_revoke);
+    }
+    // Reopen persisted vault cleanly -> encrypted keep succeeds under epoch 2, revoked stays blocked
+    {
+        let rm2 = ReferenceManager::open_persistent(&vault_dir, ReferencePolicy::quantum_protected())
+            .unwrap();
+        let (val, _, _) = rm2.resolve(&alice, &id_keep).unwrap();
+        assert_eq!(val.row_count(), 1);
+        assert!(rm2.verify_snapshot_commitment(&alice, &id_keep).is_ok());
+        assert_eq!(
+            rm2.resolve(&alice, &id_revoke).unwrap_err().code,
+            ErrorCode::PermissionDenied
+        );
+    }
+
+    // 3. RFC 6962 Merkle Consistency Proofs + Anti-Truncation Checkpoint across trees sizes 1..7
+    let signer = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let mut log = MerkleAuditLog::default();
+    let in_c = commit_inputs(&BTreeMap::new()).unwrap();
+    let mut roots = Vec::new();
+    let mut all_recs = Vec::new();
+    for i in 0..7usize {
+        let out_c = commit_output(Some(&Value::Int(i as i64)), None).unwrap();
+        let r = ExecutionReceipt::issue(
+            ReceiptIssueSpec {
+                execution_id: format!("ex_{}", i),
+                request_id: format!("rq_{}", i),
+                plan_digest: [0x33; 48],
+                capabilities_used: Vec::new(),
+                authorization_decision: AuthDecision::Allowed,
+                authority_digest: None,
+                input_commitment: in_c,
+                output_commitment: out_c,
+                provider_identities: vec!["memdb".into()],
+                outcome: ReceiptOutcome::Succeeded,
+                error_code: None,
+                resources: ReceiptResources {
+                    ops_executed: 1,
+                    elapsed_ms: 1,
+                    input_bytes: 10,
+                    output_bytes: 8,
+                    approx_output_tokens: 1,
+                    refs_created: 0,
+                },
+                policy_version: 1,
+                started_at_ms: 1000,
+                completed_at_ms: 1001,
+            },
+            &signer,
+        )
+        .unwrap();
+        log.append_verified(&r, &signer.public_key()).unwrap();
+        roots.push(log.root());
+        all_recs.push(r);
+    }
+
+    // Verify all inclusion proofs & pairwise consistency proofs
+    for new_sz in 1..=7 {
+        for old_sz in 1..=new_sz {
+            let mut sub_log = MerkleAuditLog::default();
+            for rec in &all_recs[..new_sz] {
+                sub_log.append_verified(rec, &signer.public_key()).unwrap();
+            }
+            let cp = sub_log.consistency_proof(old_sz, new_sz).unwrap();
+            assert!(
+                MerkleAuditLog::verify_consistency(
+                    old_sz,
+                    &roots[old_sz - 1],
+                    new_sz,
+                    &roots[new_sz - 1],
+                    &cp,
+                )
+                .is_ok(),
+                "consistency failed for old_sz={} new_sz={}",
+                old_sz,
+                new_sz
+            );
+            // Tampering old root must fail
+            let mut bad_root = roots[old_sz - 1];
+            bad_root[0] ^= 0xAA;
+            assert_eq!(
+                MerkleAuditLog::verify_consistency(
+                    old_sz,
+                    &bad_root,
+                    new_sz,
+                    &roots[new_sz - 1],
+                    &cp,
+                )
+                .unwrap_err()
+                .code,
+                ErrorCode::CryptographicError
+            );
+        }
+    }
+
+    let ckpt_path = tmp_dir.join("audit_ckpt.bin");
+    PersistedAuditCheckpoint::save_atomic(&ckpt_path, &log).unwrap();
+    assert!(PersistedAuditCheckpoint::load_and_verify_against(&ckpt_path, &log).is_ok());
+
+    // Simulated truncated log (length 3 vs checkpoint 7) MUST be rejected
+    let mut truncated_log = MerkleAuditLog::default();
+    for rec in &all_recs[..3] {
+        truncated_log.append_verified(rec, &signer.public_key()).unwrap();
+    }
+    assert_eq!(
+        PersistedAuditCheckpoint::load_and_verify_against(&ckpt_path, &truncated_log)
+            .unwrap_err()
+            .code,
+        ErrorCode::CryptographicError
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

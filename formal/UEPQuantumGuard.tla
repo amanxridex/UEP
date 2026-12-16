@@ -21,8 +21,10 @@ CONSTANTS
     Clients,            \* e.g. {"c1", "c2"}
     Capabilities,       \* e.g. {"read_db", "write_db"}
     Profiles,           \* Ranks: Classical=0, PqStd=2, PqHybrid=3, PqHigh=4
-    MaxBudget,          \* e.g. 5
-    WriteNonces         \* Finite set of replay nonces e.g. {"n1", "n2"}
+    MaxBudget,          \* e.g. 2
+    WriteNonces,        \* Finite set of replay nonces e.g. {"n1", "n2"}
+    RefIds,             \* Finite set of reference IDs e.g. {"r1", "r2"}
+    MaxLogLen           \* Finite log bound for exhaustive TLC check e.g. 2
 
 VARIABLES
     clientTenant,       \* client -> tenant
@@ -85,6 +87,7 @@ Handshake(offeredRanks, clientMinRank) ==
 
 (* Action 2: Trusted Authority Issuance (bounded to client's authorized caps) *)
 IssueAuthority(c, planCap, isWrite, capBudget, nonce) ==
+    /\ Cardinality(authorities) < 2
     /\ planCap \in clientCaps[c]
     /\ capBudget <= MaxBudget
     /\ LET auth == [
@@ -103,6 +106,7 @@ IssueAuthority(c, planCap, isWrite, capBudget, nonce) ==
 
 (* Action 3: Monotonic Restricted Delegation / Transformation *)
 DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
+    /\ Cardinality(authorities) < 2
     /\ auth \in authorities
     /\ newCapSet = auth.cap \* subset check on singleton plan capability
     /\ (~newWrite \/ auth.write)
@@ -123,6 +127,7 @@ DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
 
 (* Action 4: Execute Plan with Fail-Closed Security, Replay & Budget Checks *)
 ExecutePlan(c, planCap, planWrite, auth, cost) ==
+    /\ Len(execLog) < MaxLogLen
     /\ ~cryptoFaultActive
     /\ negotiatedRank >= minPolicyRank
     /\ c \notin revokedPrincipals
@@ -174,6 +179,19 @@ ToggleCryptoFault(flag) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, untrustedAuthorityAttempted>>
+
+Next ==
+    \/ \E offered \in ((SUBSET Profiles) \ {{}}), minR \in Profiles : Handshake(offered, minR)
+    \/ \E c \in Clients, cap \in Capabilities, w \in BOOLEAN, b \in 1..MaxBudget, n \in WriteNonces : IssueAuthority(c, cap, w, b, n)
+    \/ \E a \in authorities, w \in BOOLEAN, b \in 1..MaxBudget : DelegateRestricted(a, a.cap, w, b)
+    \/ \E c \in Clients, cap \in Capabilities, w \in BOOLEAN, a \in authorities : ExecutePlan(c, cap, w, a, 1)
+    \/ \E rid \in RefIds, c \in Clients : CreateRef(rid, c)
+    \/ \E c \in Clients : RevokePrincipal(c)
+    \/ \E rid \in RefIds : RevokeRef(rid)
+    \/ UntrustedProviderInjectsAuthority
+    \/ \E flag \in BOOLEAN : ToggleCryptoFault(flag)
+
+Spec == Init /\ [][Next]_vars
 
 ----------------------------------------------------------------------------
 (* 10 MANDATORY SECURITY INVARIANTS *)
@@ -228,6 +246,16 @@ Inv9_WriteReplayNoDuplicateEffect ==
 Inv10_CryptoFailureFailsClosed ==
     \A i \in 1..Len(execLog) : execLog[i].cryptoOk = TRUE
 
+(* Inv 11 (Phase 3): Optimised or delegated plans never exceed original authorized scope *)
+Inv11_OptimisationPreservesAuthority ==
+    \A i \in 1..Len(execLog) :
+        \E a \in authorities :
+            /\ a.trusted = TRUE
+            /\ a.client = execLog[i].client
+            /\ a.tenant = execLog[i].tenant
+            /\ a.cap = execLog[i].cap
+            /\ (~execLog[i].write \/ a.write)
+
 SecurityInvariants ==
     /\ Inv1_UnauthorizedCapabilityBlocked
     /\ Inv2_CrossTenantReferenceIsolation
@@ -239,5 +267,6 @@ SecurityInvariants ==
     /\ Inv8_NoUnauthorisedDowngrade
     /\ Inv9_WriteReplayNoDuplicateEffect
     /\ Inv10_CryptoFailureFailsClosed
+    /\ Inv11_OptimisationPreservesAuthority
 
 =============================================================================

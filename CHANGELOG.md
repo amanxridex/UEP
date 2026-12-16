@@ -2,6 +2,22 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.3.0-phase3] - 2026-12-16
+### Added
+- **Phase 3 Security Gate Hardening (`uep-core`, `uep-transport`, `SECURITY_ASSURANCE.md`):**
+  - Default `TransportSecurityMode::RequireStandardPqTls` gating unreviewed custom handshakes behind `ExperimentalCustomHandshake`.
+  - Distinct KEM-refreshed post-compromise security ratcheting (`SessionCipher::rekey_pcs`, `MSG_QUANTUM_PCS_REKEY (0x1E)`).
+  - Durable binary replay WAL (`PersistentReplayLog`, `UEPRPL01`), durable crash-recoverable reference vault (`ReferenceManager::open_persistent`, `UEPVLT01`), independent provider-side `ExecutionAuthority` enforcement (`MSG_PROVIDER_INVOKE_AUTH (0x1D)`, `ProviderServer::bind_secured`), and canonical RFC 6962 `MTH` Merkle trees with `MerkleConsistencyProof` checkpoints.
+- **Official TLA+ TLC Verification (`formal/UEPQuantumGuard.tla`, `FORMAL_VERIFICATION.md`):** Verified invariants `Inv1`..`Inv11` exhaustively using official `tla2tools.jar` (`76,874,753` states generated, `2,653,056` distinct states, depth `15`, zero errors).
+- **Phase 3 Intelligent Runtime Subsystems (`uep-core`):**
+  - **Semantic Core (`semantic.rs`, `SEMANTIC_CORE.md`):** Outcome-driven `SemanticPlan` lowered deterministically without router LLMs; fails closed with `ClarificationRequired` on ambiguous or write ops.
+  - **Adaptive Context Engine (`context_engine.rs`, `CONTEXT_ENGINE.md`):** Explicit `ResultContract` output modes protecting `mandatory_fields`, provenance, and follow-up actions.
+  - **Execution Memory (`exec_memory.rs`, `EXECUTION_MEMORY.md`):** Privilege-free parameterised plan caching with live scope, `cap_digest`, `policy_version`, and TTL revalidation.
+  - **Authority-Preserving Pareto Optimisation (`math_opt.rs`, `MATHEMATICAL_OPTIMISATION.md`, `AUTHORITY_PRESERVING_EXECUTION.md`):** 5-tuple `CostVector` Pareto frontier gated by `AuthorityProofVerifier` emitting `TransformationProofCertificate`.
+  - **Deterministic Execution Recovery (`recovery.rs`, `EXECUTION_RECOVERY.md`):** Read-only recovery/failover vs. fail-closed `RequireModelOrApproval` on uncertain writes.
+- **Third-Language Client (`clients/typescript/`):** Independent Node.js TypeScript UEP TCP client verified against wire vectors and 5-process cross-language execution.
+- **Controlled Benchmarks & AI Evaluation (`bench-p3`, `eval-lab/`):** Equally zlib-compressed format benchmarks, early-exit ref vs scan tests, planning overhead, sustained 500-req TCP tests (`BENCHMARKS.md`), `108`-task `eval-lab` with `Qwen2.5-0.5B-Instruct` & `SmolLM2-135M-Instruct` tokenizers + CPU runs (`ADAPTIVE_LANGUAGE.md`, `AI_EVALUATION.md`), and literature prior-art assessment (`PRIOR_ART.md`).
+
 ## [0.2.1-quantum-guard] - 2026-12-16
 ### Added
 - **UEP Quantum Guard (`uep-core::quantum`):** Cryptographic agility (`SecurityProfile`: `ClassicalBaseline`, `PqStandard`, `PqHybrid`, `PqHighAssurance`, `ResearchExperimental`), NIST FIPS 203 (`ML-KEM-768/1024`), FIPS 204 (`ML-DSA-65/87`), FIPS 205 (`SLH-DSA`), hybrid `X25519+ML-KEM-768` / `Ed25519+ML-DSA-65`, `AES-256-GCM` epoch/sequence nonces with `ZeroizeOnDrop`, `HKDF-SHA384/512`, `SHAKE256`, and downgrade-resistant mutual `QuantumHandshake` integrated over TCP (`uep-transport`).

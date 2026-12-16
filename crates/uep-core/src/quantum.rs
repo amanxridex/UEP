@@ -256,6 +256,17 @@ impl SecurityProfile {
     }
 }
 
+/// Distinguishes standardised external hybrid PQ TLS 1.3 from UEP's experimental custom handshake.
+/// Unreviewed custom handshakes are rejected when `RequireStandardPqTls` is enforced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportSecurityMode {
+    /// Production recommended: delegate transport channel establishment to audited
+    /// TLS 1.3 + Hybrid X25519MLKEM768 while enforcing UEP ExecutionAuthority at application layer.
+    RequireStandardPqTls,
+    /// Experimental lab/research mode permitting UEP's unreviewed custom ML-KEM+ML-DSA handshake.
+    ExperimentalCustomHandshake,
+}
+
 /// Policy governing cryptographic negotiation, revocation, key rotation, and downgrade prevention.
 #[derive(Debug, Clone)]
 pub struct CryptoPolicy {
@@ -263,6 +274,8 @@ pub struct CryptoPolicy {
     pub required_min_profile: SecurityProfile,
     pub revoked_algorithms: BTreeSet<AlgorithmId>,
     pub allow_experimental: bool,
+    /// Explicitly controls whether the unreviewed custom `QuantumHandshake` is permitted.
+    pub transport_mode: TransportSecurityMode,
     pub session_ttl_secs: u64,
     pub rekey_max_frames: u64,
     pub policy_version: u32,
@@ -275,7 +288,7 @@ impl Default for CryptoPolicy {
 }
 
 impl CryptoPolicy {
-    /// Standard PQ policy: prefers HighAssurance/Hybrid/Standard, forbids ClassicalBaseline.
+    /// Standard PQ policy for test/research environments enabling UEP's custom PQ handshake.
     pub fn pq_default() -> Self {
         Self {
             allowed_profiles: vec![
@@ -286,9 +299,18 @@ impl CryptoPolicy {
             required_min_profile: SecurityProfile::PqStandard,
             revoked_algorithms: BTreeSet::new(),
             allow_experimental: false,
+            transport_mode: TransportSecurityMode::ExperimentalCustomHandshake,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             rekey_max_frames: DEFAULT_REKEY_MAX_FRAMES,
             policy_version: 1,
+        }
+    }
+
+    /// Strict policy requiring standardised external PQ TLS (`ExperimentalCustomHandshake` disabled).
+    pub fn production_standard_tls_required() -> Self {
+        Self {
+            transport_mode: TransportSecurityMode::RequireStandardPqTls,
+            ..Self::pq_default()
         }
     }
 
@@ -299,6 +321,7 @@ impl CryptoPolicy {
             required_min_profile: SecurityProfile::PqHighAssurance,
             revoked_algorithms: BTreeSet::new(),
             allow_experimental: false,
+            transport_mode: TransportSecurityMode::ExperimentalCustomHandshake,
             session_ttl_secs: 1800,
             rekey_max_frames: 250_000,
             policy_version: 1,
@@ -312,6 +335,7 @@ impl CryptoPolicy {
             required_min_profile: SecurityProfile::ClassicalBaseline,
             revoked_algorithms: BTreeSet::new(),
             allow_experimental: false,
+            transport_mode: TransportSecurityMode::ExperimentalCustomHandshake,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             rekey_max_frames: DEFAULT_REKEY_MAX_FRAMES,
             policy_version: 1,
@@ -1336,21 +1360,48 @@ impl SessionCipher {
         Ok(pt)
     }
 
-    /// Forward-secret key rotation: ratchets `rekey_root`, advances `epoch += 1`,
-    /// resets sequence counters to 0, and zeroizes prior epoch keys.
+    /// Deterministic epoch key rotation (separates AES-256-GCM traffic keys & nonces).
+    /// NOTE: Because `rekey()` derives keys deterministically from `rekey_root`, it does NOT
+    /// provide Post-Compromise Security (PCS) if `rekey_root` itself leaked. Use `rekey_pcs()`
+    /// with a fresh ephemeral KEM exchange whenever PCS healing is required.
     pub fn rekey(&mut self, is_initiator: bool) -> UepResult<u32> {
+        self.rekey_with_ikm(None, is_initiator)
+    }
+
+    /// Post-Compromise Security (PCS) epoch rekey mixing fresh ephemeral ML-KEM / Hybrid
+    /// shared keying material (`fresh_kem_ss`) with the existing `rekey_root`, healing
+    /// confidentiality after prior session-state compromise against passive observers.
+    pub fn rekey_pcs(&mut self, fresh_kem_ss: &[u8], is_initiator: bool) -> UepResult<u32> {
+        if fresh_kem_ss.len() < 32 {
+            return Err(UepError::new(
+                ErrorCode::CryptographicError,
+                "PCS rekey requires >= 32 bytes of fresh ephemeral KEM shared secret",
+            ));
+        }
+        self.rekey_with_ikm(Some(fresh_kem_ss), is_initiator)
+    }
+
+    fn rekey_with_ikm(&mut self, fresh_kem_ss: Option<&[u8]>, is_initiator: bool) -> UepResult<u32> {
         self.check_not_expired()?;
         let next_epoch = self.epoch.checked_add(1).ok_or_else(|| {
             UepError::new(ErrorCode::CryptographicError, "Session epoch counter overflow")
         })?;
         let mut info = Vec::new();
-        info.extend_from_slice(b"UEP-REKEY-v1|");
+        info.extend_from_slice(if fresh_kem_ss.is_some() {
+            b"UEP-REKEY-PCS-v1|"
+        } else {
+            b"UEP-REKEY-v1|"
+        });
         info.extend_from_slice(self.session_id.as_bytes());
         info.push(b'|');
         info.extend_from_slice(&next_epoch.to_be_bytes());
 
+        let mut combined = ZeroizeOnDropVec::new(self.rekey_root.to_vec());
+        if let Some(ss) = fresh_kem_ss {
+            combined.0.extend_from_slice(ss);
+        }
         let (k_c2s, k_s2c, next_root, _) =
-            derive_traffic_keys(self.profile, &self.rekey_root, &info)?;
+            derive_traffic_keys(self.profile, &combined.0, &info)?;
         let (new_send, new_recv) = if is_initiator {
             (k_c2s, k_s2c)
         } else {
@@ -1971,6 +2022,139 @@ pub fn run_in_memory_handshake(
     server_verify_confirm(&mut srv_cipher, &decoded_confirm, &salt)?;
     let total_handshake_bytes = hello_bytes.len() + auth_bytes.len() + confirm_bytes.len();
     Ok((cli_cipher, srv_cipher, total_handshake_bytes))
+}
+
+#[derive(Zeroize, ZeroizeOnDrop)]
+struct ZeroizeOnDropVec(Vec<u8>);
+
+impl ZeroizeOnDropVec {
+    fn new(v: Vec<u8>) -> Self {
+        Self(v)
+    }
+}
+
+/// Durable append-only replay protection WAL surviving process crashes & restarts.
+/// Format: magic `"UEPRPL01"` (8B) followed by `[nonce: 32B][expires_at_u64_be: 8B]` records,
+/// flushed with `sync_data()` prior to accepting a write or handshake operation.
+pub struct PersistentReplayLog {
+    path: std::path::PathBuf,
+    cache: ReplayCache,
+}
+
+impl PersistentReplayLog {
+    const MAGIC: &'static [u8; 8] = b"UEPRPL01";
+
+    pub fn open(path: impl AsRef<std::path::Path>) -> UepResult<Self> {
+        use std::io::Read;
+        let path = path.as_ref().to_path_buf();
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent).map_err(|e| {
+                    UepError::new(
+                        ErrorCode::ProviderError,
+                        format!("Failed creating replay WAL dir: {}", e),
+                    )
+                })?;
+            }
+        }
+        let mut cache = ReplayCache::default();
+        if path.exists() {
+            let mut f = std::fs::File::open(&path).map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed opening replay WAL: {}", e),
+                )
+            })?;
+            let mut buf = Vec::new();
+            f.read_to_end(&mut buf).map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed reading replay WAL: {}", e),
+                )
+            })?;
+            if buf.len() >= 8 {
+                if &buf[0..8] != Self::MAGIC {
+                    return Err(UepError::new(
+                        ErrorCode::CryptographicError,
+                        "Corrupted replay WAL magic header",
+                    ));
+                }
+                let now = current_unix_secs();
+                let mut pos = 8usize;
+                while pos + 40 <= buf.len() {
+                    let mut nonce = [0u8; 32];
+                    nonce.copy_from_slice(&buf[pos..pos + 32]);
+                    let exp = u64::from_be_bytes(buf[pos + 32..pos + 40].try_into().unwrap());
+                    if exp >= now {
+                        cache.seen.insert(nonce, exp);
+                    }
+                    pos += 40;
+                }
+            }
+        } else {
+            std::fs::write(&path, Self::MAGIC).map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed initializing replay WAL: {}", e),
+                )
+            })?;
+        }
+        Ok(Self { path, cache })
+    }
+
+    /// Atomically checks uniqueness and durably persists `nonce` before returning `Ok(())`.
+    pub fn check_and_record(&mut self, nonce: [u8; 32], expires_at: u64) -> UepResult<()> {
+        use std::io::Write;
+        self.cache.check_and_record(nonce, expires_at)?;
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&self.path)
+            .map_err(|e| {
+                UepError::new(
+                    ErrorCode::ProviderError,
+                    format!("Failed opening replay WAL for append: {}", e),
+                )
+            })?;
+        let mut rec = [0u8; 40];
+        rec[..32].copy_from_slice(&nonce);
+        rec[32..].copy_from_slice(&expires_at.to_be_bytes());
+        f.write_all(&rec).and_then(|_| f.sync_data()).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed syncing replay nonce WAL: {}", e),
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.cache.seen.len()
+    }
+
+    /// Rewrites WAL atomically retaining only unexpired nonces.
+    pub fn compact(&mut self) -> UepResult<()> {
+        let now = current_unix_secs();
+        self.cache.seen.retain(|_, &mut exp| exp >= now);
+        let mut out = Vec::with_capacity(8 + self.cache.seen.len() * 40);
+        out.extend_from_slice(Self::MAGIC);
+        for (&nonce, &exp) in &self.cache.seen {
+            out.extend_from_slice(&nonce);
+            out.extend_from_slice(&exp.to_be_bytes());
+        }
+        let tmp = self.path.with_extension("tmp");
+        std::fs::write(&tmp, &out).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed writing compacted replay WAL: {}", e),
+            )
+        })?;
+        std::fs::rename(&tmp, &self.path).map_err(|e| {
+            UepError::new(
+                ErrorCode::ProviderError,
+                format!("Failed replacing replay WAL: {}", e),
+            )
+        })
+    }
 }
 
 fn to_hex(bytes: &[u8]) -> String {
