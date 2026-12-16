@@ -140,7 +140,6 @@ pub type HealthHandler = Arc<dyn Fn() -> (bool, String) + Send + Sync>;
 struct RegisteredSdkCap {
     spec: CapabilitySpec,
     meta: CapabilityMeta,
-    #[allow(dead_code)]
     semantic_kind: SemanticCapKind,
     requires_authority: bool,
     handler: CapHandler,
@@ -371,6 +370,10 @@ impl SdkProvider {
 
     pub fn locality(&self) -> &str {
         &self.locality
+    }
+
+    pub fn semantic_kind(&self, cap_id: &str) -> Option<&SemanticCapKind> {
+        self.caps.get(cap_id).map(|c| &c.semantic_kind)
     }
 
     pub fn cancel_all(&self) {

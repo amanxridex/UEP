@@ -25,7 +25,6 @@ const MAX_CHUNK_BYTES: usize = 512 * 1024;
 #[derive(Debug, Clone)]
 struct IndexedDoc {
     rel_path: String,
-    #[allow(dead_code)]
     size_bytes: i64,
     sha384_hex: String,
     lines: Vec<String>,
@@ -662,6 +661,7 @@ impl Provider for SandboxedFsProvider {
                                     Value::Int((idx + 1) as i64),
                                     Value::Text(excerpt),
                                     Value::Text(doc.sha384_hex[..16].to_string()),
+                                    Value::Int(doc.size_bytes),
                                 ]);
                                 if rows.len() >= limit {
                                     break;
@@ -674,7 +674,13 @@ impl Provider for SandboxedFsProvider {
                     }
                 }
                 Ok(Value::Table(TableData::new(
-                    vec!["path".into(), "line".into(), "excerpt".into(), "version_prefix".into()],
+                    vec![
+                        "path".into(),
+                        "line".into(),
+                        "excerpt".into(),
+                        "version_prefix".into(),
+                        "size_bytes".into(),
+                    ],
                     rows,
                 )))
             }

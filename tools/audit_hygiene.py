@@ -92,12 +92,11 @@ def scan_secrets() -> dict:
     revs = subprocess.check_output(["git", "rev-list", "--all"], cwd=str(ROOT), text=True).split()
     history_hits = []
     for r in revs:
-        for label, _ in SECRET_PATTERNS:
-            # Literal prefix grep across history trees
+        for label, rx in SECRET_PATTERNS:
             prefix = {"nvidia_api_key": "nvapi-", "github_pat": "ghp_", "aws_access_key": "AKIA", "private_key_pem": "BEGIN PRIVATE KEY"}[label]
             res = subprocess.run(["git", "grep", "-I", "-n", prefix, r], cwd=str(ROOT), capture_output=True, text=True)
             for ln in res.stdout.splitlines():
-                if "audit_hygiene.py" not in ln:
+                if "audit_hygiene.py" not in ln and rx.search(ln):
                     history_hits.append({"commit": r[:7], "pattern": label, "match": ln[:120]})
 
     return {

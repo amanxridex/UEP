@@ -11,6 +11,7 @@ use uep_core::ast::Effect;
 use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
 use uep_core::budget::BudgetSpec;
 use uep_core::error::ErrorCode;
+#[cfg(feature = "experimental-privacy")]
 use uep_core::experimental_privacy::{
     dp_noisy_count, DpPrivacyAccountant, SelectiveRecordCommitment,
 };
@@ -395,6 +396,7 @@ fn encrypted_persistent_refs_and_key_rotation_and_merkle_receipts() {
     let _ = client_finish_handshake; // keep import clean if referenced
 }
 
+#[cfg(feature = "experimental-privacy")]
 #[test]
 fn experimental_privacy_commitments_and_dp_budget() {
     let mut row = BTreeMap::new();

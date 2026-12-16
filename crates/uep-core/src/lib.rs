@@ -12,6 +12,7 @@ pub mod context_sync;
 pub mod distributed_authority;
 pub mod error;
 pub mod exec_memory;
+#[cfg(feature = "experimental-privacy")]
 pub mod experimental_privacy;
 pub mod intent_compiler;
 pub mod lexer;
