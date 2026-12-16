@@ -1350,7 +1350,6 @@ dependencies = [
  "ml-kem",
  "rand_core",
  "sha2",
- "sha3",
  "shake",
  "slh-dsa",
  "subtle",
@@ -1363,9 +1362,16 @@ name = "uep-providers"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "ed25519-dalek",
  "fallible-iterator",
+ "getrandom 0.4.4",
  "hmac",
  "postgres-protocol",
+ "rcgen",
+ "rustls",
+ "rustls-pki-types",
+ "rustls-rustcrypto",
+ "rustls-webpki",
  "sha2",
  "uep-core",
 ]

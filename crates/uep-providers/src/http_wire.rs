@@ -570,38 +570,43 @@ impl HttpEndpoint {
         }
 
         let mut resp_body = Vec::new();
-        if let Some(len) = headers.get("content-length").and_then(|v| v.parse::<usize>().ok()) {
-            resp_body.resize(len, 0);
-            if len > 0 {
-                reader.read_exact(&mut resp_body).map_err(|e| {
-                    UepError::new(ErrorCode::ProviderError, format!("HTTP body read failed: {}", e))
-                })?;
-            }
-        } else if headers
-            .get("transfer-encoding")
-            .map(|v| v.to_ascii_lowercase().contains("chunked"))
-            .unwrap_or(false)
-        {
-            loop {
-                let mut sz_line = String::new();
-                reader.read_line(&mut sz_line).map_err(|e| {
-                    UepError::new(ErrorCode::ProviderError, format!("HTTP chunk size failed: {}", e))
-                })?;
-                let hex = sz_line.trim().split(';').next().unwrap_or("0");
-                let sz = usize::from_str_radix(hex, 16).unwrap_or(0);
-                if sz == 0 {
-                    break;
+        if !method.eq_ignore_ascii_case("HEAD") && status != 204 && status != 304 {
+            if let Some(len) = headers.get("content-length").and_then(|v| v.parse::<usize>().ok()) {
+                resp_body.resize(len, 0);
+                if len > 0 {
+                    reader.read_exact(&mut resp_body).map_err(|e| {
+                        UepError::new(ErrorCode::ProviderError, format!("HTTP body read failed: {}", e))
+                            .with_retryable(true)
+                    })?;
                 }
-                let mut chunk = vec![0u8; sz];
-                reader.read_exact(&mut chunk).map_err(|e| {
-                    UepError::new(ErrorCode::ProviderError, format!("HTTP chunk read failed: {}", e))
-                })?;
-                resp_body.extend_from_slice(&chunk);
-                let mut crlf = [0u8; 2];
-                let _ = reader.read_exact(&mut crlf);
+            } else if headers
+                .get("transfer-encoding")
+                .map(|v| v.to_ascii_lowercase().contains("chunked"))
+                .unwrap_or(false)
+            {
+                loop {
+                    let mut sz_line = String::new();
+                    reader.read_line(&mut sz_line).map_err(|e| {
+                        UepError::new(ErrorCode::ProviderError, format!("HTTP chunk size failed: {}", e))
+                            .with_retryable(true)
+                    })?;
+                    let hex = sz_line.trim().split(';').next().unwrap_or("0");
+                    let sz = usize::from_str_radix(hex, 16).unwrap_or(0);
+                    if sz == 0 {
+                        break;
+                    }
+                    let mut chunk = vec![0u8; sz];
+                    reader.read_exact(&mut chunk).map_err(|e| {
+                        UepError::new(ErrorCode::ProviderError, format!("HTTP chunk read failed: {}", e))
+                            .with_retryable(true)
+                    })?;
+                    resp_body.extend_from_slice(&chunk);
+                    let mut crlf = [0u8; 2];
+                    let _ = reader.read_exact(&mut crlf);
+                }
+            } else {
+                let _ = reader.read_to_end(&mut resp_body);
             }
-        } else {
-            let _ = reader.read_to_end(&mut resp_body);
         }
 
         Ok(HttpResponse {

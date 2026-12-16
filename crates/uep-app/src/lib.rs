@@ -307,6 +307,47 @@ impl IpWorkbenchApp {
                 }),
         )?;
 
+        // 5. workbench.compliance_report (Structured Dossier Projection for FS/S3 Archival)
+        let s5 = state.clone();
+        builder = builder.capability(
+            CapabilityBuilder::read("workbench.compliance_report", "1.0.0", UepType::Record)
+                .scope("workbench:read")
+                .semantic_kind(SemanticCapKind::Transform)
+                .summary("Generate a tenant-scoped compliance dossier payload for database or archival storage")
+                .tag("compliance")
+                .tag("dossier")
+                .param_optional("tenant", UepType::Text, Value::Text("*".into()))
+                .handler(move |ctx, args| {
+                    ctx.check_cancelled()?;
+                    let tenant = args.get("tenant").and_then(Value::as_str).unwrap_or("*");
+                    let guard = s5.lock().map_err(|_| {
+                        UepError::new(ErrorCode::ProviderError, "Workbench state lock failed")
+                    })?;
+                    let matching: Vec<&IpFiling> = guard
+                        .filings
+                        .iter()
+                        .filter(|f| tenant == "*" || f.owner_tenant == tenant)
+                        .collect();
+                    let total_fees: f64 = matching.iter().map(|f| f.renewal_fee_usd).sum();
+                    let lines: Vec<String> = matching
+                        .iter()
+                        .map(|f| {
+                            format!(
+                                "{}|{}|{}|{}|{}|{:.2}",
+                                f.docket, f.jurisdiction, f.sector, f.status, f.owner_tenant, f.renewal_fee_usd
+                            )
+                        })
+                        .collect();
+                    Ok(Value::Record(BTreeMap::from([
+                        ("tenant".into(), Value::Text(tenant.into())),
+                        ("filing_count".into(), Value::Int(matching.len() as i64)),
+                        ("total_renewal_usd".into(), Value::Float(total_fees)),
+                        ("audit_entries".into(), Value::Int(guard.audit_trail.len() as i64)),
+                        ("dossier_body".into(), Value::Text(lines.join("\n"))),
+                    ])))
+                }),
+        )?;
+
         let provider = Arc::new(builder.build());
         Ok(Self { state, provider })
     }

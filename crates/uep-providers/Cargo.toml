@@ -12,3 +12,12 @@ bytes = "1"
 fallible-iterator = "0.2"
 sha2 = "0.11"
 hmac = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["std", "logging"] }
+rustls-rustcrypto = "0.1.0-pre.0"
+rustls-pki-types = "1"
+rustls-webpki = { version = "0.103", default-features = false, features = ["std", "alloc"] }
+
+[dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["pem"] }
+ed25519-dalek = { version = "3.0", features = ["rand_core", "pkcs8"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }

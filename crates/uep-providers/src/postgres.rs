@@ -10,7 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::BytesMut;
@@ -19,6 +20,8 @@ use postgres_protocol::authentication::md5_hash;
 use postgres_protocol::authentication::sasl::{ChannelBinding, ScramSha256};
 use postgres_protocol::message::{backend, frontend};
 use postgres_protocol::IsNull;
+use rustls::pki_types::{CertificateDer, ServerName};
+use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 
 use uep_core::ast::Effect;
 use uep_core::capability::{CapabilitySpec, ParamSpec, Provider};
@@ -33,6 +36,11 @@ pub struct PostgresProviderConfig {
     pub allow_unrestricted_sql: bool,
     pub allowed_tables: BTreeSet<String>,
     pub max_rows: usize,
+    pub pool_size: usize,
+    pub rls_tenant: Option<String>,
+    pub ca_pem: Option<String>,
+    pub require_tls: bool,
+    pub tls_server_name: Option<String>,
 }
 
 impl PostgresProviderConfig {
@@ -44,6 +52,11 @@ impl PostgresProviderConfig {
             allow_unrestricted_sql: false,
             allowed_tables: BTreeSet::new(),
             max_rows: 10_000,
+            pool_size: 4,
+            rls_tenant: None,
+            ca_pem: None,
+            require_tls: false,
+            tls_server_name: None,
         }
     }
 
@@ -58,6 +71,27 @@ impl PostgresProviderConfig {
 
     pub fn readonly(mut self, ro: bool) -> Self {
         self.readonly = ro;
+        self
+    }
+
+    pub fn with_pool_size(mut self, pool_size: usize) -> Self {
+        self.pool_size = pool_size.max(1);
+        self
+    }
+
+    pub fn with_rls_tenant(mut self, tenant: impl Into<String>) -> Self {
+        self.rls_tenant = Some(tenant.into());
+        self
+    }
+
+    pub fn with_tls_ca_pem(mut self, ca_pem: impl Into<String>, require_tls: bool) -> Self {
+        self.ca_pem = Some(ca_pem.into());
+        self.require_tls = require_tls;
+        self
+    }
+
+    pub fn with_tls_server_name(mut self, name: impl Into<String>) -> Self {
+        self.tls_server_name = Some(name.into());
         self
     }
 }
@@ -131,26 +165,176 @@ impl ParsedDsn {
     }
 }
 
+enum PgTransport {
+    Plain(TcpStream),
+    Tls(Box<StreamOwned<ClientConnection, TcpStream>>),
+}
+
+impl Read for PgTransport {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            PgTransport::Plain(s) => s.read(buf),
+            PgTransport::Tls(s) => s.read(buf),
+        }
+    }
+}
+
+impl Write for PgTransport {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        match self {
+            PgTransport::Plain(s) => s.write(buf),
+            PgTransport::Tls(s) => s.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        match self {
+            PgTransport::Plain(s) => s.flush(),
+            PgTransport::Tls(s) => s.flush(),
+        }
+    }
+}
+
+fn decode_pem_certificates(pem: &str) -> UepResult<Vec<CertificateDer<'static>>> {
+    let mut out = Vec::new();
+    let mut in_cert = false;
+    let mut b64 = String::new();
+    for line in pem.lines() {
+        let t = line.trim();
+        if t == "-----BEGIN CERTIFICATE-----" {
+            in_cert = true;
+            b64.clear();
+        } else if t == "-----END CERTIFICATE-----" {
+            if in_cert {
+                let der = decode_base64(b64.as_bytes())?;
+                out.push(CertificateDer::from(der));
+                in_cert = false;
+                b64.clear();
+            }
+        } else if in_cert {
+            b64.push_str(t);
+        }
+    }
+    if out.is_empty() {
+        return Err(UepError::new(
+            ErrorCode::ValidationError,
+            "No X.509 CERTIFICATE blocks found in PostgreSQL CA PEM",
+        ));
+    }
+    Ok(out)
+}
+
+fn decode_base64(input: &[u8]) -> UepResult<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf = 0u32;
+    let mut bits = 0u8;
+    for &b in input {
+        if b.is_ascii_whitespace() {
+            continue;
+        }
+        if b == b'=' {
+            break;
+        }
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => {
+                return Err(UepError::new(
+                    ErrorCode::ValidationError,
+                    "Invalid base64 character in PEM certificate",
+                ))
+            }
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+
 struct PgWireConn {
-    stream: TcpStream,
+    stream: PgTransport,
     buf: BytesMut,
+    is_tls: bool,
 }
 
 impl PgWireConn {
-    fn connect(dsn: &str) -> UepResult<Self> {
-        let cfg = ParsedDsn::parse(dsn)?;
-        let stream = TcpStream::connect((cfg.host.as_str(), cfg.port)).map_err(|e| {
+    fn connect(provider_cfg: &PostgresProviderConfig) -> UepResult<Self> {
+        let cfg = ParsedDsn::parse(&provider_cfg.dsn)?;
+        let mut tcp = TcpStream::connect((cfg.host.as_str(), cfg.port)).map_err(|e| {
             UepError::new(
                 ErrorCode::ProviderError,
                 format!("PostgreSQL TCP connect failed: {}", e),
             )
             .with_retryable(true)
         })?;
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-        let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+        let _ = tcp.set_read_timeout(Some(Duration::from_secs(30)));
+        let _ = tcp.set_write_timeout(Some(Duration::from_secs(30)));
+
+        let (stream, is_tls) = if provider_cfg.require_tls || provider_cfg.ca_pem.is_some() {
+            let mut ssl_buf = BytesMut::new();
+            frontend::ssl_request(&mut ssl_buf);
+            tcp.write_all(&ssl_buf).map_err(|e| {
+                UepError::new(ErrorCode::ProviderError, format!("PG SSLRequest write failed: {}", e))
+                    .with_retryable(true)
+            })?;
+            tcp.flush().ok();
+            let mut resp = [0u8; 1];
+            tcp.read_exact(&mut resp).map_err(|e| {
+                UepError::new(ErrorCode::ProviderError, format!("PG SSLRequest read failed: {}", e))
+                    .with_retryable(true)
+            })?;
+            if resp[0] != b'S' {
+                return Err(UepError::new(
+                    ErrorCode::CryptographicError,
+                    format!("PostgreSQL server declined TLS (byte=0x{:02x})", resp[0]),
+                ));
+            }
+            let mut roots = RootCertStore::empty();
+            if let Some(ref pem) = provider_cfg.ca_pem {
+                for cert in decode_pem_certificates(pem)? {
+                    roots.add(cert).map_err(|e| {
+                        UepError::new(ErrorCode::CryptographicError, format!("PG CA add failed: {}", e))
+                    })?;
+                }
+            } else {
+                return Err(UepError::new(
+                    ErrorCode::CryptographicError,
+                    "PostgreSQL TLS required without trusted CA PEM",
+                ));
+            }
+            let crypto = Arc::new(rustls_rustcrypto::provider());
+            let tls_cfg = ClientConfig::builder_with_provider(crypto)
+                .with_safe_default_protocol_versions()
+                .map_err(|e| UepError::new(ErrorCode::CryptographicError, format!("PG TLS cfg: {}", e)))?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+            let host_str = provider_cfg
+                .tls_server_name
+                .as_deref()
+                .unwrap_or(cfg.host.as_str())
+                .to_string();
+            let server_name = ServerName::try_from(host_str).map_err(|e| {
+                UepError::new(ErrorCode::ValidationError, format!("Invalid TLS server name: {}", e))
+            })?;
+            let client = ClientConnection::new(Arc::new(tls_cfg), server_name).map_err(|e| {
+                UepError::new(ErrorCode::CryptographicError, format!("PG TLS handshake init: {}", e))
+            })?;
+            (PgTransport::Tls(Box::new(StreamOwned::new(client, tcp))), true)
+        } else {
+            (PgTransport::Plain(tcp), false)
+        };
+
         let mut conn = Self {
             stream,
             buf: BytesMut::with_capacity(8192),
+            is_tls,
         };
 
         let mut start = BytesMut::new();
@@ -218,6 +402,13 @@ impl PgWireConn {
                 }
                 _ => {}
             }
+        }
+        if let Some(ref tenant) = provider_cfg.rls_tenant {
+            let _ = conn.query_params(
+                "SELECT set_config('app.tenant_id', $1, false)",
+                &[Value::Text(tenant.clone())],
+                1,
+            )?;
         }
         Ok(conn)
     }
@@ -408,33 +599,130 @@ fn extract_pg_err(err: backend::ErrorResponseBody) -> String {
 
 pub struct PostgresProvider {
     cfg: PostgresProviderConfig,
-    conn: Mutex<Option<PgWireConn>>,
+    pool: Mutex<Vec<PgWireConn>>,
+    tls_active: AtomicBool,
 }
 
 impl PostgresProvider {
     pub fn new(cfg: PostgresProviderConfig) -> Self {
         Self {
             cfg,
-            conn: Mutex::new(None),
+            pool: Mutex::new(Vec::new()),
+            tls_active: AtomicBool::new(false),
         }
+    }
+
+    pub fn pool_len(&self) -> usize {
+        self.pool.lock().map(|g| g.len()).unwrap_or(0)
+    }
+
+    pub fn used_tls(&self) -> bool {
+        self.tls_active.load(Ordering::Relaxed)
     }
 
     fn with_conn<F, R>(&self, f: F) -> UepResult<R>
     where
         F: FnOnce(&mut PgWireConn) -> UepResult<R>,
     {
-        let mut guard = self.conn.lock().map_err(|_| {
-            UepError::new(ErrorCode::ProviderError, "PostgreSQL connection mutex poisoned")
-        })?;
-        if guard.is_none() {
-            *guard = Some(PgWireConn::connect(&self.cfg.dsn)?);
+        self.with_conn_inner(false, f)
+    }
+
+    fn with_conn_retryable<F, R>(&self, mut f: F) -> UepResult<R>
+    where
+        F: FnMut(&mut PgWireConn) -> UepResult<R>,
+    {
+        let (pooled_conn, from_pool) = {
+            let mut guard = self.pool.lock().map_err(|_| {
+                UepError::new(ErrorCode::ProviderError, "PostgreSQL connection pool mutex poisoned")
+            })?;
+            match guard.pop() {
+                Some(c) => (Some(c), true),
+                None => (None, false),
+            }
+        };
+        let mut conn = match pooled_conn {
+            Some(c) => c,
+            None => PgWireConn::connect(&self.cfg)?,
+        };
+        if conn.is_tls {
+            self.tls_active.store(true, Ordering::Relaxed);
         }
-        let c = guard.as_mut().expect("checked");
-        match f(c) {
-            Ok(v) => Ok(v),
+        match f(&mut conn) {
+            Ok(v) => {
+                if let Ok(mut guard) = self.pool.lock() {
+                    if guard.len() < self.cfg.pool_size {
+                        guard.push(conn);
+                    }
+                }
+                Ok(v)
+            }
+            Err(e) if e.retryable && from_pool => {
+                if let Ok(mut guard) = self.pool.lock() {
+                    guard.clear();
+                }
+                let mut fresh = PgWireConn::connect(&self.cfg)?;
+                if fresh.is_tls {
+                    self.tls_active.store(true, Ordering::Relaxed);
+                }
+                let res = f(&mut fresh)?;
+                if let Ok(mut guard) = self.pool.lock() {
+                    if guard.len() < self.cfg.pool_size {
+                        guard.push(fresh);
+                    }
+                }
+                Ok(res)
+            }
             Err(e) => {
-                if e.retryable {
-                    *guard = None;
+                if !e.retryable {
+                    if let Ok(mut guard) = self.pool.lock() {
+                        if guard.len() < self.cfg.pool_size {
+                            guard.push(conn);
+                        }
+                    }
+                }
+                Err(e)
+            }
+        }
+    }
+
+    fn with_conn_inner<F, R>(&self, _idempotent_write: bool, f: F) -> UepResult<R>
+    where
+        F: FnOnce(&mut PgWireConn) -> UepResult<R>,
+    {
+        let pooled_conn = {
+            let mut guard = self.pool.lock().map_err(|_| {
+                UepError::new(ErrorCode::ProviderError, "PostgreSQL connection pool mutex poisoned")
+            })?;
+            guard.pop()
+        };
+        let from_pool = pooled_conn.is_some();
+        let mut conn = match pooled_conn {
+            Some(c) => c,
+            None => PgWireConn::connect(&self.cfg)?,
+        };
+        if conn.is_tls {
+            self.tls_active.store(true, Ordering::Relaxed);
+        }
+        match f(&mut conn) {
+            Ok(v) => {
+                if let Ok(mut guard) = self.pool.lock() {
+                    if guard.len() < self.cfg.pool_size {
+                        guard.push(conn);
+                    }
+                }
+                Ok(v)
+            }
+            Err(e) => {
+                if e.retryable && from_pool {
+                    if let Ok(mut guard) = self.pool.lock() {
+                        guard.clear();
+                    }
+                } else if !e.retryable {
+                    if let Ok(mut guard) = self.pool.lock() {
+                        if guard.len() < self.cfg.pool_size {
+                            guard.push(conn);
+                        }
+                    }
                 }
                 Err(e)
             }
@@ -583,6 +871,19 @@ impl Provider for PostgresProvider {
                 summary: "Transactional parameterized INSERT into an allowlisted PostgreSQL table.".into(),
             },
             CapabilitySpec {
+                id: "pg.tx_insert_all".into(),
+                version: "0.6".into(),
+                effect: Effect::Write,
+                required_scope: "pg:write".into(),
+                params: vec![
+                    ParamSpec::required("table", UepType::Text),
+                    ParamSpec::required("rows", UepType::List(Box::new(UepType::Record))),
+                ],
+                return_type: UepType::Int,
+                idempotent: false,
+                summary: "Atomic multi-row parameterized INSERT transaction (COMMIT all or ROLLBACK all on constraint error).".into(),
+            },
+            CapabilitySpec {
                 id: "pg.update".into(),
                 version: "0.4".into(),
                 effect: Effect::Write,
@@ -613,7 +914,7 @@ impl Provider for PostgresProvider {
 
     fn invoke(&self, cap_id: &str, args: BTreeMap<String, Value>) -> UepResult<Value> {
         match cap_id {
-            "pg.schemas" => self.with_conn(|c| {
+            "pg.schemas" => self.with_conn_retryable(|c| {
                 let (tbl, _) = c.query_params(
                     "SELECT schema_name FROM information_schema.schemata ORDER BY schema_name",
                     &[],
@@ -624,7 +925,7 @@ impl Provider for PostgresProvider {
             "pg.tables" => {
                 let schema = args.get("schema").and_then(Value::as_str).unwrap_or(&self.cfg.schema);
                 let _ = Self::validate_ident(schema, "schema")?;
-                self.with_conn(|c| {
+                self.with_conn_retryable(|c| {
                     let (tbl, _) = c.query_params(
                         "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = $1 ORDER BY table_name, ordinal_position",
                         &[Value::Text(schema.into())],
@@ -686,7 +987,7 @@ impl Provider for PostgresProvider {
                     "SELECT {} FROM \"{}\".{}{}{} LIMIT ${} OFFSET ${}",
                     proj, self.cfg.schema, q_tbl.trim_matches('"'), where_clause, order_clause, p_lim_idx, p_off_idx
                 );
-                self.with_conn(|c| {
+                self.with_conn_retryable(|c| {
                     let (t, _) = c.query_params(&sql, &params, self.cfg.max_rows)?;
                     Ok(Value::Table(t))
                 })
@@ -733,7 +1034,7 @@ impl Provider for PostgresProvider {
                     "SELECT {}{}({}) AS agg_value FROM \"{}\".\"{}\"{}{}",
                     sel_group, safe_fn, col_expr, self.cfg.schema, q_tbl.trim_matches('"'), where_clause, group_clause
                 );
-                self.with_conn(|c| {
+                self.with_conn_retryable(|c| {
                     let (t, _) = c.query_params(&sql, &params, self.cfg.max_rows)?;
                     Ok(Value::Table(t))
                 })
@@ -756,9 +1057,54 @@ impl Provider for PostgresProvider {
                     "SELECT * FROM \"{}\".{} l INNER JOIN \"{}\".{} r ON l.{} = r.{} LIMIT $1",
                     self.cfg.schema, q_lt, self.cfg.schema, q_rt, q_lk, q_rk
                 );
-                self.with_conn(|c| {
+                self.with_conn_retryable(|c| {
                     let (t, _) = c.query_params(&sql, &[Value::Int(limit)], self.cfg.max_rows)?;
                     Ok(Value::Table(t))
+                })
+            }
+            "pg.tx_insert_all" => {
+                self.require_writable()?;
+                let tbl = args.get("table").and_then(Value::as_str)
+                    .ok_or_else(|| UepError::new(ErrorCode::TypeError, "'table' must be Text"))?;
+                let q_tbl = self.validate_table(tbl)?;
+                let row_vals = match args.get("rows") {
+                    Some(Value::List(items)) if !items.is_empty() => items,
+                    _ => return Err(UepError::new(ErrorCode::TypeError, "'rows' must be non-empty List of Records")),
+                };
+                let mut prepared = Vec::with_capacity(row_vals.len());
+                for item in row_vals {
+                    let rec = match item {
+                        Value::Record(m) if !m.is_empty() => m,
+                        _ => return Err(UepError::new(ErrorCode::TypeError, "Each entry in 'rows' must be a non-empty Record")),
+                    };
+                    let mut cols = Vec::with_capacity(rec.len());
+                    let mut ph = Vec::with_capacity(rec.len());
+                    let mut params = Vec::with_capacity(rec.len());
+                    for (i, (k, v)) in rec.iter().enumerate() {
+                        cols.push(Self::validate_ident(k, "column")?);
+                        ph.push(format!("${}", i + 1));
+                        params.push(Self::validate_param_val(v)?);
+                    }
+                    let sql = format!(
+                        "INSERT INTO \"{}\".{} ({}) VALUES ({})",
+                        self.cfg.schema, q_tbl, cols.join(", "), ph.join(", ")
+                    );
+                    prepared.push((sql, params));
+                }
+                self.with_conn(|c| {
+                    c.simple_exec("BEGIN")?;
+                    let mut total_affected = 0i64;
+                    for (sql, params) in &prepared {
+                        match c.query_params(sql, params, 1) {
+                            Ok((_, affected)) => total_affected += affected,
+                            Err(e) => {
+                                let _ = c.simple_exec("ROLLBACK");
+                                return Err(e);
+                            }
+                        }
+                    }
+                    c.simple_exec("COMMIT")?;
+                    Ok(Value::Int(total_affected))
                 })
             }
             "pg.insert" => {
