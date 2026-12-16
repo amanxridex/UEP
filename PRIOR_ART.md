@@ -85,6 +85,17 @@ While individual building blocks exist in compiler, database, and security liter
 
 ---
 
+## 4. Phase 4 Extensions & Updated Novelty Boundary (2026-12-16)
+
+Phase 4 added four system layers whose prior-art relationships are explicitly separated:
+
+1. **Universal Intent Compiler & Adaptive Semantic Grammar (`uep-core::intent_compiler`):** Deterministic normalization and lowering of restricted semantic verbs (`retrieve`, `search`, `filter`, `project`, `aggregate`, `reference`, `verify`, `return`) shares conceptual roots with relational algebra normalization and compiler IR lowering, while adding strict fail-closed non-amplification (`ClarificationRequired` instead of guessing write capabilities).
+2. **Distributed Authority Composition & Locality Placement (`uep-core::locality`, `uep-core::distributed_authority`, `uep-transport::fabric`):** Builds on System R / Catalyst cost pushdown, Denning IFC lattices, and Macaroons/Biscuit caveat attenuation. UEP's combined contribution is enforcing `DataResidencyPolicy` and per-hop `AttenuatedHopAuthority` + cross-provider IFC lattice obligations inside the same deterministic verification step that emits signed `TransformationCertificate`s.
+3. **Standardised Hybrid PQ mTLS (`uep-transport::tls`):** Reuses standard RFC 8446 TLS 1.3 (`rustls`) and IETF `X25519MLKEM768` / `MLKEM1024` rather than custom handshakes, pairing standard transport security with application-layer role/tenant/epoch certificate bindings.
+4. **Revocation-Purged Dataset Delta Synchronisation (`uep-core::context_sync`):** Combines standard SHA-384 content addressing and CDC/row-delta computation with synchronous principal/tenant revocation eviction.
+
+---
+
 ## 4. Open Prior-Art Research Gaps & Honest Limitations
 
 - **Unverified Formal Security Against Adaptive Symbolic Network Adversaries:** While `UEPQuantumGuard.tla` passed finite-state TLC verification (`2,653,056` distinct states, depth `15`), symbolic protocol provers (`ProVerif`, `Tamarin`) were not executed on the wire handshake due to missing local prover binaries.

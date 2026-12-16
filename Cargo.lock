@@ -1322,6 +1322,7 @@ name = "uep-app"
 version = "0.1.0"
 dependencies = [
  "uep-core",
+ "uep-providers",
  "uep-sdk",
  "uep-transport",
 ]

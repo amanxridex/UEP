@@ -808,18 +808,33 @@ pub fn render_program_canonical(prog: &Program) -> String {
         }
         out.push('\n');
     }
+    for inp in &prog.inputs {
+        out.push_str(&format!("in {}: {}", inp.name, inp.ty));
+        if let Some(d) = &inp.default {
+            out.push_str(" = ");
+            render_expr(&mut out, d);
+        }
+        out.push('\n');
+    }
     for s in &prog.statements {
         render_stmt(&mut out, s);
     }
     if let Some(r) = &prog.return_stmt {
-        out.push_str("return ");
-        render_expr(&mut out, &r.expr);
-        if r.as_ref {
-            out.push_str(" as_ref");
-        }
-        out.push('\n');
+        render_ret(&mut out, r);
     }
     out
+}
+
+fn render_ret(out: &mut String, r: &crate::ast::ReturnStmt) {
+    out.push_str("return ");
+    render_expr(out, &r.expr);
+    if r.as_ref {
+        out.push_str(" as_ref");
+    }
+    if let Some(ttl) = r.ttl_secs {
+        out.push_str(&format!(" ttl={}", ttl));
+    }
+    out.push('\n');
 }
 
 fn render_stmt(out: &mut String, s: &Stmt) {
@@ -840,7 +855,72 @@ fn render_stmt(out: &mut String, s: &Stmt) {
             render_expr(out, expr);
             out.push('\n');
         }
-        _ => {}
+        Stmt::Par { statements, .. } => {
+            out.push_str("par {\n");
+            for st in statements {
+                render_stmt(out, st);
+            }
+            out.push_str("}\n");
+        }
+        Stmt::If {
+            cond,
+            then_body,
+            then_return,
+            else_body,
+            else_return,
+            ..
+        } => {
+            out.push_str("if ");
+            render_expr(out, cond);
+            out.push_str(" {\n");
+            for st in then_body {
+                render_stmt(out, st);
+            }
+            if let Some(r) = then_return {
+                render_ret(out, r);
+            }
+            out.push('}');
+            if !else_body.is_empty() || else_return.is_some() {
+                out.push_str(" else {\n");
+                for st in else_body {
+                    render_stmt(out, st);
+                }
+                if let Some(r) = else_return {
+                    render_ret(out, r);
+                }
+                out.push('}');
+            }
+            out.push('\n');
+        }
+        Stmt::Try {
+            try_body,
+            try_return,
+            catch_var,
+            catch_body,
+            catch_return,
+            ..
+        } => {
+            out.push_str("try {\n");
+            for st in try_body {
+                render_stmt(out, st);
+            }
+            if let Some(r) = try_return {
+                render_ret(out, r);
+            }
+            out.push_str(&format!("}} catch {} {{\n", catch_var));
+            for st in catch_body {
+                render_stmt(out, st);
+            }
+            if let Some(r) = catch_return {
+                render_ret(out, r);
+            }
+            out.push_str("}\n");
+        }
+        Stmt::Drop { target, .. } => {
+            out.push_str("drop ");
+            render_expr(out, target);
+            out.push('\n');
+        }
     }
 }
 

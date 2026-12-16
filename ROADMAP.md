@@ -28,7 +28,7 @@
 - [x] Adversarial PQC regression suite (`quantum_adversarial_tests.rs`, `network_tests.rs`)
 - [x] PQC security benchmarks (`bench-pqc`, `SECURITY_BENCHMARKS.md`) & separated quantum/privacy research track (`QUANTUM_RESEARCH.md`, `uep-core::experimental_privacy`)
 
-## Phase 3: AI-Native Intelligence, Mathematical Optimisation & Security Assurance (In Verification / Finalising)
+## Phase 3: AI-Native Intelligence, Mathematical Optimisation & Security Assurance (Complete)
 - [x] Phase 3 Security Gate: `TransportSecurityMode::RequireStandardPqTls`, `rekey_pcs()`, durable replay WAL (`UEPRPL01`), durable `UEPVLT01` ref persistence, provider-side `ExecutionAuthority` enforcement (`MSG_PROVIDER_INVOKE_AUTH`), RFC 6962 consistency proofs (`SECURITY_ASSURANCE.md`)
 - [x] Official TLA+ TLC model checker run over `formal/UEPQuantumGuard.tla` (`Inv1`..`Inv11`, `76,874,753` states generated, `2,653,056` distinct states, depth `15`, zero errors) (`FORMAL_VERIFICATION.md`)
 - [x] UEP Semantic Core: deterministic intent IR & `SemanticResolver` with zero router LLM (`SEMANTIC_CORE.md`)
@@ -41,7 +41,14 @@
 - [x] Literature & patent prior-art comparison (`PRIOR_ART.md`)
 - [x] Isolated multi-model AI evaluation (`eval-lab/`): `108` tasks (`108/108` ground truth verified), real open-weight BPE tokenizers + live CPU inference (`SmolLM2-135M-Instruct` & `Qwen2.5-0.5B-Instruct`), documented in `ADAPTIVE_LANGUAGE.md` & `AI_EVALUATION.md`
 
-## Phase 4 (Future Ecosystem & External Transport/Connectors)
-- External audited hybrid PQ TLS 1.3 (`rustls` + PQ KEM) / QUIC / HTTP/3 bindings over `FrameTransport`
-- Symbolic wire protocol proof verification using `ProVerif` / `Tamarin`
-- External native data connectors (PostgreSQL/Supabase with RLS, object storage, domain ecosystems) with independent security audit prior to production deployment
+## Phase 4: Native Connectivity, Universal Intent Compilation & Distributed Intelligence (Complete)
+- [x] Standardised RFC 8446 Hybrid PQ TLS 1.3 mTLS (`X25519MLKEM768` & `MLKEM1024`) across all 5 cluster paths (`TRANSPORT.md`, `SECURITY_ASSURANCE.md`) + Official TLC verification of `Inv1`..`Inv15` (`245,903,873` states generated, `0` errors) (`FORMAL_VERIFICATION.md`)
+- [x] Universal Intent Compiler & 14-primitive Adaptive Semantic Grammar (`UEP-ASG 0.4`) (`UNIVERSAL_INTENT_COMPILER.md`, `SEMANTIC_GRAMMAR.md`)
+- [x] UEP Native Provider SDKs in Rust (`crates/uep-sdk`), Python (`sdk/python/`), and TypeScript (`sdk/typescript/`) with automated conformance suites (`NATIVE_PROVIDER_SDK.md`)
+- [x] Real-world native providers: PostgreSQL PGv3 (`PROVIDER_POSTGRESQL.md`), Supabase RLS (`PROVIDER_SUPABASE.md`), Hardened FS/Document (`PROVIDER_FILESYSTEM.md`), S3 Object Storage (`PROVIDER_OBJECT_STORAGE.md`), Google Drive v3 OAuth contract (`PROVIDER_GOOGLE_DRIVE.md`), & Standalone Native UEP App `uep-app` (`NATIVE_UEP_APPLICATION.md`)
+- [x] UEP Fabric failover, Data Locality 1M-row pushdown & residency gates, Context Delta Sync revocation eviction, and Distributed Authority `TransformationCertificate` (`UEP_FABRIC.md`, `DATA_LOCALITY.md`, `CONTEXT_SYNCHRONISATION.md`, `DISTRIBUTED_AUTHORITY.md`)
+- [x] End-to-end verification of all 10 multi-provider scenarios (`REAL_WORLD_EVALUATION.md`), `eval-lab` `140/140` + 3-regime CPU inference + isolated MCP/Code Mode comparison (`AI_EVALUATION.md`), and `bench-p4` (`BENCHMARKS.md`)
+
+## Future Ecosystem & External Production Deployment
+- Live external cloud account / managed daemon verification (`postgres.exe`, hosted Supabase, MinIO/S3, live Google OAuth) in credentialed staging environments
+- Symbolic protocol proof verification using `ProVerif` / `Tamarin` and external third-party cryptographic audit prior to production deployment

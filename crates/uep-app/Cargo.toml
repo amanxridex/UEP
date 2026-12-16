@@ -9,3 +9,6 @@ description = "Standalone Native UEP Application (IP Portfolio & Compliance Work
 uep-core = { path = "../uep-core" }
 uep-sdk = { path = "../uep-sdk" }
 uep-transport = { path = "../uep-transport" }
+
+[dev-dependencies]
+uep-providers = { path = "../uep-providers" }

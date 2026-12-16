@@ -203,3 +203,12 @@ See [SEMANTIC_CORE.md](SEMANTIC_CORE.md), [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md)
 - **Privilege-Free Execution Memory (`uep-core::exec_memory`):** Tenant-isolated parameterised plan cache requiring live revalidation of caller scopes, `cap_digest`, `policy_version`, TTL freshness, and parameter types on every reuse.
 - **Authority-Preserving Pareto Optimisation (`uep-core::math_opt`):** Hard security/authority monotonicity verifier (`AuthorityProofVerifier::verify_transformation` issuing `TransformationProofCertificate`) gating 5-tuple `CostVector` Pareto plan selection.
 - **Deterministic Execution Recovery (`uep-core::recovery`):** Typed recovery classification enabling read-only failover or reference reacquisition while refusing automatic retries for non-idempotent write failures (`RequireModelOrApproval`).
+
+---
+
+## 14. Phase 4 Protocol, Control Plane, Compiler & Fabric Additions (`v0.4-p4`)
+
+- **Control-Plane Wire Opcodes (`uep-core::wire`):** `ControlRevokeCert (0x1F)`, `ControlRotateEpoch (0x20)`, `ControlHealth (0x21)`, and `ControlAck (0x22)` enforcing `UepCertRole::Admin` + tenant isolation on revocation and policy rotation.
+- **Standardised Hybrid PQ TLS 1.3 mTLS (`uep-transport::tls`):** RFC 8446 mTLS using `X25519MLKEM768 (0x11EC)` and `MLKEM1024 (0x0202)` across all 5 cluster paths (`Client<->Runtime`, `Runtime<->Provider`, `Provider<->Registry`, `Runtime<->Registry`, `Admin`).
+- **Universal Intent Compiler & Adaptive Semantic Grammar (`UEP-ASG 0.4`):** Deterministic 14-primitive normalization and lowering (`UNIVERSAL_INTENT_COMPILER.md`, `SEMANTIC_GRAMMAR.md`) translating compact model-facing intent pipelines into canonical UEP ASTs without a router LLM.
+- **Distributed Fabric, Locality & Context Synchronisation:** Multi-node health probing, `DataResidencyPolicy` enforcement, idempotent read failover (`UEP_FABRIC.md`), cost-based source pushdown (`DATA_LOCALITY.md`), SHA-384 row/schema delta sync with zero-grace revocation eviction (`CONTEXT_SYNCHRONISATION.md`), and compositional `TransformationCertificate` verification (`DISTRIBUTED_AUTHORITY.md`).

@@ -2,6 +2,22 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.4.0-phase4] - 2026-12-16
+### Added
+- **Phase 4A Hybrid PQ TLS 1.3 mTLS & Expanded TLA+ (`uep-transport::tls`, `formal/UEPQuantumGuard.tla`):**
+  - Pure-Rust RFC 8446 TLS 1.3 mTLS across all 5 cluster paths (`Client<->Runtime`, `Runtime<->Provider`, `Provider<->Registry`, `Runtime<->Registry`, `Admin`) using IETF `X25519MLKEM768` (`0x11EC`) & `MLKEM1024` (`0x0202`), Ed25519 PKI certs (`rcgen` + `x509-parser`), revocation epoch pool flushing, and Admin control frames (`0x1F..0x22`).
+  - Official TLA+ TLC verification expanded to `Inv1`..`Inv15` (`245,903,873` states generated, `16,180,224` distinct states, depth `16`, `0` violations).
+- **Phase 4B Universal Intent Compiler (`uep-core::intent_compiler`, `uep-cli eval-intent`):**
+  - 14-primitive Adaptive Semantic Grammar (`UEP-ASG 0.4`), fail-closed `IntentFailureKind` diagnostics, authority-invariant normalization, and fixed AST canonical rendering (`in`, `par`, `if/else`, `try/catch`, `drop`, `&&`/`||`).
+- **Phase 4C Native Provider SDKs (`crates/uep-sdk`, `sdk/python/`, `sdk/typescript/`, `NATIVE_PROVIDER_SDK.md`):**
+  - Cross-language Provider SDKs enforcing typed params/outputs, R/W scope gating, row/deadline budgets, cancellation, provenance, and `UEP\x02` registration/hosting with automated 5–6-point conformance suites.
+- **Phase 4D Real-World Providers & Standalone Native App (`uep-providers`, `crates/uep-app`):**
+  - PostgreSQL (`postgres-protocol` PGv3 wire), Supabase PostgREST/Storage RLS (`service_role` blocked), hardened symlink/reparse/TOCTOU Filesystem & Document intelligence, S3 Object Storage HTTP `Range`, Google Drive v3 OAuth contract simulator, and standalone `IpWorkbenchApp` (`workbench.*`) running natively over PQ mTLS + `ExecutionAuthority`.
+- **Phase 4E UEP Fabric, Data Locality, Context Sync & Distributed Authority (`uep-core`, `uep-transport`):**
+  - Multi-node PQ mTLS failover routing (`fabric.rs`), residency-enforced cost pushdown (`locality.rs`), SHA-384 row/schema delta sync with zero-grace revocation eviction (`context_sync.rs`), and compositional IFC/authority `TransformationCertificate` verification (`distributed_authority.rs`).
+- **Phase 4F Scenarios, Benchmarks & Expanded AI Evaluation Lab (`bench-p4`, `eval-lab/`):**
+  - All 10 multi-provider scenarios passing; `bench-p4` sustained Hybrid PQ mTLS `34,205 req/s`; `eval-lab` upgraded to `140/140` verified tasks, 3-regime live CPU runs (`Qwen2.5-0.5B-Instruct` reaching `14/14 = 100.0%` syntax & semantic accuracy on `UEP-ASG 0.4`), and isolated MCP/Code Mode E2E comparisons.
+
 ## [0.3.0-phase3] - 2026-12-16
 ### Added
 - **Phase 3 Security Gate Hardening (`uep-core`, `uep-transport`, `SECURITY_ASSURANCE.md`):**

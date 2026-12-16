@@ -1,4 +1,4 @@
-# UEP Technical Architecture (Phase 1)
+# UEP Technical Architecture (Phases 1 – 4)
 
 ## 1. Architectural Overview
 
@@ -60,10 +60,14 @@ UEP/
 │   │       ├── capability.rs   # Native Provider trait, Indexed CapabilityRegistry, Deltas
 │   │       ├── codec.rs        # Legacy/diagnostic text+JSON wire helpers
 │   │       ├── context_engine.rs # Phase 3 AdaptiveContextEngine & ResultContract negotiation
+│   │       ├── context_sync.rs # Phase 4E Snapshot fingerprints, row/schema deltas, revocation eviction
+│   │       ├── distributed_authority.rs # Phase 4E Hop attenuation, residency, IFC lattice, TransformationCertificate
 │   │       ├── error.rs        # Structured UEP-E* error system
 │   │       ├── exec_memory.rs  # Phase 3 Privilege-free ExecutionMemory plan cache & revalidation
 │   │       ├── experimental_privacy.rs # Isolated Research Track B (SHAKE256 commitments + DP)
+│   │       ├── intent_compiler.rs # Phase 4B Universal Intent Compiler & UEP-ASG 0.4 lowering
 │   │       ├── lexer.rs        # Bounded Tokenizer with source spans
+│   │       ├── locality.rs     # Phase 4E DataResidencyPolicy & cost-based locality optimiser
 │   │       ├── math_opt.rs     # Phase 3 5-tuple Pareto CostVector & AuthorityProofVerifier
 │   │       ├── optimiser.rs    # Phase 2 AST Optimiser (fusion, pushdown, read CSE)
 │   │       ├── parser.rs       # Bounded Recursive-descent parser
@@ -81,25 +85,37 @@ UEP/
 │   │       ├── validator.rs    # Effect (read/write), budget, & graph safety validator
 │   │       ├── value.rs        # Typed runtime values (Scalar, Record, Table, Ref)
 │   │       └── wire.rs         # Adaptive UEP\x02 / UBFv2 columnar binary TLV + Zlib + PQ frames
-│   ├── uep-transport/          # Framed TCP/IPC network transport + Quantum Guard TCP sessions
+│   ├── uep-sdk/                # Phase 4C Rust Native Provider SDK + conformance verifier
+│   ├── uep-transport/          # TCP/IPC + Phase 4A Hybrid PQ mTLS 1.3 + Phase 4E Fabric routing
 │   │   └── src/
-│   │       └── lib.rs
-│   ├── uep-providers/          # Native test providers for validation
+│   │       ├── lib.rs
+│   │       ├── tls.rs          # Standard RFC 8446 TLS 1.3 mTLS (`X25519MLKEM768` / `MLKEM1024`)
+│   │       └── fabric.rs       # Multi-node health probing, residency routing, & idempotent failover
+│   ├── uep-providers/          # Phase 1 test providers + Phase 4D real-world connectors
 │   │   └── src/
 │   │       ├── lib.rs
 │   │       ├── memdb.rs        # In-memory database provider
-│   │       ├── fs.rs           # Sandboxed local directory provider
+│   │       ├── fs.rs           # Hardened symlink/TOCTOU-checked document & search provider
 │   │       ├── dataset.rs      # Structured dataset provider
-│   │       └── math.rs         # Mathematical & statistical aggregation provider
-│   ├── uep-cli/                # CLI demonstration, server binaries & benchmarks (`bench`, `bench-p2`, `bench-pqc`, `bench-p3`)
+│   │       ├── math.rs         # Mathematical & statistical aggregation provider
+│   │       ├── postgres.rs     # PostgreSQL v3 wire (`postgres-protocol`) parameterized provider
+│   │       ├── supabase.rs     # Supabase PostgREST/Storage RLS provider (zero service_role)
+│   │       ├── object_store.rs # S3-compatible HTTP REST Range/ETag object storage provider
+│   │       ├── google_drive.rs # Native Google Drive v3 OAuth REST provider contract
+│   │       └── http_wire.rs    # Pure-Rust HTTP/1.1 client/test server & RFC 8259 JSON parser
+│   ├── uep-app/                # Phase 4D Standalone Native UEP Application (`workbench.*`)
+│   ├── uep-cli/                # CLI demo, `eval`, `eval-intent`, servers, & `bench..bench-p4`
 │   │       └── src/
 │   │           └── main.rs
+├── sdk/
+│   ├── python/                 # Phase 4C Python Native Provider SDK + conformance suite
+│   └── typescript/             # Phase 4C TypeScript Native Provider SDK + conformance suite
 ├── clients/
 │   ├── python/                 # Independent stdlib Python 3 UEP TCP client & conformance tests
 │   └── typescript/             # Independent Node.js TypeScript UEP TCP client & conformance tests
-├── eval-lab/                   # Strictly isolated AI tokenizer & local LLM evaluation laboratory
+├── eval-lab/                   # Isolated AI tokenizer, live LLM (3-regime), & E2E MCP/Code Mode lab
 ├── formal/
-│   ├── UEPQuantumGuard.tla     # TLA+ specification checked by official TLC (`Inv1`..`Inv11`)
+│   ├── UEPQuantumGuard.tla     # TLA+ spec verified by official TLC (`Inv1`..`Inv15`)
 │   └── UEPQuantumGuard.cfg
 └── tests / examples / docs
 ```

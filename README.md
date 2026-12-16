@@ -198,15 +198,34 @@ cargo run -p uep-cli --release -- bench-p2
 # UEP Quantum Guard security & post-quantum cryptographic benchmarks
 cargo run -p uep-cli --release -- bench-pqc
 
-# Phase 3 controlled benchmarks (zlib parity, early-exit ref scans, Pareto+proof overhead, 500-req TCP)
+# Phase 3 controlled benchmarks
 cargo run -p uep-cli --release -- bench-p3
+
+# Phase 4 real-world, Intent Compiler, 1M locality, Context Sync & PQ mTLS benchmarks
+cargo run -p uep-cli --release -- bench-p4
+```
+
+### Run Cross-Language Native Provider SDK Conformance Suites (`Phase 4C`)
+
+```bash
+cargo test -p uep-sdk
+python sdk/python/test_provider_conformance.py
+node sdk/typescript/test_provider_conformance.ts
 ```
 
 ---
 
 ## Measured Benchmark Highlights (`--release`)
 
-All metrics below are directly measured locally via `uep-cli bench-p2` (detailed methodology, caveats, and unverified LLM-API items are documented in [BENCHMARKS.md](BENCHMARKS.md)):
+All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p3`, `bench-p4`, and `eval-lab/run_eval.py` (detailed methodology, caveats, and external credential boundaries are documented in [BENCHMARKS.md](BENCHMARKS.md), [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md), and [AI_EVALUATION.md](AI_EVALUATION.md)):
+
+- **Phase 4 Hybrid PQ mTLS & Fabric (`bench-p4`):**
+  - Sustained `500` requests over Hybrid `X25519MLKEM768` TLS 1.3 mTLS across `5` pooled sockets: **`14.62 ms`** total (**`34,205 req/s`**, `p50 = 0.09 ms`, `p95 = 0.20 ms`, `p99 = 0.31 ms`) vs `5.51 ms` `p50` for fresh cold PQ mTLS handshakes.
+  - Universal Intent Compiler (`UEP-ASG 0.4`): `p50 = 12.8 µs`; `1M`-row residency-enforced locality pushdown planning: `p50 = 0.50 µs` (`128,000,000 B -> 768 B`, `99.9994%` wire savings); `ContextSyncStore` 1% delta on 10k rows: `2,044 B` vs `237,844 B` (`99.1%` saved).
+- **Phase 4 Live Local AI Evaluation (`eval-lab`, CPU FP32):**
+  - `140 / 140` tasks verified against both `uep-cli eval` (`UEP v0.1`) and `uep-cli eval-intent` (`UEP-ASG 0.4`).
+  - `Qwen/Qwen2.5-0.5B-Instruct` (`14` held-out tasks across `7` categories): improved from `85.7%` syntax / `78.6%` semantic (`UEP v0.1`) to **`100.0%` (`14/14`) syntax & semantic accuracy** on `UEP-ASG 0.4` (`26.21` mean output tokens). `SmolLM2-135M-Instruct` improved from `57.1%` -> `78.6%` semantic accuracy.
+  - Isolated E2E 10k-row aggregation (`Qwen2.5` tokens / wire): MCP `487,393 B` (`262,652` tok) vs Code Mode `504 B` (`83` tok) vs Native UEP `187 B` (`112` tok).
 
 - **Adaptive Discovery (`N=100,000` capabilities):** Cold cache `147.51 ms`; warm cache `p50 = 8.20 ms` (`p95 = 12.60 ms`, `p99 = 33.19 ms`), returning 10 matched capabilities in `490 B` (cached digest ack: `47 B`).
 - **Adaptive Wire Encoding (5,000-row sparse/dictionary table):**
@@ -252,6 +271,11 @@ All metrics below are directly measured locally via `uep-cli bench-p2` (detailed
 | [DECISIONS.md](DECISIONS.md) | Architectural Decision Records (ADRs) |
 | [CONTEXT.md](CONTEXT.md) | Background research and design evolution |
 | [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md) | Phased roadmap and release history |
+| [UNIVERSAL_INTENT_COMPILER.md](UNIVERSAL_INTENT_COMPILER.md) & [SEMANTIC_GRAMMAR.md](SEMANTIC_GRAMMAR.md) | Phase 4B Universal Intent Compiler & 14-primitive UEP-ASG 0.4 EBNF |
+| [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) & [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) | Phase 4C Rust/Python/TypeScript Provider SDKs & `uep-app` workbench |
+| `PROVIDER_*.md` | Phase 4D Postgres, Supabase, Hardened FS, Object Storage, & Google Drive specs |
+| [UEP_FABRIC.md](UEP_FABRIC.md), [DATA_LOCALITY.md](DATA_LOCALITY.md), [CONTEXT_SYNCHRONISATION.md](CONTEXT_SYNCHRONISATION.md), [DISTRIBUTED_AUTHORITY.md](DISTRIBUTED_AUTHORITY.md) | Phase 4E distributed Fabric failover, locality pushdown, deltas, & certificates |
+| [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) | Phase 4 consolidated verification across 10 multi-provider scenarios & boundaries |
 
 ---
 

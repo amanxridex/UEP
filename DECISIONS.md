@@ -234,3 +234,27 @@ This document records the foundational architectural decisions for the **Univers
 - **Status:** Accepted
 - **Context:** Relying only on Rust and Python clients risks overfitting wire framing to two implementations.
 - **Decision:** Implement a third independent TypeScript client (`clients/typescript/uep_client.ts`) targeting Node.js using zero UEP Rust imports and verified against shared conformance fixtures (`conformance/vectors.json`) plus a live 5-process TCP cross-language session.
+
+---
+
+## ADR-023: Pure-Rust RFC 8446 Hybrid PQ TLS 1.3 mTLS (`rustls` + `ml-kem`) Over Custom Handshakes
+
+- **Status:** Accepted (Phase 4A)
+- **Context:** Unreviewed custom handshakes cannot stand in for audited TLS 1.3 transport, and C/NASM-dependent TLS crates (`aws-lc-sys`, `ring`) fail on Windows-GNU hosts lacking `gcc`/`nasm`.
+- **Decision:** Implement standard RFC 8446 TLS 1.3 mutual authentication on `rustls 0.23.49` + `rustls-rustcrypto` paired with IETF `X25519MLKEM768 (0x11EC)` and `MLKEM1024 (0x0202)` `SupportedKxGroup`s (`ml-kem 0.3.8`, `x25519-dalek 3.0`), `rcgen`, and `x509-parser` across all 5 UEP cluster paths. External classical HTTPS endpoints explicitly report `EXTERNAL_CLASSICAL_TLS_UNVERIFIED_PQ`.
+
+---
+
+## ADR-024: Pure-Rust `postgres-protocol` PGv3 Wire Driver Over C `libpq` or `tokio`/`windows-sys`
+
+- **Status:** Accepted (Phase 4D)
+- **Context:** Full async `postgres` / `tokio` crates transitively require `windows-sys` import library linking (`dlltool.exe`), which fails on Windows-GNU toolchains without MinGW binutils.
+- **Decision:** Build `PostgresProvider` directly atop official `postgres-protocol` + `std::net::TcpStream` (`MD5` + `SCRAM-SHA-256` auth, `Parse`/`Describe`/`Bind`/`Execute`/`Sync`, explicit `BEGIN`/`COMMIT`/`ROLLBACK`), preserving 100% PGv3 wire fidelity with fast C-free builds.
+
+---
+
+## ADR-025: 14-Primitive Universal Intent Compiler & Grammar-Constrained Inference Research (`UEP-ASG 0.4`)
+
+- **Status:** Accepted (Phase 4B / 4F)
+- **Context:** Tiny open-weight models (`135M`–`0.5B`) scored only `40%`–`60%` on unconstrained `UEP v0.1` in Phase 3 (`64`-token truncation + pipe keyword hallucination).
+- **Decision:** Introduce `UniversalIntentCompiler` (`UEP-ASG 0.4`) to deterministically normalize benign aliases and lower high-level semantic pipelines into canonical UEP ASTs without expanding authority or using an extra LLM. In `eval-lab`, `Qwen2.5-0.5B-Instruct` reached `14/14` (`100.0%`) syntax & semantic accuracy with `max_new_tokens=128`.

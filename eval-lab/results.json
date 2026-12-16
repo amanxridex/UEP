@@ -1,301 +1,1002 @@
 {
-  "total_tasks": 108,
-  "dev_tasks": 33,
-  "held_out_tasks": 75,
-  "ground_truth_verified": 108,
+  "total_tasks": 140,
+  "dev_tasks": 44,
+  "held_out_tasks": 96,
+  "ground_truth_uep_v01_verified": 140,
+  "ground_truth_uep_asg_verified": 140,
   "ground_truth_mismatches": [],
   "tokenizer_measurements": {
     "Qwen/Qwen2.5-0.5B-Instruct": {
-      "held_out_tasks": 75,
+      "held_out_tasks": 96,
       "catalog_prompt_tokens": {
         "mcp": 429,
         "codemode": 40,
-        "uep_sigs": 64
+        "uep_sigs": 52,
+        "uep_asg_grammar": 142
       },
       "mean_output_tokens": {
-        "mcp": 50.36,
-        "codemode": 26.23,
-        "uep_v01": 27.91,
-        "uep_compact": 24.77,
-        "semantic_ir": 25.91
+        "mcp": 51.4,
+        "codemode": 27.38,
+        "uep_v01": 27.18,
+        "uep_compact": 24.4,
+        "semantic_ir": 25.98,
+        "uep_asg": 25.42
       },
       "mean_total_context_tokens_cold": {
-        "mcp": 497.03,
-        "codemode": 83.89,
-        "uep_v01": 109.57,
-        "uep_compact": 106.44,
-        "semantic_ir": 43.57
+        "mcp": 498.59,
+        "codemode": 85.57,
+        "uep_v01": 97.38,
+        "uep_compact": 94.59,
+        "semantic_ir": 44.18,
+        "uep_asg": 185.61
       }
     },
     "HuggingFaceTB/SmolLM2-135M-Instruct": {
-      "held_out_tasks": 75,
+      "held_out_tasks": 96,
       "catalog_prompt_tokens": {
         "mcp": 446,
         "codemode": 51,
-        "uep_sigs": 87
+        "uep_sigs": 70,
+        "uep_asg_grammar": 166
       },
       "mean_output_tokens": {
-        "mcp": 52.47,
-        "codemode": 31.93,
-        "uep_v01": 33.0,
-        "uep_compact": 30.15,
-        "semantic_ir": 29.36
+        "mcp": 53.49,
+        "codemode": 33.46,
+        "uep_v01": 31.89,
+        "uep_compact": 29.33,
+        "semantic_ir": 29.45,
+        "uep_asg": 29.21
       },
       "mean_total_context_tokens_cold": {
-        "mcp": 517.21,
-        "codemode": 101.68,
-        "uep_v01": 138.75,
-        "uep_compact": 135.89,
-        "semantic_ir": 48.11
+        "mcp": 518.69,
+        "codemode": 103.66,
+        "uep_v01": 121.08,
+        "uep_compact": 118.53,
+        "semantic_ir": 48.65,
+        "uep_asg": 214.41
       }
+    }
+  },
+  "e2e_protocol_comparison": {
+    "task": "10k_events_regional_revenue_aggregation_equivalent",
+    "note": "MCP fetches full 10k JSON records; Code Mode and UEP aggregate server/runtime-side and return compact grouped totals.",
+    "mcp_isolated": {
+      "cold_wire_bytes": 487393,
+      "cold_rtt": 2,
+      "full_context_tokens_qwen25": 262652,
+      "p50_ms": 18.01
+    },
+    "codemode_isolated": {
+      "cold_wire_bytes": 504,
+      "cold_rtt": 2,
+      "cold_context_tokens_qwen25": 83,
+      "p50_ms": 1.89
+    },
+    "uep_native_ubfv2": {
+      "cold_wire_bytes": 187,
+      "cold_rtt": 2,
+      "cold_context_tokens_qwen25": 112,
+      "p50_ms": 19.96
     }
   },
   "live_model_evals": [
     {
       "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
       "device": "cpu",
-      "evaluated_held_out_tasks": 10,
-      "first_attempt_valid_count": 6,
-      "first_attempt_valid_pct": 60.0,
-      "after_deterministic_syntax_repair_count": 6,
-      "after_deterministic_syntax_repair_pct": 60.0,
-      "mean_output_tokens": 64.0,
-      "mean_generation_ms": 6457.2,
-      "cases": [
-        {
-          "id": "simple_query_03",
-          "category": "simple_query",
-          "generated_tokens": 64,
-          "gen_ms": 6812.9,
-          "exec_ms": 22.2,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"Japan\") | limit(8)",
-          "error_snippet": ""
+      "regimes": {
+        "uep_v01_unconstrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 12,
+          "syntax_valid_pct": 85.7,
+          "semantic_accuracy_count": 8,
+          "semantic_accuracy_pct": 57.1,
+          "mean_output_tokens": 38.5,
+          "mean_gen_ms": 3565.4,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 26,
+              "gen_ms": 3031.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 26,
+              "gen_ms": 2710.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 34,
+              "gen_ms": 3280.3,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, revenue) | limit(17)",
+              "error_or_out": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'revenue' in select()"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 33,
+              "gen_ms": 3145.7,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, revenue) | limit(5)",
+              "error_or_out": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'revenue' in select()"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 33,
+              "gen_ms": 3269.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(plan == \"Brazil\") | select(id, spend) | limit(2)",
+              "error_or_out": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=25 ~tok=11\ntable(id|spend; 0 rows)[]"
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 33,
+              "gen_ms": 3320.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(plan == \"France\") | select(id, spend) | limit(2)",
+              "error_or_out": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=25 ~tok=11\ntable(id|spend; 0 rows)[]"
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 35,
+              "gen_ms": 3125.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(150)",
+              "error_or_out": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=51 ~tok=28\ntable(id|spend; 3 rows)[1|240.0; 3|1200.0; 5|310.0]"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 35,
+              "gen_ms": 3141.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(180)",
+              "error_or_out": "@uep 0.1 OK req=req_1 exec=exec_2 ops=3 waves=0 ms=0 bytes=51 ~tok=28\ntable(id|spend; 3 rows)[1|240.0; 3|1200.0; 5|310.0]"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 33,
+              "gen_ms": 3095.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 33,
+              "gen_ms": 3065.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 24,
+              "gen_ms": 2475.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 24,
+              "gen_ms": 2497.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 85,
+              "gen_ms": 6903.5,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 85,
+              "gen_ms": 6854.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+              "error_or_out": "OK"
+            }
+          ]
         },
-        {
-          "id": "simple_query_04",
-          "category": "simple_query",
-          "generated_tokens": 64,
-          "gen_ms": 6615.9,
-          "exec_ms": 51.8,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"Brazil\") | limit(9)",
-          "error_snippet": ""
+        "uep_asg_unconstrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 13,
+          "syntax_valid_pct": 92.9,
+          "semantic_accuracy_count": 11,
+          "semantic_accuracy_pct": 78.6,
+          "mean_output_tokens": 30.71,
+          "mean_gen_ms": 3074.6,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 21,
+              "gen_ms": 2416.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 21,
+              "gen_ms": 2329.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 25,
+              "gen_ms": 2717.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 24,
+              "gen_ms": 2626.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 20,
+              "gen_ms": 2309.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "retrieve(\"users\") | project(id, spend) | return(limit=2)",
+              "error_or_out": "@intent primitives=4 norms=1 caps=1\n@lowered uep 0.1; return read memdb.query(table=\"users\") | select(id, spend) | limit(2); \n@uep 0.1 OK req=req_1 exec=exec_2 "
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 20,
+              "gen_ms": 2336.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "retrieve(\"users\") | project(id, spend) | return(limit=2)",
+              "error_or_out": "@intent primitives=4 norms=1 caps=1\n@lowered uep 0.1; return read memdb.query(table=\"users\") | select(id, spend) | limit(2); \n@uep 0.1 OK req=req_1 exec=exec_2 "
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 23,
+              "gen_ms": 2573.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=150) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 24,
+              "gen_ms": 2650.9,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "retrieve(\"events_180s\") | reference(ttl=180) | return()",
+              "error_or_out": "@clarify op=retrieve_events_180s msg=Target 'events_180s' cannot be uniquely grounded without speculation across 17 authorized read capabilities"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 37,
+              "gen_ms": 3547.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 37,
+              "gen_ms": 3534.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 24,
+              "gen_ms": 2558.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 24,
+              "gen_ms": 2586.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 65,
+              "gen_ms": 5396.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 65,
+              "gen_ms": 5461.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            }
+          ]
         },
-        {
-          "id": "large_dataset_03",
-          "category": "large_dataset",
-          "generated_tokens": 64,
-          "gen_ms": 9312.7,
-          "exec_ms": 32.7,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(25)",
-          "error_snippet": ""
-        },
-        {
-          "id": "large_dataset_04",
-          "category": "large_dataset",
-          "generated_tokens": 64,
-          "gen_ms": 8591.0,
-          "exec_ms": 29.4,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(30)",
-          "error_snippet": ""
-        },
-        {
-          "id": "aggregation_03",
-          "category": "aggregation",
-          "generated_tokens": 64,
-          "gen_ms": 5757.8,
-          "exec_ms": 24.8,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "n = read memdb.query(table=\"users\") | filter(country == \"Japan\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
-          "error_snippet": ""
-        },
-        {
-          "id": "aggregation_04",
-          "category": "aggregation",
-          "generated_tokens": 64,
-          "gen_ms": 5787.9,
-          "exec_ms": 23.0,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "n = read memdb.query(table=\"users\") | filter(country == \"Brazil\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
-          "error_snippet": ""
-        },
-        {
-          "id": "persistent_ref_03",
-          "category": "persistent_ref",
-          "generated_tokens": 64,
-          "gen_ms": 5163.8,
-          "exec_ms": 24.8,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return read memdb.query(table=\"events\") | filter(country == \"India\") | limit(150)",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E500 Table 'events' does not exist"
-        },
-        {
-          "id": "persistent_ref_04",
-          "category": "persistent_ref",
-          "generated_tokens": 64,
-          "gen_ms": 5768.3,
-          "exec_ms": 24.6,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return read memdb.query(table=\"events\") | filter(country == \"India\") | limit(10)",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E500 Table 'events' does not exist"
-        },
-        {
-          "id": "multi_provider_03",
-          "category": "multi_provider",
-          "generated_tokens": 64,
-          "gen_ms": 5347.2,
-          "exec_ms": 19.6,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\") | group(by=[region]) | count()\nif u >= 2 { return \"large\" } else { return \"small\" }",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=3 waves=2 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'region' in group()"
-        },
-        {
-          "id": "multi_provider_04",
-          "category": "multi_provider",
-          "generated_tokens": 64,
-          "gen_ms": 5414.3,
-          "exec_ms": 22.8,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\") | group(by=[region]) | count()\nif u >= 2 { return \"large\" } else { return \"small\" }",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=3 waves=2 ms=0 bytes=0 ~tok=0\n@error UEP-E203 Unknown column 'region' in group()"
+        "uep_asg_grammar_constrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 13,
+          "syntax_valid_pct": 92.9,
+          "semantic_accuracy_count": 11,
+          "semantic_accuracy_pct": 78.6,
+          "mean_output_tokens": 29.71,
+          "mean_gen_ms": 3033.6,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 20,
+              "gen_ms": 2338.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 20,
+              "gen_ms": 2307.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 24,
+              "gen_ms": 2630.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 23,
+              "gen_ms": 2494.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 19,
+              "gen_ms": 2264.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "retrieve(\"users\") | project(id, spend) | return(limit=2)",
+              "error_or_out": "@intent primitives=4 norms=1 caps=1\n@lowered uep 0.1; return read memdb.query(table=\"users\") | select(id, spend) | limit(2); \n@uep 0.1 OK req=req_1 exec=exec_2 "
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 19,
+              "gen_ms": 2312.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "retrieve(\"users\") | project(id, spend) | return(limit=2)",
+              "error_or_out": "@intent primitives=4 norms=1 caps=1\n@lowered uep 0.1; return read memdb.query(table=\"users\") | select(id, spend) | limit(2); \n@uep 0.1 OK req=req_1 exec=exec_2 "
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 22,
+              "gen_ms": 2520.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=150) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 23,
+              "gen_ms": 2507.0,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "retrieve(\"events_180s\") | reference(ttl=180) | return()",
+              "error_or_out": "@clarify op=retrieve_events_180s msg=Target 'events_180s' cannot be uniquely grounded without speculation across 17 authorized read capabilities"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 36,
+              "gen_ms": 3384.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 36,
+              "gen_ms": 3500.3,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 23,
+              "gen_ms": 2570.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 23,
+              "gen_ms": 2581.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 64,
+              "gen_ms": 5489.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 64,
+              "gen_ms": 5568.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            }
+          ]
         }
-      ]
+      }
     },
     {
       "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
       "device": "cpu",
-      "evaluated_held_out_tasks": 10,
-      "first_attempt_valid_count": 4,
-      "first_attempt_valid_pct": 40.0,
-      "after_deterministic_syntax_repair_count": 4,
-      "after_deterministic_syntax_repair_pct": 40.0,
-      "mean_output_tokens": 64.0,
-      "mean_generation_ms": 15254.2,
-      "cases": [
-        {
-          "id": "simple_query_03",
-          "category": "simple_query",
-          "generated_tokens": 64,
-          "gen_ms": 13523.0,
-          "exec_ms": 294.4,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"Japan\") | limit(8)",
-          "error_snippet": ""
+      "regimes": {
+        "uep_v01_unconstrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 12,
+          "syntax_valid_pct": 85.7,
+          "semantic_accuracy_count": 11,
+          "semantic_accuracy_pct": 78.6,
+          "mean_output_tokens": 45.0,
+          "mean_gen_ms": 9278.9,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 21,
+              "gen_ms": 7481.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 21,
+              "gen_ms": 5446.5,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 24,
+              "gen_ms": 5978.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(17)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 23,
+              "gen_ms": 5823.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(5)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 33,
+              "gen_ms": 7187.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": false,
+              "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend)) | keep(ttl=60)",
+              "error_or_out": "@uep 0.1 OK req=req_1 exec=exec_2 ops=4 waves=0 ms=41 bytes=90 ~tok=23\n@ref(id=ref_b228d2b717d56f4445be616330a052a8, type=Table, rows=3, bytes=419, ttl_ms=60000"
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 26,
+              "gen_ms": 6317.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 128,
+              "gen_ms": 21729.9,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "return read ds.load(name=\"events_10k\") | keep(ttl=150) Task: Load a CSV file into a DataFrame named `df` with columns `a`, `b`, and `c`.",
+              "error_or_out": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E200 Unexpected character '`'"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 128,
+              "gen_ms": 21799.3,
+              "syntax_exec_ok": false,
+              "semantic_ok": false,
+              "script": "return read ds.load(name=\"events_10k\") | keep(ttl=180) Task: Load a CSV file into a DataFrame named `df` with columns `a`, `b`, and `c`.",
+              "error_or_out": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E200 Unexpected character '`'"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 27,
+              "gen_ms": 6377.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 27,
+              "gen_ms": 6354.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 20,
+              "gen_ms": 5316.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 20,
+              "gen_ms": 5299.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 66,
+              "gen_ms": 12555.3,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 66,
+              "gen_ms": 12239.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+              "error_or_out": "OK"
+            }
+          ]
         },
-        {
-          "id": "simple_query_04",
-          "category": "simple_query",
-          "generated_tokens": 64,
-          "gen_ms": 11933.8,
-          "exec_ms": 18.2,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return read memdb.query(table=\"users\") | filter(country == \"Brazil\", plan == \"pro\") | limit(9)",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected ')', found Comma"
+        "uep_asg_unconstrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 14,
+          "syntax_valid_pct": 100.0,
+          "semantic_accuracy_count": 14,
+          "semantic_accuracy_pct": 100.0,
+          "mean_output_tokens": 26.21,
+          "mean_gen_ms": 6754.6,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 17,
+              "gen_ms": 5219.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 17,
+              "gen_ms": 5227.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 21,
+              "gen_ms": 5787.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 20,
+              "gen_ms": 5495.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 22,
+              "gen_ms": 5810.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 22,
+              "gen_ms": 5853.5,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 21,
+              "gen_ms": 5785.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=150) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 21,
+              "gen_ms": 5708.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=180) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 30,
+              "gen_ms": 6954.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 30,
+              "gen_ms": 7034.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 21,
+              "gen_ms": 5750.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 21,
+              "gen_ms": 5739.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 52,
+              "gen_ms": 12727.3,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 52,
+              "gen_ms": 11470.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            }
+          ]
         },
-        {
-          "id": "large_dataset_03",
-          "category": "large_dataset",
-          "generated_tokens": 64,
-          "gen_ms": 12034.4,
-          "exec_ms": 30.2,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(25)",
-          "error_snippet": ""
-        },
-        {
-          "id": "large_dataset_04",
-          "category": "large_dataset",
-          "generated_tokens": 64,
-          "gen_ms": 13159.9,
-          "exec_ms": 47.1,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(30)",
-          "error_snippet": ""
-        },
-        {
-          "id": "aggregation_03",
-          "category": "aggregation",
-          "generated_tokens": 64,
-          "gen_ms": 15758.3,
-          "exec_ms": 99.1,
-          "first_attempt_valid": true,
-          "deterministic_repair_valid": true,
-          "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
-          "error_snippet": ""
-        },
-        {
-          "id": "aggregation_04",
-          "category": "aggregation",
-          "generated_tokens": 64,
-          "gen_ms": 16556.1,
-          "exec_ms": 29.2,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend)) | where(plan == \"Brazil\")",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Unknown pipe operator 'where'"
-        },
-        {
-          "id": "persistent_ref_03",
-          "category": "persistent_ref",
-          "generated_tokens": 64,
-          "gen_ms": 16260.0,
-          "exec_ms": 58.5,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return read ds.load(name=\"events_10k\") | persist(ref=150s) | limit(10000)",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Unknown pipe operator 'persist'"
-        },
-        {
-          "id": "persistent_ref_04",
-          "category": "persistent_ref",
-          "generated_tokens": 64,
-          "gen_ms": 17205.4,
-          "exec_ms": 33.4,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "return write fs.write(path=\"events_10k\", content=read memdb.query(table=\"events\")) | limit(10000) | ref(ref=\"events_10k\", duration=180s)",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected identifier for capability segment, found Write"
-        },
-        {
-          "id": "multi_provider_03",
-          "category": "multi_provider",
-          "generated_tokens": 64,
-          "gen_ms": 17629.6,
-          "exec_ms": 26.3,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected '(', found Eof"
-        },
-        {
-          "id": "multi_provider_04",
-          "category": "multi_provider",
-          "generated_tokens": 64,
-          "gen_ms": 18481.2,
-          "exec_ms": 26.2,
-          "first_attempt_valid": false,
-          "deterministic_repair_valid": false,
-          "script": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count",
-          "error_snippet": "@uep 0.1 ERR req=req_1 exec=exec_2 ops=0 waves=0 ms=0 bytes=0 ~tok=0\n@error UEP-E201 Expected '(', found Eof"
+        "uep_asg_grammar_constrained": {
+          "evaluated_tasks": 14,
+          "syntax_valid_count": 14,
+          "syntax_valid_pct": 100.0,
+          "semantic_accuracy_count": 14,
+          "semantic_accuracy_pct": 100.0,
+          "mean_output_tokens": 26.21,
+          "mean_gen_ms": 6705.7,
+          "cases": [
+            {
+              "id": "simple_query_04",
+              "category": "simple_query",
+              "tokens": 17,
+              "gen_ms": 5941.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=7)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "simple_query_05",
+              "category": "simple_query",
+              "tokens": 17,
+              "gen_ms": 6013.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_04",
+              "category": "large_dataset",
+              "tokens": 21,
+              "gen_ms": 6071.8,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "large_dataset_05",
+              "category": "large_dataset",
+              "tokens": 20,
+              "gen_ms": 5606.1,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_04",
+              "category": "aggregation",
+              "tokens": 22,
+              "gen_ms": 6031.2,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "aggregation_05",
+              "category": "aggregation",
+              "tokens": 22,
+              "gen_ms": 5997.3,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_03",
+              "category": "persistent_ref",
+              "tokens": 21,
+              "gen_ms": 5711.7,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=150) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "persistent_ref_04",
+              "category": "persistent_ref",
+              "tokens": 21,
+              "gen_ms": 5674.4,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"events_10k\") | reference(ttl=180) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_04",
+              "category": "asg_semantic_analytics",
+              "tokens": 30,
+              "gen_ms": 7074.0,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "asg_semantic_analytics_05",
+              "category": "asg_semantic_analytics",
+              "tokens": 30,
+              "gen_ms": 7240.9,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_04",
+              "category": "math_and_compare",
+              "tokens": 21,
+              "gen_ms": 5769.3,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[5.0, 6.5, 8.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "math_and_compare_05",
+              "category": "math_and_compare",
+              "tokens": 21,
+              "gen_ms": 5719.8,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "return read math.sum(values=[6.0, 7.5, 9.5])",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_03",
+              "category": "multi_provider",
+              "tokens": 52,
+              "gen_ms": 10458.6,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            },
+            {
+              "id": "multi_provider_04",
+              "category": "multi_provider",
+              "tokens": 52,
+              "gen_ms": 10568.8,
+              "syntax_exec_ok": true,
+              "semantic_ok": true,
+              "script": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+              "error_or_out": "OK"
+            }
+          ]
         }
-      ]
+      }
     }
   ]
 }

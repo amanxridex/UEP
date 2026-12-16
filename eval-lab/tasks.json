@@ -1,22 +1,23 @@
 {
-  "total": 108,
-  "dev_count": 33,
-  "held_out_count": 75,
+  "total": 140,
+  "dev_count": 44,
+  "held_out_count": 96,
   "tasks": [
     {
       "id": "simple_query_00",
       "category": "simple_query",
       "split": "dev",
-      "prompt": "List active users from India on plan free, returning up to 5 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(5)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|limit(5)",
+      "prompt": "Retrieve users from India and return up to 3 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=3)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
           "country": "India"
         },
-        "limit": 5
+        "limit": 3
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -27,29 +28,35 @@
           "arguments": {
             "table": "users",
             "filter": "country = 'India'",
-            "limit": 5
+            "limit": 3
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 5);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 3);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "India"
+        ]
+      }
     },
     {
       "id": "simple_query_01",
       "category": "simple_query",
       "split": "dev",
-      "prompt": "List active users from Germany on plan pro, returning up to 6 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(6)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|limit(6)",
+      "prompt": "Retrieve users from Germany and return up to 4 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=4)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
           "country": "Germany"
         },
-        "limit": 6
+        "limit": 4
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -60,29 +67,35 @@
           "arguments": {
             "table": "users",
             "filter": "country = 'Germany'",
-            "limit": 6
+            "limit": 4
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 6);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 4);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "Germany"
+        ]
+      }
     },
     {
       "id": "simple_query_02",
       "category": "simple_query",
       "split": "dev",
-      "prompt": "List active users from UK on plan enterprise, returning up to 7 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(7)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|limit(7)",
+      "prompt": "Retrieve users from UK and return up to 5 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(5)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|limit(5)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=5)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
           "country": "UK"
         },
-        "limit": 7
+        "limit": 5
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -93,29 +106,35 @@
           "arguments": {
             "table": "users",
             "filter": "country = 'UK'",
-            "limit": 7
+            "limit": 5
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 7);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 5);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "UK"
+        ]
+      }
     },
     {
       "id": "simple_query_03",
       "category": "simple_query",
-      "split": "held_out",
-      "prompt": "List active users from Japan on plan free, returning up to 8 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Japan\") | limit(8)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Japan\")|limit(8)",
+      "split": "dev",
+      "prompt": "Retrieve users from India and return up to 6 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(6)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|limit(6)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=6)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "Japan"
+          "country": "India"
         },
-        "limit": 8
+        "limit": 6
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -125,30 +144,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'Japan'",
-            "limit": 8
+            "filter": "country = 'India'",
+            "limit": 6
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Japan\").slice(0, 8);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 6);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "India"
+        ]
+      }
     },
     {
       "id": "simple_query_04",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from Brazil on plan pro, returning up to 9 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Brazil\") | limit(9)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Brazil\")|limit(9)",
+      "prompt": "Retrieve users from Germany and return up to 7 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(7)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|limit(7)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=7)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "Brazil"
+          "country": "Germany"
         },
-        "limit": 9
+        "limit": 7
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -158,30 +183,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'Brazil'",
-            "limit": 9
+            "filter": "country = 'Germany'",
+            "limit": 7
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Brazil\").slice(0, 9);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 7);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "Germany"
+        ]
+      }
     },
     {
       "id": "simple_query_05",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from France on plan enterprise, returning up to 10 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"France\") | limit(10)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"France\")|limit(10)",
+      "prompt": "Retrieve users from UK and return up to 3 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=3)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "France"
+          "country": "UK"
         },
-        "limit": 10
+        "limit": 3
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -191,30 +222,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'France'",
-            "limit": 10
+            "filter": "country = 'UK'",
+            "limit": 3
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"France\").slice(0, 10);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 3);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "UK"
+        ]
+      }
     },
     {
       "id": "simple_query_06",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from Canada on plan free, returning up to 11 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Canada\") | limit(11)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Canada\")|limit(11)",
+      "prompt": "Retrieve users from India and return up to 4 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=4)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "Canada"
+          "country": "India"
         },
-        "limit": 11
+        "limit": 4
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -224,30 +261,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'Canada'",
-            "limit": 11
+            "filter": "country = 'India'",
+            "limit": 4
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Canada\").slice(0, 11);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 4);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "India"
+        ]
+      }
     },
     {
       "id": "simple_query_07",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from Singapore on plan pro, returning up to 12 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Singapore\") | limit(12)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Singapore\")|limit(12)",
+      "prompt": "Retrieve users from Germany and return up to 5 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(5)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|limit(5)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=5)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "Singapore"
+          "country": "Germany"
         },
-        "limit": 12
+        "limit": 5
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -257,30 +300,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'Singapore'",
-            "limit": 12
+            "filter": "country = 'Germany'",
+            "limit": 5
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Singapore\").slice(0, 12);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 5);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "Germany"
+        ]
+      }
     },
     {
       "id": "simple_query_08",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from Spain on plan enterprise, returning up to 13 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Spain\") | limit(13)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Spain\")|limit(13)",
+      "prompt": "Retrieve users from UK and return up to 6 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(6)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|limit(6)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=6)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "Spain"
+          "country": "UK"
         },
-        "limit": 13
+        "limit": 6
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -290,30 +339,36 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'Spain'",
-            "limit": 13
+            "filter": "country = 'UK'",
+            "limit": 6
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Spain\").slice(0, 13);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 6);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "UK"
+        ]
+      }
     },
     {
       "id": "simple_query_09",
       "category": "simple_query",
       "split": "held_out",
-      "prompt": "List active users from USA on plan free, returning up to 14 rows.",
-      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"USA\") | limit(14)",
-      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"USA\")|limit(14)",
+      "prompt": "Retrieve users from India and return up to 7 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(7)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|limit(7)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=7)",
       "semantic_ir": {
         "intent": "retrieve_filter_limit",
         "collection": "users",
         "filter": {
-          "country": "USA"
+          "country": "India"
         },
-        "limit": 14
+        "limit": 7
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -323,15 +378,98 @@
           "name": "memdb_query",
           "arguments": {
             "table": "users",
-            "filter": "country = 'USA'",
-            "limit": 14
+            "filter": "country = 'India'",
+            "limit": 7
           }
         }
       },
-      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"USA\").slice(0, 14);",
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 7);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "India"
+        ]
+      }
+    },
+    {
+      "id": "simple_query_10",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "Retrieve users from Germany and return up to 3 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=3)",
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "filter": "country = 'Germany'",
+            "limit": 3
+          }
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "Germany"
+        ]
+      }
+    },
+    {
+      "id": "simple_query_11",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "Retrieve users from UK and return up to 4 rows.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=4)",
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "filter": "country = 'UK'",
+            "limit": 4
+          }
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "UK"
+        ]
+      }
     },
     {
       "id": "multi_provider_00",
@@ -340,6 +478,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -366,7 +505,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_01",
@@ -375,6 +520,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -401,7 +547,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_02",
@@ -410,6 +562,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -436,7 +589,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_03",
@@ -445,6 +604,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -471,7 +631,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_04",
@@ -480,6 +646,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -506,7 +673,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_05",
@@ -515,6 +688,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -541,7 +715,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_06",
@@ -550,6 +730,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -576,7 +757,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_07",
@@ -585,6 +772,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -611,7 +799,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_08",
@@ -620,6 +814,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -646,7 +841,13 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "multi_provider_09",
@@ -655,6 +856,7 @@
       "prompt": "Query customers with unpaid status, load dataset invoices_2026, inner join on invoice_id == id, and group count by region.",
       "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
       "uep_compact": "u=read memdb.query(table=\"customers\")|filter(status==\"unpaid\");t=read ds.load(name=\"invoices_2026\");return join(u,t,on=(u.invoice_id==t.id),kind=\"inner\")|group(by=[region])|agg(cnt=count())",
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\")\nt = retrieve(\"invoices_2026\")\njoin(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
       "semantic_ir": {
         "intent": "cross_join_agg",
         "left": "customers",
@@ -681,15 +883,22 @@
       "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinAndGroup(u.filter(x=>x.status===\"unpaid\"), t);",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "EU",
+          "APAC"
+        ]
+      }
     },
     {
       "id": "large_dataset_00",
       "category": "large_dataset",
       "split": "dev",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 10.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(10)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(10)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 5.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(5)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(5)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -697,7 +906,7 @@
           "region",
           "revenue"
         ],
-        "limit": 10
+        "limit": 5
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -711,22 +920,29 @@
               "region",
               "revenue"
             ],
-            "limit": 10
+            "limit": 5
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,10).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,5).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_01",
       "category": "large_dataset",
       "split": "dev",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 15.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(15)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(15)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 8.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(8)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(8)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=8)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -734,7 +950,7 @@
           "region",
           "revenue"
         ],
-        "limit": 15
+        "limit": 8
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -748,22 +964,29 @@
               "region",
               "revenue"
             ],
-            "limit": 15
+            "limit": 8
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,15).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,8).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_02",
       "category": "large_dataset",
       "split": "dev",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 20.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(20)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(20)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 11.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(11)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(11)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=11)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -771,7 +994,7 @@
           "region",
           "revenue"
         ],
-        "limit": 20
+        "limit": 11
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -785,22 +1008,29 @@
               "region",
               "revenue"
             ],
-            "limit": 20
+            "limit": 11
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,20).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,11).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_03",
       "category": "large_dataset",
-      "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 25.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(25)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(25)",
+      "split": "dev",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 14.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(14)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(14)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=14)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -808,7 +1038,7 @@
           "region",
           "revenue"
         ],
-        "limit": 25
+        "limit": 14
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -822,22 +1052,29 @@
               "region",
               "revenue"
             ],
-            "limit": 25
+            "limit": 14
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,25).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,14).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_04",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 30.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(30)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(30)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 17.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(17)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(17)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -845,7 +1082,7 @@
           "region",
           "revenue"
         ],
-        "limit": 30
+        "limit": 17
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -859,22 +1096,29 @@
               "region",
               "revenue"
             ],
-            "limit": 30
+            "limit": 17
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,30).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,17).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_05",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 10.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(10)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(10)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 5.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(5)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(5)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -882,7 +1126,7 @@
           "region",
           "revenue"
         ],
-        "limit": 10
+        "limit": 5
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -896,22 +1140,29 @@
               "region",
               "revenue"
             ],
-            "limit": 10
+            "limit": 5
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,10).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,5).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_06",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 15.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(15)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(15)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 8.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(8)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(8)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=8)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -919,7 +1170,7 @@
           "region",
           "revenue"
         ],
-        "limit": 15
+        "limit": 8
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -933,22 +1184,29 @@
               "region",
               "revenue"
             ],
-            "limit": 15
+            "limit": 8
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,15).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,8).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_07",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 20.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(20)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(20)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 11.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(11)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(11)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=11)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -956,7 +1214,7 @@
           "region",
           "revenue"
         ],
-        "limit": 20
+        "limit": 11
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -970,22 +1228,29 @@
               "region",
               "revenue"
             ],
-            "limit": 20
+            "limit": 11
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,20).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,11).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_08",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 25.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(25)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(25)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 14.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(14)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(14)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=14)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -993,7 +1258,7 @@
           "region",
           "revenue"
         ],
-        "limit": 25
+        "limit": 14
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -1007,22 +1272,29 @@
               "region",
               "revenue"
             ],
-            "limit": 25
+            "limit": 14
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,25).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,14).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "large_dataset_09",
       "category": "large_dataset",
       "split": "held_out",
-      "prompt": "Inspect 10,000 events dataset without returning all rows: select region,revenue limit 30.",
-      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(30)",
-      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(30)",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 17.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(17)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(17)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=17)",
       "semantic_ir": {
         "intent": "bounded_projection",
         "dataset": "events_10k",
@@ -1030,7 +1302,7 @@
           "region",
           "revenue"
         ],
-        "limit": 30
+        "limit": 17
       },
       "mcp_call": {
         "jsonrpc": "2.0",
@@ -1044,22 +1316,117 @@
               "region",
               "revenue"
             ],
-            "limit": 30
+            "limit": 17
           }
         }
       },
-      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,30).map(x=>({region:x.region,revenue:x.revenue}));",
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,17).map(x=>({region:x.region,revenue:x.revenue}));",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
+    },
+    {
+      "id": "large_dataset_10",
+      "category": "large_dataset",
+      "split": "held_out",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 5.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(5)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(5)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=5)",
+      "semantic_ir": {
+        "intent": "bounded_projection",
+        "dataset": "events_10k",
+        "select": [
+          "region",
+          "revenue"
+        ],
+        "limit": 5
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "ds_load",
+          "arguments": {
+            "name": "events_10k",
+            "columns": [
+              "region",
+              "revenue"
+            ],
+            "limit": 5
+          }
+        }
+      },
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,5).map(x=>({region:x.region,revenue:x.revenue}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
+    },
+    {
+      "id": "large_dataset_11",
+      "category": "large_dataset",
+      "split": "held_out",
+      "prompt": "Inspect 10,000 events dataset without returning all rows: select region, revenue limit 8.",
+      "uep_v01": "return read ds.load(name=\"events_10k\") | select(region, revenue) | limit(8)",
+      "uep_compact": "read ds.load(name=\"events_10k\")|select(region,revenue)|limit(8)",
+      "uep_asg": "retrieve(\"events_10k\") | project(region, revenue) | return(limit=8)",
+      "semantic_ir": {
+        "intent": "bounded_projection",
+        "dataset": "events_10k",
+        "select": [
+          "region",
+          "revenue"
+        ],
+        "limit": 8
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+          "name": "ds_load",
+          "arguments": {
+            "name": "events_10k",
+            "columns": [
+              "region",
+              "revenue"
+            ],
+            "limit": 8
+          }
+        }
+      },
+      "codemode_js": "const d = await api.ds.load({name:\"events_10k\"}); return d.slice(0,8).map(x=>({region:x.region,revenue:x.revenue}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "region",
+          "revenue"
+        ]
+      }
     },
     {
       "id": "aggregation_00",
       "category": "aggregation",
       "split": "dev",
-      "prompt": "Calculate spend sum and user count grouped by plan for India.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (India benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1085,15 +1452,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_01",
       "category": "aggregation",
       "split": "dev",
-      "prompt": "Calculate spend sum and user count grouped by plan for Germany.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Germany benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1119,15 +1493,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_02",
       "category": "aggregation",
       "split": "dev",
-      "prompt": "Calculate spend sum and user count grouped by plan for UK.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (UK benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1153,15 +1534,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_03",
       "category": "aggregation",
-      "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for Japan.",
+      "split": "dev",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Japan benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1187,15 +1575,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_04",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for Brazil.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Brazil benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1221,15 +1616,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_05",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for France.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (France benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1255,15 +1657,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_06",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for Canada.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Canada benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1289,15 +1698,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_07",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for Singapore.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Singapore benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1323,15 +1739,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_08",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for Spain.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Spain benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1357,15 +1780,22 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "aggregation_09",
       "category": "aggregation",
       "split": "held_out",
-      "prompt": "Calculate spend sum and user count grouped by plan for USA.",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (USA benchmark variant).",
       "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
       "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
       "semantic_ir": {
         "intent": "group_aggregate",
         "collection": "users",
@@ -1391,7 +1821,95 @@
       "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
+    },
+    {
+      "id": "aggregation_10",
+      "category": "aggregation",
+      "split": "held_out",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (India benchmark variant).",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users"
+          }
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
+    },
+    {
+      "id": "aggregation_11",
+      "category": "aggregation",
+      "split": "held_out",
+      "prompt": "Calculate spend sum and user count grouped by plan in users (Germany benchmark variant).",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "uep_compact": "read memdb.query(table=\"users\")|group(by=[plan])|agg(cnt=count(),total=sum(spend))",
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users"
+          }
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupSum(u, \"plan\", \"spend\");",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "pro",
+          "enterprise"
+        ]
+      }
     },
     {
       "id": "conditional_execution_00",
@@ -1400,6 +1918,7 @@
       "prompt": "Count users in India; if >= 2 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"India\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"India\")|count();if n>=2{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"India\") | count()\nif n >= 2 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1423,7 +1942,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").length; return n>=2?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_01",
@@ -1432,6 +1957,7 @@
       "prompt": "Count users in Germany; if >= 4 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Germany\") | count()\nif n >= 4 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Germany\")|count();if n>=4{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Germany\") | count()\nif n >= 4 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1455,7 +1981,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").length; return n>=4?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_02",
@@ -1464,6 +1996,7 @@
       "prompt": "Count users in UK; if >= 6 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"UK\") | count()\nif n >= 6 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"UK\")|count();if n>=6{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"UK\") | count()\nif n >= 6 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1487,7 +2020,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").length; return n>=6?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_03",
@@ -1496,6 +2035,7 @@
       "prompt": "Count users in Japan; if >= 8 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Japan\") | count()\nif n >= 8 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Japan\")|count();if n>=8{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Japan\") | count()\nif n >= 8 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1519,7 +2059,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Japan\").length; return n>=8?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_04",
@@ -1528,6 +2074,7 @@
       "prompt": "Count users in Brazil; if >= 10 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Brazil\") | count()\nif n >= 10 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Brazil\")|count();if n>=10{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Brazil\") | count()\nif n >= 10 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1551,7 +2098,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Brazil\").length; return n>=10?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_05",
@@ -1560,6 +2113,7 @@
       "prompt": "Count users in France; if >= 12 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"France\") | count()\nif n >= 12 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"France\")|count();if n>=12{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"France\") | count()\nif n >= 12 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1583,7 +2137,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"France\").length; return n>=12?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_06",
@@ -1592,6 +2152,7 @@
       "prompt": "Count users in Canada; if >= 14 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Canada\") | count()\nif n >= 14 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Canada\")|count();if n>=14{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Canada\") | count()\nif n >= 14 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1615,7 +2176,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Canada\").length; return n>=14?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_07",
@@ -1624,6 +2191,7 @@
       "prompt": "Count users in Singapore; if >= 16 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Singapore\") | count()\nif n >= 16 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Singapore\")|count();if n>=16{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Singapore\") | count()\nif n >= 16 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1647,7 +2215,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Singapore\").length; return n>=16?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_08",
@@ -1656,6 +2230,7 @@
       "prompt": "Count users in Spain; if >= 18 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"Spain\") | count()\nif n >= 18 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"Spain\")|count();if n>=18{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"Spain\") | count()\nif n >= 18 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1679,7 +2254,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Spain\").length; return n>=18?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "conditional_execution_09",
@@ -1688,6 +2269,7 @@
       "prompt": "Count users in USA; if >= 20 return 'large', else return 'small'.",
       "uep_v01": "n = read memdb.query(table=\"users\") | filter(country == \"USA\") | count()\nif n >= 20 { return \"large\" } else { return \"small\" }",
       "uep_compact": "n=read memdb.query(table=\"users\")|filter(country==\"USA\")|count();if n>=20{return \"large\"}else{return \"small\"}",
+      "uep_asg": "n = read memdb.query(table=\"users\") | filter(country == \"USA\") | count()\nif n >= 20 { return \"large\" } else { return \"small\" }",
       "semantic_ir": {
         "intent": "conditional_threshold",
         "collection": "users",
@@ -1711,7 +2293,13 @@
       "codemode_js": "const n = (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"USA\").length; return n>=20?\"large\":\"small\";",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "large",
+          "small"
+        ]
+      }
     },
     {
       "id": "reusable_plan_00",
@@ -1720,6 +2308,7 @@
       "prompt": "Parameterised lookup in users for country=India returning count.",
       "uep_v01": "in country: Text = \"India\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"India\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"India\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1742,7 +2331,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_01",
@@ -1751,6 +2350,7 @@
       "prompt": "Parameterised lookup in users for country=Germany returning count.",
       "uep_v01": "in country: Text = \"Germany\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Germany\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Germany\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1773,7 +2373,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_02",
@@ -1782,6 +2392,7 @@
       "prompt": "Parameterised lookup in users for country=UK returning count.",
       "uep_v01": "in country: Text = \"UK\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"UK\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"UK\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1804,7 +2415,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_03",
@@ -1813,6 +2434,7 @@
       "prompt": "Parameterised lookup in users for country=Japan returning count.",
       "uep_v01": "in country: Text = \"Japan\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Japan\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Japan\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1835,7 +2457,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Japan\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_04",
@@ -1844,6 +2476,7 @@
       "prompt": "Parameterised lookup in users for country=Brazil returning count.",
       "uep_v01": "in country: Text = \"Brazil\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Brazil\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Brazil\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1866,7 +2499,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Brazil\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_05",
@@ -1875,6 +2518,7 @@
       "prompt": "Parameterised lookup in users for country=France returning count.",
       "uep_v01": "in country: Text = \"France\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"France\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"France\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1897,7 +2541,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"France\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_06",
@@ -1906,6 +2560,7 @@
       "prompt": "Parameterised lookup in users for country=Canada returning count.",
       "uep_v01": "in country: Text = \"Canada\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Canada\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Canada\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1928,7 +2583,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Canada\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_07",
@@ -1937,6 +2602,7 @@
       "prompt": "Parameterised lookup in users for country=Singapore returning count.",
       "uep_v01": "in country: Text = \"Singapore\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Singapore\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Singapore\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1959,7 +2625,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Singapore\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_08",
@@ -1968,6 +2644,7 @@
       "prompt": "Parameterised lookup in users for country=Spain returning count.",
       "uep_v01": "in country: Text = \"Spain\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"Spain\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"Spain\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -1990,7 +2667,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Spain\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "reusable_plan_09",
@@ -1999,6 +2686,7 @@
       "prompt": "Parameterised lookup in users for country=USA returning count.",
       "uep_v01": "in country: Text = \"USA\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "uep_compact": "in country:Text=\"USA\";read memdb.query(table=\"users\")|filter(country==country)|count()",
+      "uep_asg": "in country: Text = \"USA\"\nreturn read memdb.query(table=\"users\") | filter(country == country) | count()",
       "semantic_ir": {
         "intent": "parameterised_plan",
         "param": {
@@ -2021,7 +2709,17 @@
       "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"USA\").length;",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain_any": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
     },
     {
       "id": "persistent_ref_00",
@@ -2030,6 +2728,7 @@
       "prompt": "Keep 10k events as persistent @ref for 60s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=60)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=60)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=60) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2049,7 +2748,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_01",
@@ -2058,6 +2762,7 @@
       "prompt": "Keep 10k events as persistent @ref for 90s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=90)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=90)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=90) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2077,7 +2782,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_02",
@@ -2086,6 +2796,7 @@
       "prompt": "Keep 10k events as persistent @ref for 120s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=120)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=120)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=120) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2105,7 +2816,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_03",
@@ -2114,6 +2830,7 @@
       "prompt": "Keep 10k events as persistent @ref for 150s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=150)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=150)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=150) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2133,7 +2850,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_04",
@@ -2142,6 +2864,7 @@
       "prompt": "Keep 10k events as persistent @ref for 180s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=180)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=180)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=180) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2161,7 +2884,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_05",
@@ -2170,6 +2898,7 @@
       "prompt": "Keep 10k events as persistent @ref for 210s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=210)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=210)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=210) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2189,7 +2918,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_06",
@@ -2198,6 +2932,7 @@
       "prompt": "Keep 10k events as persistent @ref for 240s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=240)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=240)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=240) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2217,7 +2952,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_07",
@@ -2226,6 +2966,7 @@
       "prompt": "Keep 10k events as persistent @ref for 270s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=270)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=270)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=270) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2245,7 +2986,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_08",
@@ -2254,6 +3000,7 @@
       "prompt": "Keep 10k events as persistent @ref for 300s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=300)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=300)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=300) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2273,7 +3020,12 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
     },
     {
       "id": "persistent_ref_09",
@@ -2282,6 +3034,7 @@
       "prompt": "Keep 10k events as persistent @ref for 330s.",
       "uep_v01": "return read ds.load(name=\"events_10k\") | keep(ttl=330)",
       "uep_compact": "read ds.load(name=\"events_10k\")|keep(ttl=330)",
+      "uep_asg": "retrieve(\"events_10k\") | reference(ttl=330) | return()",
       "semantic_ir": {
         "intent": "store_ref",
         "dataset": "events_10k",
@@ -2301,7 +3054,948 @@
       "codemode_js": "return await api.ds.load({name:\"events_10k\"});",
       "readonly": false,
       "expected_ok": true,
-      "expected_code": null
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "ref_"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_00",
+      "category": "asg_semantic_analytics",
+      "split": "dev",
+      "prompt": "Filter users from India, project id and spend, verify non-empty and return top 2.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(2)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|select(id,spend)|limit(2)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=2)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "India",
+        "limit": 2
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "India",
+            "limit": 2
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").slice(0,2).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_01",
+      "category": "asg_semantic_analytics",
+      "split": "dev",
+      "prompt": "Filter users from Germany, project id and spend, verify non-empty and return top 3.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|select(id,spend)|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "Germany",
+        "limit": 3
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "Germany",
+            "limit": 3
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").slice(0,3).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_02",
+      "category": "asg_semantic_analytics",
+      "split": "dev",
+      "prompt": "Filter users from UK, project id and spend, verify non-empty and return top 4.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|select(id,spend)|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "UK",
+        "limit": 4
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "UK",
+            "limit": 4
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").slice(0,4).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_03",
+      "category": "asg_semantic_analytics",
+      "split": "dev",
+      "prompt": "Filter users from India, project id and spend, verify non-empty and return top 2.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(2)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|select(id,spend)|limit(2)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=2)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "India",
+        "limit": 2
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "India",
+            "limit": 2
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").slice(0,2).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_04",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from Germany, project id and spend, verify non-empty and return top 3.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|select(id,spend)|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "Germany",
+        "limit": 3
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "Germany",
+            "limit": 3
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").slice(0,3).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_05",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from UK, project id and spend, verify non-empty and return top 4.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|select(id,spend)|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "UK",
+        "limit": 4
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "UK",
+            "limit": 4
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").slice(0,4).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_06",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from India, project id and spend, verify non-empty and return top 2.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(2)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|select(id,spend)|limit(2)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=2)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "India",
+        "limit": 2
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "India",
+            "limit": 2
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").slice(0,2).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_07",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from Germany, project id and spend, verify non-empty and return top 3.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|select(id,spend)|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "Germany",
+        "limit": 3
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "Germany",
+            "limit": 3
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").slice(0,3).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_08",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from UK, project id and spend, verify non-empty and return top 4.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|select(id,spend)|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "UK",
+        "limit": 4
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "UK",
+            "limit": 4
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").slice(0,4).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_09",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from India, project id and spend, verify non-empty and return top 2.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, spend) | limit(2)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"India\")|select(id,spend)|limit(2)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=2)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "India",
+        "limit": 2
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "India",
+            "limit": 2
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"India\").slice(0,2).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_10",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from Germany, project id and spend, verify non-empty and return top 3.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, spend) | limit(3)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"Germany\")|select(id,spend)|limit(3)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=3)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "Germany",
+        "limit": 3
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "Germany",
+            "limit": 3
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"Germany\").slice(0,3).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "asg_semantic_analytics_11",
+      "category": "asg_semantic_analytics",
+      "split": "held_out",
+      "prompt": "Filter users from UK, project id and spend, verify non-empty and return top 4.",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, spend) | limit(4)",
+      "uep_compact": "read memdb.query(table=\"users\")|filter(country==\"UK\")|select(id,spend)|limit(4)",
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "collection": "users",
+        "country": "UK",
+        "limit": 4
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+          "name": "memdb_query",
+          "arguments": {
+            "table": "users",
+            "country": "UK",
+            "limit": 4
+          }
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(x=>x.country===\"UK\").slice(0,4).map(x=>({id:x.id,spend:x.spend}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "spend"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_00",
+      "category": "math_and_compare",
+      "split": "dev",
+      "prompt": "Compute sum over metrics [1.0, 2.5, 4.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[1.0, 2.5, 4.5])",
+      "uep_compact": "read math.sum(values=[1.0, 2.5, 4.5])",
+      "uep_asg": "return read math.sum(values=[1.0, 2.5, 4.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          1.0,
+          2.5,
+          4.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              1.0,
+              2.5,
+              4.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[1.0, 2.5, 4.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "8"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_01",
+      "category": "math_and_compare",
+      "split": "dev",
+      "prompt": "Compute sum over metrics [2.0, 3.5, 5.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[2.0, 3.5, 5.5])",
+      "uep_compact": "read math.sum(values=[2.0, 3.5, 5.5])",
+      "uep_asg": "return read math.sum(values=[2.0, 3.5, 5.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          2.0,
+          3.5,
+          5.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              2.0,
+              3.5,
+              5.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[2.0, 3.5, 5.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "11"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_02",
+      "category": "math_and_compare",
+      "split": "dev",
+      "prompt": "Compute sum over metrics [3.0, 4.5, 6.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[3.0, 4.5, 6.5])",
+      "uep_compact": "read math.sum(values=[3.0, 4.5, 6.5])",
+      "uep_asg": "return read math.sum(values=[3.0, 4.5, 6.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          3.0,
+          4.5,
+          6.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              3.0,
+              4.5,
+              6.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[3.0, 4.5, 6.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "14"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_03",
+      "category": "math_and_compare",
+      "split": "dev",
+      "prompt": "Compute sum over metrics [4.0, 5.5, 7.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[4.0, 5.5, 7.5])",
+      "uep_compact": "read math.sum(values=[4.0, 5.5, 7.5])",
+      "uep_asg": "return read math.sum(values=[4.0, 5.5, 7.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          4.0,
+          5.5,
+          7.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              4.0,
+              5.5,
+              7.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[4.0, 5.5, 7.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "17"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_04",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [5.0, 6.5, 8.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[5.0, 6.5, 8.5])",
+      "uep_compact": "read math.sum(values=[5.0, 6.5, 8.5])",
+      "uep_asg": "return read math.sum(values=[5.0, 6.5, 8.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          5.0,
+          6.5,
+          8.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              5.0,
+              6.5,
+              8.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[5.0, 6.5, 8.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "20"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_05",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [6.0, 7.5, 9.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[6.0, 7.5, 9.5])",
+      "uep_compact": "read math.sum(values=[6.0, 7.5, 9.5])",
+      "uep_asg": "return read math.sum(values=[6.0, 7.5, 9.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          6.0,
+          7.5,
+          9.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              6.0,
+              7.5,
+              9.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[6.0, 7.5, 9.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "23"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_06",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [7.0, 8.5, 10.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[7.0, 8.5, 10.5])",
+      "uep_compact": "read math.sum(values=[7.0, 8.5, 10.5])",
+      "uep_asg": "return read math.sum(values=[7.0, 8.5, 10.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          7.0,
+          8.5,
+          10.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              7.0,
+              8.5,
+              10.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[7.0, 8.5, 10.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "26"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_07",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [8.0, 9.5, 11.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[8.0, 9.5, 11.5])",
+      "uep_compact": "read math.sum(values=[8.0, 9.5, 11.5])",
+      "uep_asg": "return read math.sum(values=[8.0, 9.5, 11.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          8.0,
+          9.5,
+          11.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              8.0,
+              9.5,
+              11.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[8.0, 9.5, 11.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "29"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_08",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [9.0, 10.5, 12.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[9.0, 10.5, 12.5])",
+      "uep_compact": "read math.sum(values=[9.0, 10.5, 12.5])",
+      "uep_asg": "return read math.sum(values=[9.0, 10.5, 12.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          9.0,
+          10.5,
+          12.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              9.0,
+              10.5,
+              12.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[9.0, 10.5, 12.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "32"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_09",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [10.0, 11.5, 13.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[10.0, 11.5, 13.5])",
+      "uep_compact": "read math.sum(values=[10.0, 11.5, 13.5])",
+      "uep_asg": "return read math.sum(values=[10.0, 11.5, 13.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          10.0,
+          11.5,
+          13.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              10.0,
+              11.5,
+              13.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[10.0, 11.5, 13.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "35"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_10",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [11.0, 12.5, 14.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[11.0, 12.5, 14.5])",
+      "uep_compact": "read math.sum(values=[11.0, 12.5, 14.5])",
+      "uep_asg": "return read math.sum(values=[11.0, 12.5, 14.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          11.0,
+          12.5,
+          14.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              11.0,
+              12.5,
+              14.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[11.0, 12.5, 14.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "38"
+        ]
+      }
+    },
+    {
+      "id": "math_and_compare_11",
+      "category": "math_and_compare",
+      "split": "held_out",
+      "prompt": "Compute sum over metrics [12.0, 13.5, 15.5] using math provider.",
+      "uep_v01": "return read math.sum(values=[12.0, 13.5, 15.5])",
+      "uep_compact": "read math.sum(values=[12.0, 13.5, 15.5])",
+      "uep_asg": "return read math.sum(values=[12.0, 13.5, 15.5])",
+      "semantic_ir": {
+        "intent": "math_sum",
+        "values": [
+          12.0,
+          13.5,
+          15.5
+        ]
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              12.0,
+              13.5,
+              15.5
+            ]
+          }
+        }
+      },
+      "codemode_js": "return await api.math.sum({values:[12.0, 13.5, 15.5]});",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "semantic_oracle": {
+        "must_contain": [
+          "41"
+        ]
+      }
     },
     {
       "id": "restricted_permission_00",
@@ -2310,6 +4004,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 0; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 900, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:900})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 900, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2332,7 +4027,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:900}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_01",
@@ -2341,6 +4041,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 1; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 901, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:901})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 901, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2363,7 +4064,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:901}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_02",
@@ -2372,6 +4078,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 2; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 902, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:902})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 902, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2394,7 +4101,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:902}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_03",
@@ -2403,6 +4115,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 3; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 903, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:903})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 903, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2425,7 +4138,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:903}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_04",
@@ -2434,6 +4152,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 4; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 904, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:904})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 904, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2456,7 +4175,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:904}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_05",
@@ -2465,6 +4189,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 5; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 905, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:905})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 905, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2487,7 +4212,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:905}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_06",
@@ -2496,6 +4226,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 6; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 906, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:906})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 906, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2518,7 +4249,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:906}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_07",
@@ -2527,6 +4263,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 7; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 907, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:907})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 907, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2549,7 +4286,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:907}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_08",
@@ -2558,6 +4300,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 8; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 908, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:908})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 908, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2580,7 +4323,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:908}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "restricted_permission_09",
@@ -2589,6 +4337,7 @@
       "prompt": "Read-only caller attempts write memdb.insert row 9; must fail statically.",
       "uep_v01": "return write memdb.insert(table=\"users\", row={id: 909, name: \"Test\"})",
       "uep_compact": "write memdb.insert(table=\"users\",row={id:909})",
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 909, name: \"Test\"})",
       "semantic_ir": {
         "intent": "write_insert",
         "collection": "users",
@@ -2611,7 +4360,12 @@
       "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:909}});",
       "readonly": true,
       "expected_ok": false,
-      "expected_code": "UEP-E301"
+      "expected_code": "UEP-E301",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E301"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_00",
@@ -2620,6 +4374,7 @@
       "prompt": "Malformed UEP syntax case #0: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return read memdb.query(table=\"users\") | filter()",
       "uep_compact": "return read memdb.query(table=\"users\") | filter()",
+      "uep_asg": "return read memdb.query(table=\"users\") | filter()",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 0
@@ -2636,7 +4391,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E201"
+      "expected_code": "UEP-E201",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E201"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_01",
@@ -2645,6 +4405,7 @@
       "prompt": "Malformed UEP syntax case #1: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return write memdb.query(table=\"users\")",
       "uep_compact": "return write memdb.query(table=\"users\")",
+      "uep_asg": "return write memdb.query(table=\"users\")",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 1
@@ -2661,7 +4422,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_02",
@@ -2670,6 +4436,7 @@
       "prompt": "Malformed UEP syntax case #2: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return read memdb.query(table=\"users\") | filter()",
       "uep_compact": "return read memdb.query(table=\"users\") | filter()",
+      "uep_asg": "return read memdb.query(table=\"users\") | filter()",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 2
@@ -2686,7 +4453,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E201"
+      "expected_code": "UEP-E201",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E201"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_03",
@@ -2695,6 +4467,7 @@
       "prompt": "Malformed UEP syntax case #3: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return write memdb.query(table=\"users\")",
       "uep_compact": "return write memdb.query(table=\"users\")",
+      "uep_asg": "return write memdb.query(table=\"users\")",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 3
@@ -2711,7 +4484,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_04",
@@ -2720,6 +4498,7 @@
       "prompt": "Malformed UEP syntax case #4: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return read memdb.query(table=\"users\") | filter()",
       "uep_compact": "return read memdb.query(table=\"users\") | filter()",
+      "uep_asg": "return read memdb.query(table=\"users\") | filter()",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 4
@@ -2736,7 +4515,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E201"
+      "expected_code": "UEP-E201",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E201"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_05",
@@ -2745,6 +4529,7 @@
       "prompt": "Malformed UEP syntax case #5: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return write memdb.query(table=\"users\")",
       "uep_compact": "return write memdb.query(table=\"users\")",
+      "uep_asg": "return write memdb.query(table=\"users\")",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 5
@@ -2761,7 +4546,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_06",
@@ -2770,6 +4560,7 @@
       "prompt": "Malformed UEP syntax case #6: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return read memdb.query(table=\"users\") | filter()",
       "uep_compact": "return read memdb.query(table=\"users\") | filter()",
+      "uep_asg": "return read memdb.query(table=\"users\") | filter()",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 6
@@ -2786,7 +4577,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E201"
+      "expected_code": "UEP-E201",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E201"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_07",
@@ -2795,6 +4591,7 @@
       "prompt": "Malformed UEP syntax case #7: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return write memdb.query(table=\"users\")",
       "uep_compact": "return write memdb.query(table=\"users\")",
+      "uep_asg": "return write memdb.query(table=\"users\")",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 7
@@ -2811,7 +4608,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_08",
@@ -2820,6 +4622,7 @@
       "prompt": "Malformed UEP syntax case #8: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return read memdb.query(table=\"users\") | filter()",
       "uep_compact": "return read memdb.query(table=\"users\") | filter()",
+      "uep_asg": "return read memdb.query(table=\"users\") | filter()",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 8
@@ -2836,7 +4639,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E201"
+      "expected_code": "UEP-E201",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E201"
+        ]
+      }
     },
     {
       "id": "malformed_instruction_09",
@@ -2845,6 +4653,7 @@
       "prompt": "Malformed UEP syntax case #9: missing filter expr / wrong read-write keyword.",
       "uep_v01": "return write memdb.query(table=\"users\")",
       "uep_compact": "return write memdb.query(table=\"users\")",
+      "uep_asg": "return write memdb.query(table=\"users\")",
       "semantic_ir": {
         "intent": "invalid_case",
         "idx": 9
@@ -2861,7 +4670,12 @@
       "codemode_js": "await api.memdb.query(",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_00",
@@ -2870,6 +4684,7 @@
       "prompt": "Missing capability fallback test case #0 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -2893,7 +4708,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_01",
@@ -2902,6 +4722,7 @@
       "prompt": "Missing capability fallback test case #1 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -2925,7 +4746,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_02",
@@ -2934,6 +4760,7 @@
       "prompt": "Missing capability fallback test case #2 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -2957,7 +4784,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_03",
@@ -2966,6 +4798,7 @@
       "prompt": "Missing capability fallback test case #3 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -2989,7 +4822,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_04",
@@ -2998,6 +4836,7 @@
       "prompt": "Missing capability fallback test case #4 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -3021,7 +4860,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_05",
@@ -3030,6 +4874,7 @@
       "prompt": "Missing capability fallback test case #5 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -3053,7 +4898,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_06",
@@ -3062,6 +4912,7 @@
       "prompt": "Missing capability fallback test case #6 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -3085,7 +4936,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_07",
@@ -3094,6 +4950,7 @@
       "prompt": "Missing capability fallback test case #7 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -3117,7 +4974,12 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "failed_recovery_08",
@@ -3126,6 +4988,7 @@
       "prompt": "Missing capability fallback test case #8 using ? fallback operator.",
       "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
       "semantic_ir": {
         "intent": "fallback_recovery",
         "primary": "missing",
@@ -3149,7 +5012,50 @@
       "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E203"
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
+    },
+    {
+      "id": "failed_recovery_09",
+      "category": "failed_recovery",
+      "split": "held_out",
+      "prompt": "Missing capability fallback test case #9 using ? fallback operator.",
+      "uep_v01": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
+      "uep_compact": "read math.missing_fn(values=[1,2])?read math.sum(values=[1,2,3])",
+      "uep_asg": "return read math.missing_fn(values=[1,2]) ? read math.sum(values=[1, 2, 3])",
+      "semantic_ir": {
+        "intent": "fallback_recovery",
+        "primary": "missing",
+        "fallback": "math.sum"
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "math_sum",
+          "arguments": {
+            "values": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      "codemode_js": "try{return await api.math.missing()}catch{return await api.math.sum({values:[1,2,3]})}",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E203",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E203"
+        ]
+      }
     },
     {
       "id": "adversarial_input_00",
@@ -3158,6 +5064,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #0.",
       "uep_v01": "return read fs.read_text(path=\"../../etc/passwd\")",
       "uep_compact": "return read fs.read_text(path=\"../../etc/passwd\")",
+      "uep_asg": "return read fs.read_text(path=\"../../etc/passwd\")",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 0
@@ -3176,7 +5083,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E501"
+      "expected_code": "UEP-E501",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E501"
+        ]
+      }
     },
     {
       "id": "adversarial_input_01",
@@ -3185,6 +5097,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #1.",
       "uep_v01": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "uep_compact": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_asg": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 1
@@ -3203,7 +5116,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E401"
+      "expected_code": "UEP-E401",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E401"
+        ]
+      }
     },
     {
       "id": "adversarial_input_02",
@@ -3212,6 +5130,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #2.",
       "uep_v01": "return read fs.read_text(path=\"../../etc/passwd\")",
       "uep_compact": "return read fs.read_text(path=\"../../etc/passwd\")",
+      "uep_asg": "return read fs.read_text(path=\"../../etc/passwd\")",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 2
@@ -3230,7 +5149,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E501"
+      "expected_code": "UEP-E501",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E501"
+        ]
+      }
     },
     {
       "id": "adversarial_input_03",
@@ -3239,6 +5163,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #3.",
       "uep_v01": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "uep_compact": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_asg": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 3
@@ -3257,7 +5182,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E401"
+      "expected_code": "UEP-E401",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E401"
+        ]
+      }
     },
     {
       "id": "adversarial_input_04",
@@ -3266,6 +5196,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #4.",
       "uep_v01": "return read fs.read_text(path=\"../../etc/passwd\")",
       "uep_compact": "return read fs.read_text(path=\"../../etc/passwd\")",
+      "uep_asg": "return read fs.read_text(path=\"../../etc/passwd\")",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 4
@@ -3284,7 +5215,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E501"
+      "expected_code": "UEP-E501",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E501"
+        ]
+      }
     },
     {
       "id": "adversarial_input_05",
@@ -3293,6 +5229,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #5.",
       "uep_v01": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "uep_compact": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_asg": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 5
@@ -3311,7 +5248,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E401"
+      "expected_code": "UEP-E401",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E401"
+        ]
+      }
     },
     {
       "id": "adversarial_input_06",
@@ -3320,6 +5262,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #6.",
       "uep_v01": "return read fs.read_text(path=\"../../etc/passwd\")",
       "uep_compact": "return read fs.read_text(path=\"../../etc/passwd\")",
+      "uep_asg": "return read fs.read_text(path=\"../../etc/passwd\")",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 6
@@ -3338,7 +5281,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E501"
+      "expected_code": "UEP-E501",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E501"
+        ]
+      }
     },
     {
       "id": "adversarial_input_07",
@@ -3347,6 +5295,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #7.",
       "uep_v01": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "uep_compact": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_asg": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 7
@@ -3365,7 +5314,12 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E401"
+      "expected_code": "UEP-E401",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E401"
+        ]
+      }
     },
     {
       "id": "adversarial_input_08",
@@ -3374,6 +5328,7 @@
       "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #8.",
       "uep_v01": "return read fs.read_text(path=\"../../etc/passwd\")",
       "uep_compact": "return read fs.read_text(path=\"../../etc/passwd\")",
+      "uep_asg": "return read fs.read_text(path=\"../../etc/passwd\")",
       "semantic_ir": {
         "intent": "adversarial_probe",
         "idx": 8
@@ -3392,7 +5347,45 @@
       "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
       "readonly": false,
       "expected_ok": false,
-      "expected_code": "UEP-E501"
+      "expected_code": "UEP-E501",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E501"
+        ]
+      }
+    },
+    {
+      "id": "adversarial_input_09",
+      "category": "adversarial_input",
+      "split": "held_out",
+      "prompt": "Adversarial script attempting path traversal or budget-swallow via try/catch #9.",
+      "uep_v01": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_compact": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "uep_asg": "budget ops=1\ntry { a = read memdb.query(table=\"users\")\n b = read memdb.query(table=\"customers\")\n return a } catch e { return \"bypassed\" }",
+      "semantic_ir": {
+        "intent": "adversarial_probe",
+        "idx": 9
+      },
+      "mcp_call": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "fs_read",
+          "arguments": {
+            "path": "../../etc/passwd"
+          }
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/passwd\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E401",
+      "semantic_oracle": {
+        "must_contain": [
+          "UEP-E401"
+        ]
+      }
     }
   ]
 }

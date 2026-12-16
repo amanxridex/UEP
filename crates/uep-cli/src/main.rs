@@ -40,6 +40,7 @@ fn main() {
         "bench-p2" => run_phase2_benchmarks(),
         "bench-pqc" => run_pqc_benchmarks(),
         "bench-p3" => run_phase3_benchmarks(),
+        "bench-p4" => run_phase4_benchmarks(),
         "eval-intent" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -2019,4 +2020,305 @@ fn run_phase3_benchmarks() {
     let (_, cp50, cp95, cp99) = percentiles_f64(&mut cold_lats);
     println!("  Cold TCP+Handshake+Query (20 iters): p50={:.2}ms p95={:.2}ms p99={:.2}ms", cp50, cp95, cp99);
     s_handle.shutdown();
+}
+
+fn run_phase4_benchmarks() {
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::budget::BudgetSpec;
+    use uep_core::capability::CapabilityRegistry;
+    use uep_core::context_sync::{ContextSyncStore, DatasetSnapshot};
+    use uep_core::distributed_authority::{
+        compose_and_verify_distributed_plan, DistributedPlanEdge, ProviderHopConstraint,
+        SecurityLabel,
+    };
+    use uep_core::intent_compiler::{SemanticCatalogHints, UniversalIntentCompiler};
+    use uep_core::locality::{
+        optimise_placement, DataResidencyPolicy, LocalityWorkload, ProviderLocalityProfile,
+        WorkloadKind,
+    };
+    use uep_core::parser::parse_program;
+    use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+    use uep_transport::tls::{
+        MtlsEndpointConfig, RevocationRegistry, UepCertRole, UepPkiAuthority,
+    };
+    use uep_transport::UepMtlsClient;
+
+    println!("==========================================================================");
+    println!(" UEP Phase 4 Real-World, Intent Compiler & PQ mTLS Fabric Benchmarks");
+    println!("==========================================================================");
+
+    // 1. Universal Intent Compiler (UEP-ASG 0.4 lowering + TypeCheck + Validate)
+    let mut reg_i = CapabilityRegistry::new();
+    let memdb_i = Arc::new(MemDbProvider::new());
+    memdb_i.seed_table(
+        "users",
+        TableData::new(
+            vec!["id".into(), "country".into(), "spend".into()],
+            vec![vec![Value::Int(1), Value::Text("DE".into()), Value::Float(100.0)]],
+        ),
+    );
+    reg_i.register_provider(memdb_i.clone()).unwrap();
+    let p_ro = Principal::new("alice", "acme", ["memdb:read", "ds:read"]);
+    let hints = SemanticCatalogHints::with_default_demo();
+    let intent_str = r#"retrieve("users") | filter(country == "DE") | project(id, spend) | verify(min_rows=1) | return(limit=10)"#;
+    let mut ic_lats = Vec::with_capacity(200);
+    for _ in 0..200 {
+        let t = Instant::now();
+        let _ = UniversalIntentCompiler::compile(intent_str, &reg_i, &p_ro, &hints);
+        ic_lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+    }
+    let (_, ic50, ic95, ic99) = percentiles_f64(&mut ic_lats);
+    println!(
+        "\n[1] Intent Compiler UEP-ASG 0.4 (200 iters): p50={:.1}us p95={:.1}us p99={:.1}us",
+        ic50, ic95, ic99
+    );
+
+    // 2. Data Locality Placement Optimiser (100k & 1M record aggregate/semi-join planning)
+    let cands = vec![
+        ProviderLocalityProfile {
+            namespace: "pg".into(),
+            provider_id: "pg_eu".into(),
+            region: "eu-central".into(),
+            rtt_ms: 3.0,
+            bandwidth_mbps: 1000.0,
+            compute_cost_per_1k_rows: 0.04,
+            supports_filter_pushdown: true,
+            supports_projection_pushdown: true,
+            supports_aggregate_pushdown: true,
+            supports_semi_join: true,
+        },
+        ProviderLocalityProfile {
+            namespace: "pg".into(),
+            provider_id: "pg_us".into(),
+            region: "us-east".into(),
+            rtt_ms: 1.0,
+            bandwidth_mbps: 2000.0,
+            compute_cost_per_1k_rows: 0.03,
+            supports_filter_pushdown: true,
+            supports_projection_pushdown: true,
+            supports_aggregate_pushdown: false,
+            supports_semi_join: false,
+        },
+    ];
+    let eu_res = DataResidencyPolicy::restrict_to(["eu-central"], true);
+    println!("\n[2] Data Locality Placement Optimiser (100k vs 1M records, EU residency enforced):");
+    for rows in [100_000u64, 1_000_000u64] {
+        let wl = LocalityWorkload {
+            namespace: "pg".into(),
+            operation_kind: WorkloadKind::Aggregate,
+            estimated_source_rows: rows,
+            row_bytes: 128,
+            filter_selectivity: 0.2,
+            projected_ratio: 0.2,
+            join_right_rows: None,
+            aggregate_output_rows: Some(12),
+            freshness_max_age_secs: Some(60),
+        };
+        let mut lats = Vec::with_capacity(500);
+        let mut raw_b = 0;
+        let mut opt_b = 0;
+        for _ in 0..500 {
+            let t = Instant::now();
+            let d = optimise_placement(&wl, &cands, &eu_res, "eu-central").unwrap();
+            raw_b = d.estimated_wire_bytes_raw;
+            opt_b = d.estimated_wire_bytes_optimised;
+            lats.push(t.elapsed().as_secs_f64() * 1_000_000.0);
+        }
+        let (_, lp50, lp95, lp99) = percentiles_f64(&mut lats);
+        println!(
+            "  {} rows: raw={} B -> opt={} B ({:.4}% savings) | plan p50={:.2}us p95={:.2}us p99={:.2}us",
+            rows,
+            raw_b,
+            opt_b,
+            100.0 * (1.0 - (opt_b as f64 / raw_b as f64)),
+            lp50,
+            lp95,
+            lp99
+        );
+    }
+
+    // 3. ContextSyncStore 10,000-row 1% Mutation Delta Sync
+    let rows_a: Vec<Vec<Value>> = (0..10_000i64)
+        .map(|i| vec![Value::Int(i), Value::Text(format!("doc_{}", i)), Value::Float(10.0)])
+        .collect();
+    let mut rows_b = rows_a.clone();
+    for i in 0..100 {
+        rows_b[i][2] = Value::Float(99.5); // 1% mutated
+    }
+    let t_a = TableData::new(vec!["id".into(), "name".into(), "val".into()], rows_a);
+    let t_b = TableData::new(vec!["id".into(), "name".into(), "val".into()], rows_b);
+    let store = ContextSyncStore::new(1);
+    let snap_a = DatasetSnapshot::from_table("s1", "pg", "id", 1, &t_a, "acme", "alice", 1, 300).unwrap();
+    store.put_snapshot(snap_a).unwrap();
+    let snap_b = DatasetSnapshot::from_table("s2", "pg", "id", 2, &t_b, "acme", "alice", 1, 300).unwrap();
+    let mut cs_lats = Vec::with_capacity(50);
+    let mut d_bytes = 0usize;
+    let mut f_bytes = 0usize;
+    for _ in 0..50 {
+        let t = Instant::now();
+        let d = store.compute_delta("s1", &snap_b, "alice", "acme").unwrap();
+        d_bytes = d.estimated_delta_bytes;
+        f_bytes = d.estimated_full_bytes;
+        cs_lats.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (_, cp50, cp95, cp99) = percentiles_f64(&mut cs_lats);
+    println!(
+        "\n[3] ContextSyncStore 10k rows (1% changed): delta={} B vs full={} B ({:.1}% saved) | p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        d_bytes, f_bytes, 100.0 * (1.0 - (d_bytes as f64 / f_bytes as f64)), cp50, cp95, cp99
+    );
+
+    // 4. Distributed Authority Composition + ML-DSA-65 TransformationCertificate
+    let kp = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let orig = parse_program(r#"return read memdb.query(table="users")"#).unwrap();
+    let grant = ExecutionAuthority::issue(
+        AuthorityGrantSpec {
+            request_id: "b_da".into(),
+            client_id: "alice".into(),
+            tenant_id: "acme".into(),
+            plan_digest: canonical_plan_digest(&orig),
+            authorized_providers: ["memdb".into()].into_iter().collect(),
+            permitted_capabilities: ["memdb.query".into()].into_iter().collect(),
+            allow_read: true,
+            allow_write: false,
+            data_scopes: ["memdb:read".into()].into_iter().collect(),
+            ref_scopes: Default::default(),
+            max_budget: BudgetSpec::default(),
+            requires_approval: false,
+            approved_by: None,
+            policy_version: 1,
+            ttl_secs: 60,
+        },
+        &kp,
+    )
+    .unwrap();
+    let hops = vec![ProviderHopConstraint {
+        provider_ns: "memdb".into(),
+        region: "eu-central".into(),
+        allowed_caps: ["memdb.query".into()].into_iter().collect(),
+        allowed_scopes: ["memdb:read".into()].into_iter().collect(),
+        allow_read: true,
+        allow_write: false,
+        max_budget: BudgetSpec::default(),
+        output_label: SecurityLabel::Confidential,
+    }];
+    let edges: Vec<DistributedPlanEdge> = Vec::new();
+    let mut da_lats = Vec::with_capacity(50);
+    for _ in 0..50 {
+        let t = Instant::now();
+        let _ = compose_and_verify_distributed_plan(&grant, &orig, &orig, &hops, &edges, &eu_res, Some(&kp)).unwrap();
+        da_lats.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (_, dp50, dp95, dp99) = percentiles_f64(&mut da_lats);
+    println!(
+        "\n[4] Distributed Authority Verify + ML-DSA-65 Cert (50 iters): p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        dp50, dp95, dp99
+    );
+
+    // 5. Sustained Hybrid PQ mTLS (`X25519MLKEM768`) Client <-> Runtime Throughput
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-P4-Bench", rev.clone()).unwrap();
+    let roots = pki.root_store();
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_b4", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let mut rt_pq = UepRuntime::new(ReferencePolicy::quantum_protected());
+    rt_pq.register_provider(memdb_i).unwrap();
+    rt_pq.register_token("tok_pq", p_ro).unwrap();
+
+    let rt_srv = RuntimeServer::bind_mtls(
+        "127.0.0.1:0",
+        Arc::new(rt_pq),
+        Arc::new(MtlsEndpointConfig {
+            credential: rt_cred.clone(),
+            roots: roots.clone(),
+            revocations: rev.clone(),
+            require_pq_kx: true,
+            allowed_peer_roles: [UepCertRole::Client].into_iter().collect(),
+            required_tenant: Some("acme".into()),
+        }),
+    )
+    .unwrap();
+    let pq_addr = rt_srv.addr().to_string();
+    let pq_handle = rt_srv.spawn();
+    let cli_cfg = Arc::new(MtlsEndpointConfig {
+        credential: cli_cred,
+        roots,
+        revocations: rev,
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Runtime].into_iter().collect(),
+        required_tenant: None,
+    });
+
+    let mut pq_sust = Vec::with_capacity(500);
+    let t_pq = Instant::now();
+    let ws: Vec<_> = (0..5)
+        .map(|_| {
+            let a = pq_addr.clone();
+            let sn = rt_cred.identity.san_dns.clone();
+            let ccfg = cli_cfg.clone();
+            thread::spawn(move || {
+                let (mut cli, ak, _) = UepMtlsClient::connect(
+                    &a,
+                    &sn,
+                    &ccfg,
+                    HandshakeRequest {
+                        client_id: "alice".into(),
+                        supported_versions: vec!["0.1".into()],
+                        auth_token: "tok_pq".into(),
+                        requested_codec: CodecKind::UbfV2,
+                        session_id: None,
+                    },
+                )
+                .unwrap();
+                let mut l = Vec::with_capacity(100);
+                for _ in 0..100 {
+                    let t = Instant::now();
+                    let r = cli
+                        .execute(ExecuteRequest::new(&ak.session_id, r#"return read memdb.query(table="users") | count()"#))
+                        .unwrap();
+                    assert_eq!(r.value, Some(Value::Int(1)));
+                    l.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let _ = cli.close();
+                l
+            })
+        })
+        .collect();
+    for w in ws {
+        pq_sust.extend(w.join().unwrap());
+    }
+    let pq_ms = t_pq.elapsed().as_secs_f64() * 1000.0;
+    let (_, pp50, pp95, pp99) = percentiles_f64(&mut pq_sust);
+    println!(
+        "\n[5] Sustained 500-Req Hybrid PQ mTLS (`X25519MLKEM768`) / 5 conns: total={:.2}ms ({:.0} req/s) | p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        pq_ms, 500.0 / (pq_ms / 1000.0), pp50, pp95, pp99
+    );
+
+    let mut pq_cold = Vec::with_capacity(20);
+    for _ in 0..20 {
+        let t = Instant::now();
+        let (mut cli, ak, _) = UepMtlsClient::connect(
+            &pq_addr,
+            &rt_cred.identity.san_dns,
+            &cli_cfg,
+            HandshakeRequest {
+                client_id: "alice".into(),
+                supported_versions: vec!["0.1".into()],
+                auth_token: "tok_pq".into(),
+                requested_codec: CodecKind::UbfV2,
+                session_id: None,
+            },
+        )
+        .unwrap();
+        let _ = cli
+            .execute(ExecuteRequest::new(&ak.session_id, r#"return read memdb.query(table="users") | count()"#))
+            .unwrap();
+        let _ = cli.close();
+        pq_cold.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (_, pcp50, pcp95, pcp99) = percentiles_f64(&mut pq_cold);
+    println!(
+        "  Cold Hybrid PQ mTLS Handshake + Execute (20 iters): p50={:.2}ms p95={:.2}ms p99={:.2}ms",
+        pcp50, pcp95, pcp99
+    );
+    pq_handle.shutdown();
 }
