@@ -1275,6 +1275,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "uep-sdk"
+version = "0.1.0"
+dependencies = [
+ "uep-core",
+ "uep-transport",
+]
+
+[[package]]
 name = "uep-transport"
 version = "0.1.0"
 dependencies = [

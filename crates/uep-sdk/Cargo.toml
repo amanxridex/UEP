@@ -1,0 +1,10 @@
+[package]
+name = "uep-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UEP Native Provider SDK for authoring typed, capability-governed UEP providers without MCP or OpenAPI."
+
+[dependencies]
+uep-core = { path = "../uep-core" }
+uep-transport = { path = "../uep-transport" }
