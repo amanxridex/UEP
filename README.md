@@ -275,7 +275,22 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) & [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) | Phase 4C Rust/Python/TypeScript Provider SDKs & `uep-app` workbench |
 | `PROVIDER_*.md` | Phase 4D Postgres, Supabase, Hardened FS, Object Storage, & Google Drive specs |
 | [UEP_FABRIC.md](UEP_FABRIC.md), [DATA_LOCALITY.md](DATA_LOCALITY.md), [CONTEXT_SYNCHRONISATION.md](CONTEXT_SYNCHRONISATION.md), [DISTRIBUTED_AUTHORITY.md](DISTRIBUTED_AUTHORITY.md) | Phase 4E distributed Fabric failover, locality pushdown, deltas, & certificates |
-| [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) | Phase 4 consolidated verification across 10 multi-provider scenarios & boundaries |
+| [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) & [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) | Phase 4 consolidated 10-scenario verification & 720-run NVIDIA NIM evaluation |
+| [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md), [CONTEXT_ALGEBRA.md](CONTEXT_ALGEBRA.md), [SEMANTIC_LANGUAGE_VNEXT.md](SEMANTIC_LANGUAGE_VNEXT.md) | Phase 5B Cognitive Efficiency, Context Algebra non-interference, & Semantic Language vNext |
+| [EXECUTION_PATTERNS.md](EXECUTION_PATTERNS.md), [REASONING_EFFICIENCY.md](REASONING_EFFICIENCY.md), [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md) | Phase 5C/5F pattern reuse, reasoning-token analysis, & cost-per-success model |
+| [PQ_IDENTITY_SECURITY.md](PQ_IDENTITY_SECURITY.md), [ADVERSARIAL_TESTING.md](ADVERSARIAL_TESTING.md), [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) | Phase 5A/5D/5E channel-bound PQ auth, adversarial tests, SBOM (`SBOM.json`), & infra boundaries |
+| [ENTERPRISE_ARCHITECTURE.md](ENTERPRISE_ARCHITECTURE.md) & [ENTERPRISE_BENCHMARKS.md](ENTERPRISE_BENCHMARKS.md) | Phase 5E tenant quotas, circuit breaker, & 60s sustained PQ mTLS throughput |
+
+---
+
+## Compatibility & Operational Verification Matrix (0.5.0-rc1)
+
+| Component | Language / Artifact | Verified Offline Check |
+|---|---|---|
+| Core Runtime, Algebra, Cognitive & PQ Guard | Rust (`crates/uep-core`) | `cargo test --workspace --quiet` (`68/68` tests across workspace, zero `NVIDIA_API_KEY`) |
+| Providers, SDK, Fabric, & Native App | Rust (`uep-providers`, `uep-sdk`, `uep-transport`, `uep-app`) | `phase5d_live_validation_tests`, `phase4e_fabric_tests`, `sustained-bench 60 8` (`62,998` ops, `0` errors) |
+| External Language Clients & SDKs | Python 3 (`clients/python/`, `sdk/python/`), TypeScript (`clients/typescript/`, `sdk/typescript/`) | Shared `conformance/vectors.json` + 5-process TCP interop |
+| Formal Assurance & Supply Chain | TLA+ (`formal/UEPPhase5Extensions.tla`), SBOM (`SBOM.json`) | Official `tlc2.TLC` (`77.79M` states, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
 
 ---
 

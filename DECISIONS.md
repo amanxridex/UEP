@@ -258,3 +258,27 @@ This document records the foundational architectural decisions for the **Univers
 - **Status:** Accepted (Phase 4B / 4F)
 - **Context:** Tiny open-weight models (`135M`–`0.5B`) scored only `40%`–`60%` on unconstrained `UEP v0.1` in Phase 3 (`64`-token truncation + pipe keyword hallucination).
 - **Decision:** Introduce `UniversalIntentCompiler` (`UEP-ASG 0.4`) to deterministically normalize benign aliases and lower high-level semantic pipelines into canonical UEP ASTs without expanding authority or using an extra LLM. In `eval-lab`, `Qwen2.5-0.5B-Instruct` reached `14/14` (`100.0%`) syntax & semantic accuracy with `max_new_tokens=128`.
+
+---
+
+## ADR-026: Context Algebra Non-Interference & Filter-Probe Prevention (Phase 5B)
+
+- **Status:** Accepted
+- **Decision:** Formalize context compositions (`Source`, `Select`, `Project`, `RefBind`, `ComposeJoin`, `Intersect`, `Diff`) in [context_algebra.rs](file:///c:/Users/User/UEP/crates/uep-core/src/context_algebra.rs) with conservative TTL lattice meets, cross-tenant rejection, and pre-evaluation blocking of any `Select` predicate targeting non-declassified `secret_fields`.
+- **Rationale:** Preventing existence/count probing via filter side-channels closes an information-flow gap left unaddressed by pure projection masking.
+
+---
+
+## ADR-027: Cognitive Efficiency & Semantic Language vNext (`ref_agg` + Schema FK Inference) (Phase 5B)
+
+- **Status:** Accepted
+- **Decision:** Build deterministic `CognitiveCompiler` (`VNextIntent` -> canonical UEP AST) inside `uep-core::cognitive` supporting compositional `ref_agg`, unique foreign-key join inference via `CognitiveSchemaGraph`, and context-budget auto-bounding (`limit(50)`).
+- **Rationale:** Phase 4 NIM evaluations showed cross-provider joins (`1,012.5` reasoning tokens) and ref+aggregate composition (`1,095.1` reasoning tokens, failed across Qwen4/Nano/Ultra on `p4_events_10k_ref_agg`) were the highest reasoning bottlenecks.
+
+---
+
+## ADR-028: Honest Separation of TLS 1.3 Classical Handshake Auth vs. Channel-Bound App PQ Auth (Phase 5A)
+
+- **Status:** Accepted
+- **Decision:** Keep RFC 8446 TLS 1.3 peer handshakes standard via `rustls` (`X25519MLKEM768` + `Ed25519`, reporting `transport_auth_pq_resistant = false`), while layering optional application-level `ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65` identity proofs bound to TLS 1.3 `export_keying_material`.
+- **Rationale:** Upholds zero custom TLS extensions while adding verifiable FIPS 204 identity proof-of-possession prior to upstream `rustls-webpki` ML-DSA X.509 OID standardization.

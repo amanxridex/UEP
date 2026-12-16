@@ -41,6 +41,11 @@ fn main() {
         "bench-pqc" => run_pqc_benchmarks(),
         "bench-p3" => run_phase3_benchmarks(),
         "bench-p4" => run_phase4_benchmarks(),
+        "sustained-bench" => {
+            let secs: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(60);
+            let clients: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(8);
+            run_phase5_sustained_benchmark(secs, clients);
+        }
         "eval-intent" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -2321,4 +2326,153 @@ fn run_phase4_benchmarks() {
         pcp50, pcp95, pcp99
     );
     pq_handle.shutdown();
+}
+
+/// Phase 5E Sustained Enterprise Load Benchmark: runs multi-client Hybrid PQ mTLS (`X25519MLKEM768`)
+/// and semantic-compiler workloads continuously for `--seconds` (default 60s) reporting
+/// genuine sustained RPS, p50/p95/p99 latency, throughput stability, and error rates.
+fn run_phase5_sustained_benchmark(duration_secs: u64, num_clients: usize) {
+    use uep_core::cognitive::{CognitiveCompiler, CognitiveSchemaGraph};
+    use uep_transport::tls::{
+        MtlsEndpointConfig, RevocationRegistry, UepCertRole, UepPkiAuthority,
+    };
+    use uep_transport::UepMtlsClient;
+
+    println!(
+        "=== UEP Phase 5E Sustained Enterprise Load Benchmark ({}s x {} concurrent mTLS clients) ===",
+        duration_secs, num_clients
+    );
+
+    let sandbox = env::temp_dir().join("uep_sustained_bench_p5");
+    let _ = fs::create_dir_all(&sandbox);
+    let rt = build_demo_runtime(&sandbox);
+    let _ = rt.register_token(
+        "tok_sustained",
+        Principal {
+            id: "alice".into(),
+            tenant: "acme".into(),
+            scopes: ["memdb:read", "memdb:write", "ds:read", "fs:read", "math:read"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            budget_ceiling: BudgetSpec {
+                tokens: 1_000_000,
+                ops: 100_000,
+                ms: 60_000,
+                bytes: 64 * 1024 * 1024,
+                rows: 1_000_000,
+            },
+        },
+    );
+    let rt = Arc::new(rt);
+
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-Phase5-Sustained", rev.clone()).unwrap();
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_s1", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let roots = pki.root_store();
+    let rt_srv_cfg = Arc::new(MtlsEndpointConfig {
+        credential: rt_cred.clone(),
+        roots: roots.clone(),
+        revocations: rev.clone(),
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Client].into_iter().collect(),
+        required_tenant: Some("acme".into()),
+    });
+    let cli_cfg = Arc::new(MtlsEndpointConfig {
+        credential: cli_cred,
+        roots,
+        revocations: rev,
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Runtime].into_iter().collect(),
+        required_tenant: None,
+    });
+
+    let rt_srv = RuntimeServer::bind_mtls("127.0.0.1:0", rt.clone(), rt_srv_cfg).unwrap();
+    let addr = rt_srv.addr().to_string();
+    let handle = rt_srv.spawn();
+
+    let stop_at = Instant::now() + Duration::from_secs(duration_secs.max(1));
+    let total_start = Instant::now();
+    let _schema = Arc::new(CognitiveSchemaGraph::with_default_demo());
+
+    let workers: Vec<_> = (0..num_clients)
+        .map(|cid| {
+            let a = addr.clone();
+            let san = rt_cred.identity.san_dns.clone();
+            let cfg = cli_cfg.clone();
+            let _ = &rt;
+            thread::spawn(move || {
+                let (mut cli, ak, _) = UepMtlsClient::connect(
+                    &a,
+                    &san,
+                    &cfg,
+                    HandshakeRequest {
+                        client_id: format!("alice_{}", cid),
+                        supported_versions: vec!["0.1".into()],
+                        auth_token: "tok_sustained".into(),
+                        requested_codec: CodecKind::UbfV2,
+                        session_id: None,
+                    },
+                )
+                .unwrap();
+
+                let mut lats = Vec::new();
+                let mut ok_ops = 0u64;
+                let mut err_ops = 0u64;
+                let mut step = 0u64;
+                let scripts = [
+                    r#"return read memdb.query(table="users") | filter(country == "India") | count()"#,
+                    r#"return read ds.load(name="events_10k") | keep(ttl=60)"#,
+                    r#"u = read memdb.query(table="customers") | filter(status == "unpaid"); t = read ds.load(name="invoices_2026"); return join(u, t, on=(u.invoice_id == t.id), kind="inner") | group(by=[region]) | agg(cnt=count())"#,
+                    r#"return read memdb.query(table="users") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))"#,
+                ];
+
+                while Instant::now() < stop_at {
+                    let s = scripts[(step as usize) % scripts.len()];
+                    if step % 10 == 0 {
+                        let _ = CognitiveCompiler::parse_vnext_json(
+                            r#"{"op":"ref_agg","target":"events_10k","ttl":90,"by":["region"],"agg":["cnt","sum:revenue"]}"#,
+                        );
+                    }
+                    let t0 = Instant::now();
+                    match cli.execute(ExecuteRequest::new(&ak.session_id, s)) {
+                        Ok(r) if r.status == ExecutionStatus::Completed => {
+                            ok_ops += 1;
+                            lats.push(t0.elapsed().as_secs_f64() * 1000.0);
+                        }
+                        _ => err_ops += 1,
+                    }
+                    step += 1;
+                }
+                let _ = cli.close();
+                (ok_ops, err_ops, lats)
+            })
+        })
+        .collect();
+
+    let mut all_lats = Vec::new();
+    let mut total_ok = 0u64;
+    let mut total_err = 0u64;
+    for w in workers {
+        let (ok, err, ls) = w.join().unwrap();
+        total_ok += ok;
+        total_err += err;
+        all_lats.extend(ls);
+    }
+    let elapsed_s = total_start.elapsed().as_secs_f64();
+    let (_, p50, p95, p99) = percentiles_f64(&mut all_lats);
+    println!(
+        "Sustained Result: duration={:.2}s | clients={} | ok={} | err={} ({:.4}%) | sustained_rps={:.1} | p50={:.3}ms p95={:.3}ms p99={:.3}ms",
+        elapsed_s,
+        num_clients,
+        total_ok,
+        total_err,
+        if total_ok + total_err > 0 { 100.0 * (total_err as f64) / ((total_ok + total_err) as f64) } else { 0.0 },
+        (total_ok as f64) / elapsed_s,
+        p50,
+        p95,
+        p99,
+    );
+    handle.shutdown();
 }

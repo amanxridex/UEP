@@ -151,3 +151,135 @@ impl ExecutionRecoveryPlanner {
         }
     }
 }
+
+/// Phase 5C Failure Taxonomy matching Section 7 classification requirements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureCategory {
+    SyntaxError,
+    SemanticError,
+    IncorrectCapabilitySelection,
+    MissingDependency,
+    InvalidParameter,
+    ReasoningExhaustion,
+    TruncatedOutput,
+    ProviderFailure,
+    IncorrectDataSelection,
+    InvalidAuthorisation,
+    IncompleteResult,
+    UnrecoverableAmbiguity,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompactRecoveryAdvice {
+    pub category: FailureCategory,
+    pub safe_repaired_script: Option<String>,
+    pub compact_hint: String,
+}
+
+/// Deterministic schema-guided recovery & non-mutating instruction repair engine.
+///
+/// Safety invariants:
+/// - Never repairs `write` / mutating commands or broadens caller capabilities/scopes,
+/// - Never fabricates missing parameters on truncation (`TruncatedOutput`),
+/// - Only repairs strictly unambiguous read-only syntax omissions (e.g. missing leading `return` on `read ...`)
+///   or provides <=25-token typed schema repair hints.
+pub struct DeterministicRepairEngine;
+
+impl DeterministicRepairEngine {
+    pub fn diagnose_and_repair(
+        raw_script: &str,
+        error: Option<&UepError>,
+        known_targets: &[&str],
+    ) -> CompactRecoveryAdvice {
+        let trimmed = raw_script.trim();
+        if trimmed.is_empty() {
+            return CompactRecoveryAdvice {
+                category: FailureCategory::ReasoningExhaustion,
+                safe_repaired_script: None,
+                compact_hint: "@hint empty_output; increase max_tokens or emit compact IR".into(),
+            };
+        }
+
+        // Unbalanced delimiters indicate model truncation -> fail closed, do not guess tail
+        let open_parens = trimmed.matches('(').count();
+        let close_parens = trimmed.matches(')').count();
+        if open_parens > close_parens || trimmed.ends_with('|') {
+            return CompactRecoveryAdvice {
+                category: FailureCategory::TruncatedOutput,
+                safe_repaired_script: None,
+                compact_hint: "@hint truncated_output; close delimiters and retry".into(),
+            };
+        }
+
+        if let Some(err) = error {
+            match err.code {
+                ErrorCode::PermissionDenied | ErrorCode::Unauthenticated | ErrorCode::SandboxViolation | ErrorCode::DowngradeRejected => {
+                    return CompactRecoveryAdvice {
+                        category: FailureCategory::InvalidAuthorisation,
+                        safe_repaired_script: None,
+                        compact_hint: format!("@deny {}", err.code.as_str()),
+                    };
+                }
+                ErrorCode::ProviderError | ErrorCode::Timeout => {
+                    return CompactRecoveryAdvice {
+                        category: FailureCategory::ProviderFailure,
+                        safe_repaired_script: None,
+                        compact_hint: format!("@retry_safe {}", err.message),
+                    };
+                }
+                _ => {}
+            }
+
+            // Suggest closest schema target name if typo detected
+            for word in trimmed.split(|c: char| !c.is_alphanumeric() && c != '_') {
+                if word.len() >= 4 && !known_targets.contains(&word) {
+                    if let Some(best) = known_targets
+                        .iter()
+                        .copied()
+                        .find(|cand| levenshtein(word, cand) <= 2)
+                    {
+                        return CompactRecoveryAdvice {
+                            category: FailureCategory::IncorrectDataSelection,
+                            safe_repaired_script: None,
+                            compact_hint: format!("@hint target '{}' unknown; did you mean '{}'?", word, best),
+                        };
+                    }
+                }
+            }
+        }
+
+        // Deterministic read-only repair: top-level `read ...` missing `return `
+        let lines: Vec<&str> = trimmed.lines().filter(|l| !l.trim().is_empty()).collect();
+        if lines.len() == 1 && lines[0].trim_start().starts_with("read ") {
+            return CompactRecoveryAdvice {
+                category: FailureCategory::SyntaxError,
+                safe_repaired_script: Some(format!("return {}", lines[0].trim())),
+                compact_hint: "@repaired added missing `return` on read-only pipeline".into(),
+            };
+        }
+
+        let msg = error.map(|e| e.message.as_str()).unwrap_or("validation error");
+        CompactRecoveryAdvice {
+            category: FailureCategory::SyntaxError,
+            safe_repaired_script: None,
+            compact_hint: format!("@hint {}", msg.chars().take(80).collect::<String>()),
+        }
+    }
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let ab: Vec<char> = a.chars().collect();
+    let bb: Vec<char> = b.chars().collect();
+    let mut dp: Vec<usize> = (0..=bb.len()).collect();
+    for (i, &ca) in ab.iter().enumerate() {
+        let mut prev = dp[0];
+        dp[0] = i + 1;
+        for (j, &cb) in bb.iter().enumerate() {
+            let cost = usize::from(ca != cb);
+            let next = (dp[j + 1] + 1).min(dp[j] + 1).min(prev + cost);
+            prev = dp[j + 1];
+            dp[j + 1] = next;
+        }
+    }
+    dp[bb.len()]
+}

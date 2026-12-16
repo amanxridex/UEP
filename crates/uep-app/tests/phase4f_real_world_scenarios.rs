@@ -445,6 +445,7 @@ return read workbench.list_filings(jurisdiction=jur) | count()"#;
             active_inflight: 0,
             healthy: true,
             consecutive_failures: 0,
+            failed_at_unix: None,
             locality: ProviderLocalityProfile {
                 namespace: "memdb".into(),
                 provider_id: nid.into(),

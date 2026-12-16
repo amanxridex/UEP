@@ -46,14 +46,20 @@ VARIABLES
     revokedCerts,       \* revoked X.509 certificate serials
     clientCertEpoch,    \* client -> current rotated credential epoch (1..2)
     providerExecLog,    \* distributed provider-side verified executions
-    walSnapshot         \* durable WAL snapshot surviving crash recovery
+    walSnapshot,        \* durable WAL snapshot surviving crash recovery
+    cachedPatterns,     \* Phase 5: stored structural execution patterns (privilege-free)
+    patternLog,         \* Phase 5: executions triggered via reused pattern
+    ctxViews,           \* Phase 5: Context Algebra projections/selections
+    pqBoundPeers,       \* Phase 5: channel-bound ML-DSA peer proofs
+    cancelledPlan       \* Phase 5: distributed cancellation latch
 
 vars == <<
     clientTenant, clientCaps, minPolicyRank, negotiatedRank,
     authorities, usedWriteNonces, refs, revokedPrincipals,
     revokedRefs, execLog, budgetSpent, cryptoFaultActive,
     untrustedAuthorityAttempted, policyVersion, revokedCerts,
-    clientCertEpoch, providerExecLog, walSnapshot
+    clientCertEpoch, providerExecLog, walSnapshot,
+    cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan
 >>
 
 ----------------------------------------------------------------------------
@@ -86,6 +92,11 @@ Init ==
     /\ clientCertEpoch = [c \in Clients |-> 1]
     /\ providerExecLog = <<>>
     /\ walSnapshot = [nonces |-> {}, certs |-> {}, principals |-> {}, refs |-> {}]
+    /\ cachedPatterns = {}
+    /\ patternLog = <<>>
+    /\ ctxViews = {}
+    /\ pqBoundPeers = {}
+    /\ cancelledPlan = FALSE
 
 ----------------------------------------------------------------------------
 (* Action 1: Downgrade-Resistant Quantum Handshake Negotiation *)
@@ -96,12 +107,14 @@ Handshake(offeredRanks, clientMinRank) ==
             /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities,
                            usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                            execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                           policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                           policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                           cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
         ELSE /\ negotiatedRank' = -1
              /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities,
                             usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                             execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                            policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                            policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                            cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 (* Action 2: Trusted Authority Issuance (bounded to client's authorized caps & provider binding) *)
 IssueAuthority(c, planCap, isWrite, capBudget, nonce, targetProv) ==
@@ -124,7 +137,8 @@ IssueAuthority(c, planCap, isWrite, capBudget, nonce, targetProv) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 (* Action 3: Monotonic Restricted Delegation / Transformation *)
 DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
@@ -148,10 +162,12 @@ DelegateRestricted(auth, newCapSet, newWrite, newBudget) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
-(* Action 4: Execute Plan with Fail-Closed Security, Replay & Budget Checks *)
+(* Action 4: Execute Plan with Fail-Closed Security, Replay, Cancel & Budget Checks *)
 ExecutePlan(c, planCap, planWrite, auth, cost) ==
+    /\ ~cancelledPlan
     /\ Len(execLog) + Len(providerExecLog) < MaxLogLen
     /\ ~cryptoFaultActive
     /\ negotiatedRank >= minPolicyRank
@@ -174,10 +190,12 @@ ExecutePlan(c, planCap, planWrite, auth, cost) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, refs, revokedPrincipals, revokedRefs,
                    cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 (* Action 4B: Distributed Provider Execution Checking mTLS Identity + Cert + Signed CEA *)
 ExecuteDistributedProvider(c, provId, certSerial, epoch, planCap, planWrite, auth) ==
+    /\ ~cancelledPlan
     /\ Len(execLog) + Len(providerExecLog) < MaxLogLen
     /\ ~cryptoFaultActive
     /\ negotiatedRank >= minPolicyRank
@@ -211,7 +229,8 @@ ExecuteDistributedProvider(c, provId, certSerial, epoch, planCap, planWrite, aut
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, refs, revokedPrincipals, revokedRefs, execLog,
                    budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch>>
+                   policyVersion, revokedCerts, clientCertEpoch,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 (* Action 5: Create & Access Tenant-Bound Persistent Reference *)
 CreateRef(rid, c) ==
@@ -220,7 +239,8 @@ CreateRef(rid, c) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 RevokePrincipal(c) ==
     /\ revokedPrincipals' = revokedPrincipals \cup {c}
@@ -228,7 +248,8 @@ RevokePrincipal(c) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedRefs, execLog,
                    budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 RevokeRef(rid) ==
     /\ revokedRefs' = revokedRefs \cup {rid}
@@ -236,7 +257,8 @@ RevokeRef(rid) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, execLog,
                    budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 RevokeCert(serial) ==
     /\ revokedCerts' = revokedCerts \cup {serial}
@@ -244,28 +266,33 @@ RevokeCert(serial) ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, clientCertEpoch, providerExecLog>>
+                   policyVersion, clientCertEpoch, providerExecLog,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 RotateCredentialAndPolicy ==
     /\ policyVersion = 1
     /\ policyVersion' = 2
     /\ clientCertEpoch' = [x \in Clients |-> 2]
+    /\ pqBoundPeers' = {p \in pqBoundPeers : FALSE}
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   revokedCerts, providerExecLog, walSnapshot>>
+                   revokedCerts, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, cancelledPlan>>
 
-(* Action 6: Simulated Process Crash & WAL Recovery (Volatile session clears; WAL persists) *)
+(* Action 6: Simulated Process Crash & WAL Recovery (Volatile session & PQ proofs clear; WAL persists) *)
 CrashRecover ==
     /\ negotiatedRank # -1
     /\ negotiatedRank' = -1
+    /\ pqBoundPeers' = {}
     /\ usedWriteNonces' = walSnapshot.nonces
     /\ revokedCerts' = walSnapshot.certs
     /\ revokedPrincipals' = walSnapshot.principals
     /\ revokedRefs' = walSnapshot.refs
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, authorities, refs,
                    execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
-                   policyVersion, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, cancelledPlan>>
 
 (* Untrusted Provider Response Attempt (must NEVER insert trusted authority) *)
 UntrustedProviderInjectsAuthority ==
@@ -273,14 +300,83 @@ UntrustedProviderInjectsAuthority ==
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, cryptoFaultActive,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
 
 ToggleCryptoFault(flag) ==
     /\ cryptoFaultActive' = flag
     /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
                    authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
                    execLog, budgetSpent, untrustedAuthorityAttempted,
-                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot>>
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
+
+(* Phase 5 Action 7: Privilege-Free Execution Pattern Caching & Revalidated Reuse *)
+CachePattern(cap) ==
+    /\ Cardinality(cachedPatterns) < 1
+    /\ cachedPatterns' = cachedPatterns \cup {[cap |-> cap, hasPrivilege |-> FALSE]}
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   patternLog, ctxViews, pqBoundPeers, cancelledPlan>>
+
+ReusePattern(c, pat, cost) ==
+    /\ ~cancelledPlan
+    /\ ~cryptoFaultActive
+    /\ Len(patternLog) < 1
+    /\ pat \in cachedPatterns
+    /\ c \notin revokedPrincipals
+    /\ pat.cap \in clientCaps[c]
+    /\ budgetSpent[c] + cost <= MaxBudget
+    /\ budgetSpent' = [budgetSpent EXCEPT ![c] = @ + cost]
+    /\ patternLog' = Append(patternLog, [client |-> c, tenant |-> clientTenant[c], cap |-> pat.cap])
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, ctxViews, pqBoundPeers, cancelledPlan>>
+
+(* Phase 5 Action 8: Context Algebra Tenant-Preserving Selection/Projection *)
+ProjectContext(c, r) ==
+    /\ ~cryptoFaultActive
+    /\ r \in refs
+    /\ c \notin revokedPrincipals
+    /\ r.id \notin revokedRefs
+    /\ r.owner = c
+    /\ r.tenant = clientTenant[c]
+    /\ Cardinality(ctxViews) < 1
+    /\ ctxViews' = ctxViews \cup {[owner |-> c, tenant |-> clientTenant[c], refId |-> r.id]}
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, pqBoundPeers, cancelledPlan>>
+
+(* Phase 5 Action 9: Channel-Bound PQ Application Identity Proof *)
+BindPqChannelIdentity(c, certSerial, epoch) ==
+    /\ ~cryptoFaultActive
+    /\ negotiatedRank >= minPolicyRank
+    /\ c \notin revokedPrincipals
+    /\ certSerial \notin revokedCerts
+    /\ epoch = clientCertEpoch[c]
+    /\ Cardinality(pqBoundPeers) < 1
+    /\ pqBoundPeers' = pqBoundPeers \cup {[client |-> c, tenant |-> clientTenant[c], cert |-> certSerial, epoch |-> epoch, rank |-> negotiatedRank]}
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, cancelledPlan>>
+
+(* Phase 5 Action 10: Distributed Plan Cancellation *)
+CancelPlan ==
+    /\ ~cancelledPlan
+    /\ cancelledPlan' = TRUE
+    /\ UNCHANGED <<clientTenant, clientCaps, minPolicyRank, negotiatedRank,
+                   authorities, usedWriteNonces, refs, revokedPrincipals, revokedRefs,
+                   execLog, budgetSpent, cryptoFaultActive, untrustedAuthorityAttempted,
+                   policyVersion, revokedCerts, clientCertEpoch, providerExecLog, walSnapshot,
+                   cachedPatterns, patternLog, ctxViews, pqBoundPeers>>
 
 Next ==
     \/ \E offered \in ((SUBSET Profiles) \ {{}}), minR \in Profiles : Handshake(offered, minR)
@@ -298,6 +394,11 @@ Next ==
     \/ CrashRecover
     \/ UntrustedProviderInjectsAuthority
     \/ \E flag \in BOOLEAN : ToggleCryptoFault(flag)
+    \/ \E cap \in Capabilities : CachePattern(cap)
+    \/ \E c \in Clients, pat \in cachedPatterns : ReusePattern(c, pat, 1)
+    \/ \E c \in Clients, r \in refs : ProjectContext(c, r)
+    \/ \E c \in Clients, s \in CertSerials, ep \in 1..2 : BindPqChannelIdentity(c, s, ep)
+    \/ CancelPlan
 
 Spec == Init /\ [][Next]_vars
 
@@ -397,6 +498,36 @@ Inv15_MtlsDowngradeImpossibleWhenPqRequired ==
     /\ (negotiatedRank = -1 \/ negotiatedRank >= minPolicyRank)
     /\ (\A j \in 1..Len(providerExecLog) : providerExecLog[j].rank >= minPolicyRank)
 
+(* Inv 16 (Phase 5A): Cached execution patterns store zero ambient privilege & reuse preserves caps *)
+Inv16_PatternReuseHasNoAmbientPrivilege ==
+    /\ (\A p \in cachedPatterns : p.hasPrivilege = FALSE)
+    /\ (\A k \in 1..Len(patternLog) :
+            patternLog[k].cap \in clientCaps[patternLog[k].client]
+            /\ patternLog[k].tenant = clientTenant[patternLog[k].client])
+
+(* Inv 17 (Phase 5A): Context Algebra views cannot cross tenant boundaries or exceed source ref tenant *)
+Inv17_ContextAlgebraPreservesTenantNonInterference ==
+    \A v \in ctxViews :
+        /\ v.tenant = clientTenant[v.owner]
+        /\ \E r \in refs : r.id = v.refId /\ r.owner = v.owner /\ r.tenant = v.tenant
+
+(* Inv 18 (Phase 5A): Channel-bound PQ identity proofs match current non-revoked cert epoch & PQ rank *)
+Inv18_PqChannelBindingMatchesTlsAndPolicy ==
+    \A b \in pqBoundPeers :
+        /\ b.tenant = clientTenant[b.client]
+        /\ b.epoch <= clientCertEpoch[b.client]
+        /\ b.rank >= minPolicyRank
+
+(* Inv 19 (Phase 5A): Bounded execution log respects total active/cancelled budget limits *)
+Inv19_CancellationAndBudgetBounded ==
+    /\ (\A c \in Clients : budgetSpent[c] <= MaxBudget)
+    /\ (Len(execLog) + Len(providerExecLog) <= MaxLogLen)
+
+(* Inv 20 (Phase 5A): Policy version & certificate epochs remain strictly >= 1 across crashes/rotations *)
+Inv20_PolicyVersionAndEpochMonotonic ==
+    /\ policyVersion >= 1
+    /\ (\A c \in Clients : clientCertEpoch[c] >= 1)
+
 SecurityInvariants ==
     /\ Inv1_UnauthorizedCapabilityBlocked
     /\ Inv2_CrossTenantReferenceIsolation
@@ -413,5 +544,10 @@ SecurityInvariants ==
     /\ Inv13_RevokedCredAndPolicyBlocked
     /\ Inv14_CrashRecoveryPreservesReplayAndRevocation
     /\ Inv15_MtlsDowngradeImpossibleWhenPqRequired
+    /\ Inv16_PatternReuseHasNoAmbientPrivilege
+    /\ Inv17_ContextAlgebraPreservesTenantNonInterference
+    /\ Inv18_PqChannelBindingMatchesTlsAndPolicy
+    /\ Inv19_CancellationAndBudgetBounded
+    /\ Inv20_PolicyVersionAndEpochMonotonic
 
 =============================================================================

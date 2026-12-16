@@ -42,6 +42,9 @@ use zeroize::Zeroize;
 
 use uep_core::error::{ErrorCode, UepError, UepResult};
 use uep_core::protocol::CodecKind;
+use uep_core::quantum::{
+    IdentityKeyPair, IdentityPublicKey, QuantumSignature, SignatureScheme as UepSigScheme,
+};
 use uep_core::wire::{read_frame, write_frame, WireEnvelope};
 
 use crate::{FrameTransport, TransportConfig};
@@ -68,6 +71,11 @@ pub enum SecurityGuaranteeLevel {
 }
 
 /// Cryptographic identity & security properties observed after TLS handshake completion.
+///
+/// Explicitly distinguishes **post-quantum confidentiality** (RFC 8446 TLS 1.3
+/// `X25519MLKEM768` / `MLKEM1024`) from **transport handshake authentication** (`Ed25519`, which
+/// remains classical while `rustls-webpki` awaits IETF ML-DSA X.509 OID standardization) and
+/// **application-layer channel-bound PQ authentication** (`ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransportSecurityReport {
     pub guarantee: SecurityGuaranteeLevel,
@@ -75,6 +83,10 @@ pub struct TransportSecurityReport {
     pub cipher_suite: String,
     pub key_exchange_group: String,
     pub mutual_auth: bool,
+    pub transport_auth_scheme: String,
+    pub transport_auth_pq_resistant: bool,
+    pub app_pq_auth_verified: bool,
+    pub app_pq_auth_scheme: Option<String>,
     pub peer_identity: Option<UepCertIdentity>,
 }
 
@@ -129,11 +141,12 @@ impl UepCertIdentity {
     }
 }
 
-/// Live revocation registry checked during handshakes AND connection pool re-use.
+/// Live revocation & emergency algorithm deprecation registry checked during handshakes AND pool reuse.
 #[derive(Debug, Default)]
 pub struct RevocationRegistry {
     revoked_serials: RwLock<BTreeSet<String>>,
     revoked_fps: RwLock<BTreeSet<String>>,
+    deprecated_algorithms: RwLock<BTreeSet<String>>,
     min_policy_version: std::sync::atomic::AtomicU32,
     revocation_epoch: AtomicU64,
 }
@@ -143,9 +156,24 @@ impl RevocationRegistry {
         Arc::new(Self {
             revoked_serials: RwLock::new(BTreeSet::new()),
             revoked_fps: RwLock::new(BTreeSet::new()),
+            deprecated_algorithms: RwLock::new(BTreeSet::new()),
             min_policy_version: std::sync::atomic::AtomicU32::new(initial_policy_version),
             revocation_epoch: AtomicU64::new(1),
         })
+    }
+
+    pub fn deprecate_algorithm(&self, alg: &str) -> u64 {
+        if let Ok(mut g) = self.deprecated_algorithms.write() {
+            g.insert(alg.to_ascii_lowercase());
+        }
+        self.revocation_epoch.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub fn is_algorithm_deprecated(&self, alg: &str) -> bool {
+        self.deprecated_algorithms
+            .read()
+            .map(|g| g.contains(&alg.to_ascii_lowercase()))
+            .unwrap_or(true)
     }
 
     pub fn revoke_serial(&self, serial_hex: &str) -> u64 {
@@ -1054,7 +1082,148 @@ impl MtlsFrameTransport {
         self.report.peer_identity.as_ref()
     }
 
+    /// Exports 32-byte RFC 8446 TLS 1.3 channel-binding keying material derived from the live handshake transcript.
+    pub fn export_tls_channel_binding(&self, context: &[u8]) -> UepResult<[u8; 32]> {
+        let mut out = [0u8; 32];
+        let res = match &self.inner {
+            TlsStreamInner::Client(s) => s.conn.export_keying_material(
+                &mut out,
+                b"EXPORTER-uep-pq-identity-v1",
+                Some(context),
+            ),
+            TlsStreamInner::Server(s) => s.conn.export_keying_material(
+                &mut out,
+                b"EXPORTER-uep-pq-identity-v1",
+                Some(context),
+            ),
+        };
+        res.map_err(|e| {
+            UepError::new(
+                ErrorCode::CryptographicError,
+                format!("TLS channel exporter failed: {}", e),
+            )
+        })?;
+        Ok(out)
+    }
+
+    /// Signs a channel-bound Post-Quantum (`ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65`) identity proof
+    /// bound to this connection's RFC 8446 TLS 1.3 exporter value + leaf cert SHA-256 fingerprint.
+    pub fn sign_channel_bound_pq_identity(
+        &self,
+        local_pq_key: &IdentityKeyPair,
+        local_identity: &UepCertIdentity,
+        policy_version: u32,
+    ) -> UepResult<PqIdentityProof> {
+        if !matches!(
+            local_pq_key.scheme(),
+            UepSigScheme::MlDsa65 | UepSigScheme::MlDsa87 | UepSigScheme::HybridEd25519MlDsa65
+        ) {
+            return Err(UepError::new(
+                ErrorCode::DowngradeRejected,
+                "Channel-bound PQ identity proof requires post-quantum ML-DSA or hybrid signature scheme",
+            ));
+        }
+        if self
+            .revocations
+            .is_algorithm_deprecated(sig_scheme_label(local_pq_key.scheme()))
+        {
+            return Err(UepError::new(
+                ErrorCode::DowngradeRejected,
+                format!(
+                    "Algorithm '{}' is deprecated by active revocation policy",
+                    sig_scheme_label(local_pq_key.scheme())
+                ),
+            ));
+        }
+        let binding = self.export_tls_channel_binding(b"uep-pq-id")?;
+        let msg = canonical_pq_binding_message(&binding, local_identity, policy_version);
+        let sig = local_pq_key.sign(&msg)?;
+        Ok(PqIdentityProof {
+            role: local_identity.role,
+            entity_id: local_identity.entity_id.clone(),
+            tenant_id: local_identity.tenant_id.clone(),
+            cert_sha256_fp: local_identity.sha256_fp.clone(),
+            policy_version,
+            scheme: local_pq_key.scheme(),
+            public_key: local_pq_key.public_key(),
+            signature: sig,
+        })
+    }
+
+    /// Verifies a peer's channel-bound PQ identity proof against this connection's live TLS exporter,
+    /// peer X.509 certificate identity, revocation registry, and minimum policy version.
+    pub fn verify_channel_bound_pq_identity(
+        &mut self,
+        proof: &PqIdentityProof,
+        pinned_peer_key: Option<&IdentityPublicKey>,
+    ) -> UepResult<()> {
+        self.verify_not_revoked_mid_session()?;
+        if !matches!(
+            proof.scheme,
+            UepSigScheme::MlDsa65 | UepSigScheme::MlDsa87 | UepSigScheme::HybridEd25519MlDsa65
+        ) {
+            return Err(UepError::new(
+                ErrorCode::DowngradeRejected,
+                "Rejected non-PQ proof scheme on PQ channel-bound identity check",
+            ));
+        }
+        if self
+            .revocations
+            .is_algorithm_deprecated(sig_scheme_label(proof.scheme))
+        {
+            return Err(UepError::new(
+                ErrorCode::DowngradeRejected,
+                format!(
+                    "Peer PQ identity scheme '{}' is deprecated",
+                    sig_scheme_label(proof.scheme)
+                ),
+            ));
+        }
+        let min_pv = self.revocations.min_policy_version();
+        if proof.policy_version < min_pv {
+            return Err(UepError::new(
+                ErrorCode::Unauthenticated,
+                format!("Stale PQ identity policy_version {} < {}", proof.policy_version, min_pv),
+            ));
+        }
+        let peer_id = self.report.peer_identity.as_ref().ok_or_else(|| {
+            UepError::new(ErrorCode::Unauthenticated, "Missing verified mTLS peer identity")
+        })?;
+        if proof.role != peer_id.role
+            || proof.entity_id != peer_id.entity_id
+            || proof.tenant_id != peer_id.tenant_id
+            || proof.cert_sha256_fp != peer_id.sha256_fp
+        {
+            return Err(UepError::new(
+                ErrorCode::Unauthenticated,
+                "PQ identity proof does not match verified mTLS X.509 peer certificate",
+            ));
+        }
+        if let Some(pinned) = pinned_peer_key {
+            if pinned != &proof.public_key {
+                return Err(UepError::new(
+                    ErrorCode::Unauthenticated,
+                    "PQ identity public key does not match pinned trust store key",
+                ));
+            }
+        }
+        let binding = self.export_tls_channel_binding(b"uep-pq-id")?;
+        let msg = canonical_pq_binding_message(&binding, peer_id, proof.policy_version);
+        proof.public_key.verify(&msg, &proof.signature)?;
+        self.report.app_pq_auth_verified = true;
+        self.report.app_pq_auth_scheme = Some(sig_scheme_label(proof.scheme).to_string());
+        Ok(())
+    }
+
     fn verify_not_revoked_mid_session(&self) -> UepResult<()> {
+        if self.revocations.is_algorithm_deprecated(&self.report.key_exchange_group)
+            || self.revocations.is_algorithm_deprecated(&self.report.transport_auth_scheme)
+        {
+            return Err(UepError::new(
+                ErrorCode::DowngradeRejected,
+                "Session relies on an algorithm deprecated by active policy",
+            ));
+        }
         if let (Some(s), Some(fp)) = (&self.peer_serial, &self.peer_fp) {
             if self.revocations.is_revoked(s, fp) {
                 return Err(UepError::new(
@@ -1065,6 +1234,49 @@ impl MtlsFrameTransport {
         }
         Ok(())
     }
+}
+
+/// Application-layer post-quantum identity proof bound to a live TLS 1.3 RFC 8446 exporter transcript.
+#[derive(Debug, Clone)]
+pub struct PqIdentityProof {
+    pub role: UepCertRole,
+    pub entity_id: String,
+    pub tenant_id: String,
+    pub cert_sha256_fp: String,
+    pub policy_version: u32,
+    pub scheme: UepSigScheme,
+    pub public_key: IdentityPublicKey,
+    pub signature: QuantumSignature,
+}
+
+fn sig_scheme_label(s: UepSigScheme) -> &'static str {
+    match s {
+        UepSigScheme::Ed25519 => "Ed25519",
+        UepSigScheme::MlDsa65 => "ML-DSA-65",
+        UepSigScheme::MlDsa87 => "ML-DSA-87",
+        UepSigScheme::HybridEd25519MlDsa65 => "Hybrid-Ed25519+ML-DSA-65",
+        UepSigScheme::SlhDsaShake128f => "SLH-DSA-SHAKE-128f",
+        UepSigScheme::SlhDsaShake256f => "SLH-DSA-SHAKE-256f",
+    }
+}
+
+fn canonical_pq_binding_message(
+    tls_exporter_32: &[u8; 32],
+    id: &UepCertIdentity,
+    policy_version: u32,
+) -> Vec<u8> {
+    let mut msg = Vec::with_capacity(128);
+    msg.extend_from_slice(b"UEP-PQ-ID-BIND-V1\x00");
+    msg.extend_from_slice(tls_exporter_32);
+    msg.extend_from_slice(id.role.as_str().as_bytes());
+    msg.push(0);
+    msg.extend_from_slice(id.entity_id.as_bytes());
+    msg.push(0);
+    msg.extend_from_slice(id.tenant_id.as_bytes());
+    msg.push(0);
+    msg.extend_from_slice(id.sha256_fp.as_bytes());
+    msg.extend_from_slice(&policy_version.to_be_bytes());
+    msg
 }
 
 impl FrameTransport for MtlsFrameTransport {
@@ -1142,6 +1354,10 @@ fn inspect_server_conn(conn: &ServerConnection, require_pq: bool) -> UepResult<T
             .unwrap_or_else(|| "UNKNOWN".into()),
         key_exchange_group: format!("{:?}", kx),
         mutual_auth: true,
+        transport_auth_scheme: "Ed25519".into(),
+        transport_auth_pq_resistant: false,
+        app_pq_auth_verified: false,
+        app_pq_auth_scheme: None,
         peer_identity,
     })
 }
@@ -1186,6 +1402,10 @@ fn inspect_client_conn(conn: &ClientConnection, require_pq: bool) -> UepResult<T
             .unwrap_or_else(|| "UNKNOWN".into()),
         key_exchange_group: format!("{:?}", kx),
         mutual_auth: true,
+        transport_auth_scheme: "Ed25519".into(),
+        transport_auth_pq_resistant: false,
+        app_pq_auth_verified: false,
+        app_pq_auth_scheme: None,
         peer_identity,
     })
 }

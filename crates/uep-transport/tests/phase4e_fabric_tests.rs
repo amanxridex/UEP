@@ -100,6 +100,7 @@ fn test_phase4e_fabric_pq_mtls_health_probe_residency_and_failover() {
                 active_inflight: 0,
                 healthy: true,
                 consecutive_failures: 0,
+                failed_at_unix: None,
                 locality: ProviderLocalityProfile {
                     namespace: "memdb".into(),
                     provider_id: id.into(),
@@ -217,6 +218,33 @@ fn test_phase4e_fabric_pq_mtls_health_probe_residency_and_failover() {
     let telem = fabric.telemetry();
     assert_eq!(telem.failover_recoveries, 1);
     assert!(telem.health_probes_ok >= 2);
+
+    // 5. Phase 5E Tenant Quota Admission & Cooldown Circuit Recovery check
+    fabric
+        .set_tenant_quota(
+            "acme",
+            uep_transport::fabric::TenantQuota {
+                max_concurrent: 2,
+                max_requests_total: 0,
+            },
+        )
+        .unwrap();
+    let q_err = fabric
+        .execute_with_failover_mtls(
+            &workload,
+            "memdb.query",
+            BTreeMap::from([("table".into(), Value::Text("items".into()))]),
+            Effect::Read,
+            true,
+            &eu_policy,
+            "alice",
+            "acme",
+            &cea,
+            &rt_pool,
+        )
+        .unwrap_err();
+    assert_eq!(q_err.code, ErrorCode::BudgetExceeded);
+    assert_eq!(fabric.telemetry().tenant_quota_rejections, 1);
 
     h_us1.shutdown();
 }

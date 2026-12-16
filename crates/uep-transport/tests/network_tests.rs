@@ -847,10 +847,122 @@ fn test_phase4a_pq_mtls_all_five_paths_pool_rotation_and_downgrade_rejection() {
     )
     .unwrap();
     assert_eq!(rep2.guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert_eq!(rep2.transport_auth_scheme, "Ed25519");
+    assert!(!rep2.transport_auth_pq_resistant);
     let _ = cli_v2.close();
 
     rt_handle.shutdown();
     p_memdb_handle.shutdown();
     p_ds_handle.shutdown();
     reg_handle.shutdown();
+}
+
+#[test]
+fn test_phase5a_channel_bound_pq_identity_and_alg_deprecation() {
+    use std::net::TcpListener;
+    use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+    use uep_transport::tls::{
+        MtlsEndpointConfig, MtlsFrameTransport, RevocationRegistry, SecurityGuaranteeLevel,
+        UepCertRole, UepPkiAuthority,
+    };
+
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-P5A", rev.clone()).unwrap();
+    let srv_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_p5", "tenant_p5").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "cli_p5", "tenant_p5").unwrap();
+
+    let mut srv_roles = std::collections::BTreeSet::new();
+    srv_roles.insert(UepCertRole::Client);
+    let srv_cfg = MtlsEndpointConfig {
+        credential: srv_cred.clone(),
+        roots: pki.root_store(),
+        revocations: rev.clone(),
+        require_pq_kx: true,
+        allowed_peer_roles: srv_roles,
+        required_tenant: Some("tenant_p5".into()),
+    }
+    .build_server_config()
+    .unwrap();
+
+    let mut cli_roles = std::collections::BTreeSet::new();
+    cli_roles.insert(UepCertRole::Runtime);
+    let cli_cfg = MtlsEndpointConfig {
+        credential: cli_cred.clone(),
+        roots: pki.root_store(),
+        revocations: rev.clone(),
+        require_pq_kx: true,
+        allowed_peer_roles: cli_roles,
+        required_tenant: None,
+    }
+    .build_client_config(Some(UepCertRole::Runtime), Some("tenant_p5".into()), None)
+    .unwrap();
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let rev_srv = rev.clone();
+    let srv_handle = thread::spawn(move || {
+        let (tcp, _) = listener.accept().unwrap();
+        MtlsFrameTransport::accept_server(tcp, &TransportConfig::default(), srv_cfg, rev_srv, true)
+            .unwrap()
+    });
+
+    let mut cli_tx = MtlsFrameTransport::connect_client(
+        &addr,
+        &srv_cred.identity.san_dns,
+        &TransportConfig::default(),
+        cli_cfg,
+        rev.clone(),
+        true,
+    )
+    .unwrap();
+    let mut srv_tx = srv_handle.join().unwrap();
+
+    // Honest distinction: TLS KX is PQ-hybrid, transport auth is classical Ed25519
+    assert_eq!(cli_tx.security_report().guarantee, SecurityGuaranteeLevel::StandardHybridPqMtls13);
+    assert_eq!(cli_tx.security_report().transport_auth_scheme, "Ed25519");
+    assert!(!cli_tx.security_report().transport_auth_pq_resistant);
+    assert!(!cli_tx.security_report().app_pq_auth_verified);
+
+    // Channel-bound ML-DSA-65 + Hybrid PQ mutual identity proof bound to RFC 8446 exporter
+    let cli_pq_key = IdentityKeyPair::generate(SignatureScheme::HybridEd25519MlDsa65).unwrap();
+    let srv_pq_key = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let cli_proof = cli_tx
+        .sign_channel_bound_pq_identity(&cli_pq_key, &cli_cred.identity, 1)
+        .unwrap();
+    let srv_proof = srv_tx
+        .sign_channel_bound_pq_identity(&srv_pq_key, &srv_cred.identity, 1)
+        .unwrap();
+
+    srv_tx
+        .verify_channel_bound_pq_identity(&cli_proof, Some(&cli_pq_key.public_key()))
+        .unwrap();
+    cli_tx
+        .verify_channel_bound_pq_identity(&srv_proof, Some(&srv_pq_key.public_key()))
+        .unwrap();
+    assert!(cli_tx.security_report().app_pq_auth_verified);
+    assert_eq!(
+        cli_tx.security_report().app_pq_auth_scheme.as_deref(),
+        Some("ML-DSA-65")
+    );
+
+    // Forged / tampered key or mismatched entity MUST fail closed
+    let rogue_key = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let rogue_err = cli_tx
+        .verify_channel_bound_pq_identity(&srv_proof, Some(&rogue_key.public_key()))
+        .unwrap_err();
+    assert_eq!(rogue_err.code, ErrorCode::Unauthenticated);
+
+    // Stale policy_version MUST fail closed after bump
+    rev.set_min_policy_version(2);
+    let stale_err = cli_tx
+        .verify_channel_bound_pq_identity(&srv_proof, Some(&srv_pq_key.public_key()))
+        .unwrap_err();
+    assert_eq!(stale_err.code, ErrorCode::Unauthenticated);
+
+    // Emergency algorithm deprecation blocks ongoing channel & re-proof
+    rev.deprecate_algorithm("ML-DSA-65");
+    let dep_err = srv_tx
+        .sign_channel_bound_pq_identity(&srv_pq_key, &srv_cred.identity, 2)
+        .unwrap_err();
+    assert_eq!(dep_err.code, ErrorCode::DowngradeRejected);
 }

@@ -63,3 +63,13 @@ Measured inside `eval-lab/run_eval.py --e2e-compare` across isolated local TCP l
 | **Native UEP (`UEP\x02` / `UBFv2` Multi-Process)** | **`187 B`** | `2` | `112` | `20.68 ms` | Live 3-process Rust (`Registry` + `DS` + `Runtime`) with HMAC & execution guarantees |
 
 - **Balanced Interpretation:** Native UEP cuts wire bytes by **2,606x vs MCP** and **2.7x vs Code Mode JSON** (`187 B` vs `504 B`), while Code Mode exhibits lower loopback latency (`1.86 ms` vs `20.68 ms`) in this Python single-process mock because UEP routes across separate Rust processes with full static validation and HMAC session verification.
+
+---
+
+## Phase 5F Fresh Held-Out & Reasoning/Economic Analysis (`eval-lab/phase5_results.json`)
+
+- **Fresh Held-Out Task Suite (`eval-lab/phase5_tasks.json`):** `104` new tasks distinct from `tasks.json`, achieving **`104/104` ground-truth execution** through `uep-cli eval-intent`.
+- **Hosted NVIDIA NIM Phase 5F Live Runs:** **BLOCKED (`BLOCKED_NO_REPLACEMENT_KEY`)** — the previously shared Phase 4 NVIDIA API key was intentionally excluded per Phase 5 Section 14 rules and no replacement `NVIDIA_API_KEY` is present in the environment. All `720` Phase 4 NIM records remain preserved in [nvidia_results.json](file:///c:/Users/User/UEP/eval-lab/nvidia_results.json) and reported with 95% bootstrap confidence intervals, reasoning-token distributions, and USD-per-success modeling in [REASONING_EFFICIENCY.md](file:///c:/Users/User/UEP/REASONING_EFFICIENCY.md) and [ECONOMIC_EFFICIENCY.md](file:///c:/Users/User/UEP/ECONOMIC_EFFICIENCY.md).
+- **Exact Local Tokenizer Results (`104` Phase 5 tasks, `local_files_only=True`):**
+  - `Qwen/Qwen2.5-0.5B-Instruct`: `uep_pattern_warm` `67.6` total est. tokens, `codemode` `255.9`, `uep_vnext` `277.2`, `mcp_opt` `330.6`, `semantic_ir` `387.7`, `mcp_trad` `989.0`.
+  - `HuggingFaceTB/SmolLM2-135M-Instruct`: `uep_pattern_warm` `70.6` total est. tokens, `codemode` `263.0`, `uep_vnext` `278.3`, `mcp_opt` `332.6`, `semantic_ir` `391.6`, `mcp_trad` `990.6`.

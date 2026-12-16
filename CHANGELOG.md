@@ -2,6 +2,22 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.5.0-rc1-phase5] - 2026-12-17
+### Added
+- **Phase 5A Post-Quantum Identity & Security Assurance (`uep-transport::tls`, `formal/UEPPhase5Extensions.tla`, `tools/audit_hygiene.py`, `SBOM.json`):**
+  - Separated classical TLS handshake `Ed25519` authentication (`transport_auth_pq_resistant = false`) from RFC 8446 exporter channel-bound `ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65` proofs (`PqIdentityProof`), plus emergency `deprecate_algorithm` revocation checks (`PQ_IDENTITY_SECURITY.md`).
+  - Official `tlc2.TLC` exhaustive verification of `Inv16`..`Inv20` (`77,798,017` states generated, `5,225,472` distinct states, depth `24`, `0` violations) plus `418.87M`-state depth-15 unified check (`FORMAL_VERIFICATION.md`).
+  - Automated SBOM (`6` workspace crates, `155` external deps, `0` forbidden protocol deps) & workspace+Git-history secret scan (`0` hits).
+- **Phase 5B/5C Cognitive Efficiency, Context Algebra, Pattern Intelligence & Deterministic Repair:**
+  - Formal `ContextExpr` algebra ($\sigma, \pi, \bowtie, \cap, \setminus, \rho$) with equational simplification, TTL lattice meets, and filter-probe secret non-interference (`COGNITIVE_EFFICIENCY.md`, `CONTEXT_ALGEBRA.md`).
+  - `CognitiveCompiler` (`Semantic Language vNext`) with compositional `ref_agg`, deterministic schema FK join inference, and auto-bounded large scans (`SEMANTIC_LANGUAGE_VNEXT.md`).
+  - Privilege-free `PatternIntelligenceStore` (`EXECUTION_PATTERNS.md`) & `DeterministicRepairEngine` (`REASONING_EFFICIENCY.md`).
+- **Phase 5D/5E/5F/5G Live Validation, Enterprise Fabric, 60s Sustained Benchmark & Economics:**
+  - Live OS disk confinement/search/chunked-streaming + mTLS multi-process validation (`LIVE_PROVIDER_VALIDATION.md`; Postgres/MinIO/Supabase/GDrive external daemons honestly marked blocked without containers/creds).
+  - `FabricCoordinator` per-tenant admission quotas, queueing-weighted placement, and cooldown circuit breaker (`ENTERPRISE_ARCHITECTURE.md`); adversarial injection/Merkle/fuzz tests (`ADVERSARIAL_TESTING.md`).
+  - `60.02 s` 8-client sustained Hybrid PQ mTLS (`X25519MLKEM768`) benchmark: `62,998` ops, `1,049.6 req/s`, `0` errors, `p50=0.393 ms`, `p99=38.373 ms` (`ENTERPRISE_BENCHMARKS.md`).
+  - `104` fresh Phase 5 held-out tasks (`104/104` CLI verified) + 720-run NIM bootstrap CIs & USD-per-success model (`ECONOMIC_EFFICIENCY.md`; fresh NIM live inference marked blocked awaiting replacement `NVIDIA_API_KEY`).
+
 ## [0.4.0-phase4] - 2026-12-16
 ### Added
 - **Phase 4A Hybrid PQ TLS 1.3 mTLS & Expanded TLA+ (`uep-transport::tls`, `formal/UEPQuantumGuard.tla`):**

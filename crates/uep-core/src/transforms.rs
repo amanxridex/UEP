@@ -624,7 +624,7 @@ pub fn execute_compare(
     Ok(TrackedValue::with_scopes(Value::Record(summary), scopes))
 }
 
-fn canonical_key(v: &Value) -> Option<String> {
+pub fn canonical_key(v: &Value) -> Option<String> {
     match v {
         Value::Null => None,
         Value::Int(i) => Some(format!("n:{}", i)),

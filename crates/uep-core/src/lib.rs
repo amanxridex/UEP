@@ -5,6 +5,8 @@ pub mod authority;
 pub mod budget;
 pub mod capability;
 pub mod codec;
+pub mod cognitive;
+pub mod context_algebra;
 pub mod context_engine;
 pub mod context_sync;
 pub mod distributed_authority;

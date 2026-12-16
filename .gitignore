@@ -33,5 +33,6 @@ Thumbs.db
 *oauth*.json
 *service_account*.json
 formal/*_TTrace_*
+formal/states/
 eval-lab/*checkpoint*.jsonl
 eval-lab/nvidia_pilot_*

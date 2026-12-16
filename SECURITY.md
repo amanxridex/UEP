@@ -53,3 +53,11 @@ UEP assumes the **caller instructions may come from an untrusted or prompt-injec
 1. **Cryptographic Credentials:** Phase 1 uses in-process token validation with structured principals; Phase 2 will add signed capability tokens (Ed25519 / PASETO / mTLS) over network transports.
 2. **Thread Timeout Enforcement:** In pure `std` Rust, cooperative cancellation/timeout stops scheduling new nodes and aborts between operations; a misbehaving external blocking I/O provider in Phase 2 will require async cancellation or OS-level task isolation.
 3. **Audit Logging:** Phase 1 captures structured execution metrics and error traces in memory/CLI; Phase 2 will add tamper-evident append-only audit sinks.
+
+---
+
+## 5. Release-Candidate Security Disclosure Policy (Phase 5G)
+
+- **Vulnerability Reporting:** Report suspected security flaws privately to repository maintainers with reproduction steps and affected crate/protocol version (`0.5.0-rc1`); do not open public issues for exploitable cryptographic, sandbox, or authorization bypasses prior to coordinated remediation.
+- **SBOM & Hygiene Verification:** Generate [SBOM.json](file:///c:/Users/User/UEP/SBOM.json) and verify zero secret matches across workspace + Git history using `python tools/audit_hygiene.py`.
+- **Cryptographic Caveat:** Independent specialist cryptographic audit and symbolic ProVerif/Tamarin verification are mandatory prerequisites before production multi-tenant deployment. See [PQ_IDENTITY_SECURITY.md](file:///c:/Users/User/UEP/PQ_IDENTITY_SECURITY.md) and [SECURITY_ASSURANCE.md](file:///c:/Users/User/UEP/SECURITY_ASSURANCE.md).

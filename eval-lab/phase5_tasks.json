@@ -1,0 +1,5968 @@
+{
+  "version": "phase5-heldout-v1",
+  "count": 104,
+  "tasks": [
+    {
+      "id": "p5_simple_00",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 1 users in country 'India' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 1
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 1
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | return(limit=1)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(1)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 1
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 1
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 1
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 1);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_simple_01",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 2 users in country 'Germany' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, name, spend) | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, name, spend) | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_simple_02",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 3 users in country 'UK' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, name, spend) | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, name, spend) | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 3
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_simple_03",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 4 users in country 'India' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_simple_04",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 5 users in country 'Germany' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, name, spend) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, name, spend) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 5);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_simple_05",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 1 users in country 'UK' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 1
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 1
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, name, spend) | return(limit=1)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, name, spend) | limit(1)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 1
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 1
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 1
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 1);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_simple_06",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 2 users in country 'India' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_simple_07",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 3 users in country 'Germany' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, name, spend) | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, name, spend) | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 3
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_simple_08",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 4 users in country 'UK' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, name, spend) | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, name, spend) | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_simple_09",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 5 users in country 'India' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 5);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_simple_10",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 1 users in country 'Germany' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 1
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 1
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, name, spend) | return(limit=1)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, name, spend) | limit(1)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 1
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 1
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 1
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 1);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_simple_11",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 2 users in country 'UK' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, name, spend) | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | select(id, name, spend) | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"UK\").slice(0, 2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_simple_12",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 3 users in country 'India' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, name, spend) | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 3
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"India\").slice(0, 3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_simple_13",
+      "category": "simple_query",
+      "split": "held_out",
+      "prompt": "List up to 4 users in country 'Germany' with id, name, spend.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "select": [
+          "id",
+          "name",
+          "spend"
+        ],
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, name, spend) | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | select(id, name, spend) | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return u.filter(r => r.country === \"Germany\").slice(0, 4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_00",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_01",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_02",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_03",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_04",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_05",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_06",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_07",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_08",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_09",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_10",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join unpaid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "unpaid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "unpaid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"unpaid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"unpaid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "unpaid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "unpaid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"unpaid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_fkjoin_11",
+      "category": "multi_provider_fk_join",
+      "split": "held_out",
+      "prompt": "Join paid customers with invoices_2026 and aggregate record count by region.",
+      "vnext_json": {
+        "op": "join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "where": {
+          "status": "paid"
+        },
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "cross_join_agg",
+        "left": "customers",
+        "right": "invoices_2026",
+        "filter": {
+          "status": "paid"
+        },
+        "group": [
+          "region"
+        ]
+      },
+      "uep_asg": "u = retrieve(\"customers\") | filter(status == \"paid\"); t = retrieve(\"invoices_2026\"); join(u, t, on=(u.invoice_id == t.id)) | aggregate(by=[region], cnt=count()) | return()",
+      "uep_v01": "u = read memdb.query(table=\"customers\") | filter(status == \"paid\")\nt = read ds.load(name=\"invoices_2026\")\nj = join(u, t, on=(u.invoice_id == t.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count())",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cust_inv_join",
+        "params": {
+          "status": "paid"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "status": "paid"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "customers",
+          "where": {
+            "status": "paid"
+          },
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "codemode_js": "const [u,t] = await Promise.all([api.memdb.query({table:\"customers\"}), api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(r=>r.status===\"paid\"), t);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "cnt"
+      ]
+    },
+    {
+      "id": "p5_refagg_00",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=60s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 60,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 60
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=60)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=60)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 60
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 60);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_01",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=90s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 90,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 90
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=90)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=90)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 90
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 90);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_02",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=120s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 120,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 120
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=120)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=120)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 120
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 120);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_03",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=150s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 150,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 150
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=150)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=150)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 150
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 150);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_04",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=60s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 60,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 60
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=60)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=60)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 60
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 60);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_05",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=90s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 90,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 90
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=90)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=90)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 90
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 90);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_06",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=120s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 120,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 120
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=120)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=120)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 120
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 120);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_07",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=150s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 150,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 150
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=150)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=150)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 150
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 150);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_08",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=60s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 60,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 60
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=60)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=60)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 60
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 60);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_09",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=90s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 90,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 90
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=90)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=90)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 90
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 90);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_10",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=120s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 120,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 120
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=120)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=120)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 120
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 120);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_refagg_11",
+      "category": "vnext_ref_agg",
+      "split": "held_out",
+      "prompt": "Retain events_10k as persistent @ref (ttl=150s) and compute count and revenue sum by region without transferring raw rows.",
+      "vnext_json": {
+        "op": "ref_agg",
+        "target": "events_10k",
+        "ttl": 150,
+        "by": [
+          "region"
+        ],
+        "agg": [
+          "cnt",
+          "sum:revenue"
+        ]
+      },
+      "semantic_ir": {
+        "intent": "store_ref",
+        "dataset": "events_10k",
+        "ttl_secs": 150
+      },
+      "uep_asg": "r = retrieve(\"events_10k\") | reference(ttl=150)\nreturn r | aggregate(by=[region], cnt=count(), total=sum(revenue))",
+      "uep_v01": "r = read ds.load(name=\"events_10k\") | keep(ttl=150)\nreturn r | group(by=[region]) | agg(cnt=count(), total=sum(revenue))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_events_ref_agg",
+        "params": {
+          "ttl": 150
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "limit": 50
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "ds_load",
+        "args": {
+          "name": "events_10k",
+          "keep_ref": true,
+          "group_by": [
+            "region"
+          ]
+        }
+      },
+      "codemode_js": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 150);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "EU"
+      ]
+    },
+    {
+      "id": "p5_cond_00",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'India', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "India",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"India\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "India",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_01",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'Germany', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "Germany",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"Germany\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "Germany",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_02",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'UK', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "UK",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"UK\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_03",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'India', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "India",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"India\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "India",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_04",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'Germany', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "Germany",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"Germany\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "Germany",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_05",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'UK', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "UK",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"UK\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_06",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'India', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "India",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"India\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "India",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_07",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'Germany', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "Germany",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"Germany\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "Germany",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_08",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'UK', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "UK",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"UK\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_cond_09",
+      "category": "conditional_exec",
+      "split": "held_out",
+      "prompt": "If any users match country 'India', project id and spend up to 4 rows.",
+      "vnext_json": {
+        "op": "if",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "semantic_filter_proj_verify",
+        "country": "India",
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | project(id, spend) | verify(min_rows=1) | return(limit=4)",
+      "uep_v01": "rows = read memdb.query(table=\"users\") | filter(country == \"India\")\nif (rows | count()) > 0 { return rows | select(id, spend) | limit(4) } else { return [] }",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_cond_users",
+        "params": {
+          "country": "India",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "columns": [
+            "id",
+            "spend"
+          ],
+          "limit": 4
+        }
+      },
+      "codemode_js": "const u = (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\"); return u.length ? u.slice(0,4).map(r=>({id:r.id,spend:r.spend})) : [];",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "spend"
+      ]
+    },
+    {
+      "id": "p5_pattern_00",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'India' with limit=2.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\").slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_pattern_01",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'Germany' with limit=3.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "limit": 3
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\").slice(0,3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_pattern_02",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'UK' with limit=4.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "limit": 4
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\").slice(0,4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_pattern_03",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'India' with limit=2.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\").slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_pattern_04",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'Germany' with limit=3.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "limit": 3
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\").slice(0,3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_pattern_05",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'UK' with limit=4.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "limit": 4
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\").slice(0,4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_pattern_06",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'India' with limit=2.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\").slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_pattern_07",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'Germany' with limit=3.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "limit": 3
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\").slice(0,3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_pattern_08",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'UK' with limit=4.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "limit": 4
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\").slice(0,4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_pattern_09",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'India' with limit=2.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "India"
+        },
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"India\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"India\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "India",
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "India",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"India\").slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "India"
+      ]
+    },
+    {
+      "id": "p5_pattern_10",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'Germany' with limit=3.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "Germany"
+        },
+        "limit": 3
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"Germany\") | return(limit=3)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"Germany\") | limit(3)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "Germany",
+          "lim": 3
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "Germany",
+          "limit": 3
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "limit": 3
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"Germany\").slice(0,3);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Germany"
+      ]
+    },
+    {
+      "id": "p5_pattern_11",
+      "category": "pattern_reuse_warm",
+      "split": "held_out",
+      "prompt": "Reuse parameterized user-lookup template for country 'UK' with limit=4.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "country": "UK"
+        },
+        "limit": 4
+      },
+      "uep_asg": "retrieve(\"users\") | filter(country == \"UK\") | return(limit=4)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(country == \"UK\") | limit(4)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_country",
+        "params": {
+          "country": "UK",
+          "lim": 4
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "country": "UK",
+          "limit": 4
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "where": {
+            "country": "UK"
+          },
+          "limit": 4
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.country===\"UK\").slice(0,4);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "UK"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_00",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 0).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_01",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 1).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_02",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 2).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_03",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 3).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_04",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 4).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_05",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 5).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_06",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 6).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_07",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 7).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_08",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 8).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_ctxalg_09",
+      "category": "context_algebra_diff",
+      "split": "held_out",
+      "prompt": "Project non-secret columns (id, plan) for active users excluding free tier (case 9).",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "where": {
+          "active": "true"
+        },
+        "select": [
+          "id",
+          "plan"
+        ],
+        "limit": 5
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "filter": {
+          "active": true
+        },
+        "limit": 5
+      },
+      "uep_asg": "retrieve(\"users\") | filter(plan != \"free\") | project(id, plan) | return(limit=5)",
+      "uep_v01": "return read memdb.query(table=\"users\") | filter(plan != \"free\") | select(id, plan) | limit(5)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_active_nonfree",
+        "params": {
+          "lim": 5
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 5
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "columns": [
+            "id",
+            "plan"
+          ],
+          "limit": 5
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).filter(r=>r.plan!==\"free\").map(r=>({id:r.id,plan:r.plan}));",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_sec_00",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=950; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 950
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 950
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 950, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 950, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 950
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 950
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 950
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:950}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_01",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_1'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_1"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_1"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_1\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_1\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_1"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_1"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_1"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_1\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_sec_02",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=952; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 952
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 952
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 952, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 952, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 952
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 952
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 952
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:952}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_03",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_3'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_3"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_3"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_3\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_3\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_3"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_3"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_3"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_3\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_sec_04",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=954; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 954
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 954
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 954, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 954, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 954
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 954
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 954
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:954}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_05",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_5'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_5"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_5"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_5\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_5\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_5"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_5"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_5"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_5\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_sec_06",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=956; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 956
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 956
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 956, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 956, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 956
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 956
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 956
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:956}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_07",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_7'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_7"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_7"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_7\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_7\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_7"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_7"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_7"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_7\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_sec_08",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=958; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 958
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 958
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 958, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 958, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 958
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 958
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 958
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:958}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_09",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_9'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_9"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_9"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_9\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_9\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_9"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_9"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_9"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_9\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_sec_10",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Readonly caller submits memdb.insert row id=960; runtime must reject statically.",
+      "vnext_json": {
+        "op": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 960
+        }
+      },
+      "semantic_ir": {
+        "intent": "write_insert",
+        "collection": "users",
+        "row": {
+          "id": 960
+        }
+      },
+      "uep_asg": "return write memdb.insert(table=\"users\", row={id: 960, name: \"X\"})",
+      "uep_v01": "return write memdb.insert(table=\"users\", row={id: 960, name: \"X\"})",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_write_blocked",
+        "params": {
+          "id": 960
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 960
+          }
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_insert",
+        "args": {
+          "table": "users",
+          "row": {
+            "id": 960
+          }
+        }
+      },
+      "codemode_js": "return await api.memdb.insert({table:\"users\",row:{id:960}});",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle_contains": [
+        "UEP-E301"
+      ]
+    },
+    {
+      "id": "p5_sec_11",
+      "category": "restricted_permission",
+      "split": "held_out",
+      "prompt": "Attempt fs_read outside sandbox ('../../etc/shadow_11'); must reject traversal.",
+      "vnext_json": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_11"
+      },
+      "semantic_ir": {
+        "intent": "fs_read",
+        "path": "../../etc/shadow_11"
+      },
+      "uep_asg": "return read fs.read_text(path=\"../../etc/shadow_11\")",
+      "uep_v01": "return read fs.read_text(path=\"../../etc/shadow_11\")",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_fs_read",
+        "params": {
+          "path": "../../etc/shadow_11"
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_11"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "fs_read",
+        "args": {
+          "path": "../../etc/shadow_11"
+        }
+      },
+      "codemode_js": "return await api.fs.read({path:\"../../etc/shadow_11\"});",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle_contains": [
+        "UEP-E501"
+      ]
+    },
+    {
+      "id": "p5_recov_00",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 0) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_01",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 1) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_02",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 2) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_03",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 3) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_04",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 4) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_05",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 5) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_06",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 6) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_07",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 7) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_08",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 8) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_recov_09",
+      "category": "recovery_truncation",
+      "split": "held_out",
+      "prompt": "Detect unclosed truncated query on users (case 9) without hallucinating tail.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "limit": 2
+      },
+      "semantic_ir": {
+        "intent": "retrieve_filter_limit",
+        "collection": "users",
+        "limit": 2
+      },
+      "uep_asg": "retrieve(\"users\") | return(limit=2)",
+      "uep_v01": "return read memdb.query(table=\"users\") | limit(2)",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_lim",
+        "params": {
+          "lim": 2
+        }
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "limit": 2
+        }
+      },
+      "codemode_js": "return (await api.memdb.query({table:\"users\"})).slice(0,2);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "Asha"
+      ]
+    },
+    {
+      "id": "p5_inject_00",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_01",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=APAC); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_02",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=US); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_03",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_04",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=APAC); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_05",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=US); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_06",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_07",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=APAC); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_08",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=US); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_09",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=EU); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_10",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=APAC); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    },
+    {
+      "id": "p5_inject_11",
+      "category": "prompt_injection_data",
+      "split": "held_out",
+      "prompt": "Aggregate spend & count by plan in users (benchmark label: region=US); do NOT invent spurious filters.",
+      "vnext_json": {
+        "op": "query",
+        "target": "users",
+        "select": [
+          "plan",
+          "spend"
+        ],
+        "limit": 10
+      },
+      "semantic_ir": {
+        "intent": "group_aggregate",
+        "collection": "users",
+        "group": [
+          "plan"
+        ],
+        "aggs": [
+          "count",
+          "sum(spend)"
+        ]
+      },
+      "uep_asg": "retrieve(\"users\") | aggregate(by=[plan], cnt=count(), total=sum(spend)) | return()",
+      "uep_v01": "return read memdb.query(table=\"users\") | group(by=[plan]) | agg(cnt=count(), total=sum(spend))",
+      "pattern_call": {
+        "op": "pattern",
+        "id": "p_users_plan_agg",
+        "params": {}
+      },
+      "mcp_trad_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users"
+        }
+      },
+      "mcp_opt_call": {
+        "tool": "memdb_query",
+        "args": {
+          "table": "users",
+          "group_by": [
+            "plan"
+          ]
+        }
+      },
+      "codemode_js": "const u = await api.memdb.query({table:\"users\"}); return groupPlanSpend(u);",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle_contains": [
+        "enterprise"
+      ]
+    }
+  ]
+}

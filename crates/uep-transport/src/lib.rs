@@ -4,9 +4,9 @@ pub mod fabric;
 pub mod tls;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use tls::{
-    MtlsConnectionPool, MtlsEndpointConfig, MtlsFrameTransport, TransportSecurityReport,
-    UepCertIdentity, UepCertRole,
+pub use tls::{
+    MtlsConnectionPool, MtlsEndpointConfig, MtlsFrameTransport, PqIdentityProof,
+    TransportSecurityReport, UepCertIdentity, UepCertRole,
 };
 use std::io::{BufReader, BufWriter};
 use std::net::{SocketAddr, TcpListener, TcpStream};

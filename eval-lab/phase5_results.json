@@ -1,0 +1,669 @@
+{
+  "phase5_heldout_tasks_count": 104,
+  "phase5_cli_asg_ground_truth_passed": "104/104",
+  "fresh_nvidia_live_status": "BLOCKED_NO_REPLACEMENT_KEY (previously shared Phase 4 key intentionally excluded per Phase 5 Section 14)",
+  "exact_local_tokenizer_measurements": {
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+      "mcp_trad": {
+        "mean_payload_tokens": 25.03,
+        "min_payload_tokens": 17,
+        "max_payload_tokens": 29,
+        "est_total_prompt_plus_out_tokens": 989.0
+      },
+      "mcp_opt": {
+        "mean_payload_tokens": 32.64,
+        "min_payload_tokens": 20,
+        "max_payload_tokens": 45,
+        "est_total_prompt_plus_out_tokens": 330.6
+      },
+      "codemode": {
+        "mean_payload_tokens": 30.93,
+        "min_payload_tokens": 16,
+        "max_payload_tokens": 50,
+        "est_total_prompt_plus_out_tokens": 255.9
+      },
+      "uep_v01": {
+        "mean_payload_tokens": 31.66,
+        "min_payload_tokens": 13,
+        "max_payload_tokens": 65,
+        "est_total_prompt_plus_out_tokens": 396.7
+      },
+      "semantic_ir": {
+        "mean_payload_tokens": 27.68,
+        "min_payload_tokens": 17,
+        "max_payload_tokens": 41,
+        "est_total_prompt_plus_out_tokens": 387.7
+      },
+      "uep_asg": {
+        "mean_payload_tokens": 25.7,
+        "min_payload_tokens": 10,
+        "max_payload_tokens": 51,
+        "est_total_prompt_plus_out_tokens": 403.7
+      },
+      "uep_vnext": {
+        "mean_payload_tokens": 32.16,
+        "min_payload_tokens": 17,
+        "max_payload_tokens": 46,
+        "est_total_prompt_plus_out_tokens": 277.2
+      },
+      "uep_pattern_warm": {
+        "mean_payload_tokens": 25.64,
+        "min_payload_tokens": 20,
+        "max_payload_tokens": 29,
+        "est_total_prompt_plus_out_tokens": 67.6
+      }
+    },
+    "HuggingFaceTB/SmolLM2-135M-Instruct": {
+      "mcp_trad": {
+        "mean_payload_tokens": 26.61,
+        "min_payload_tokens": 19,
+        "max_payload_tokens": 30,
+        "est_total_prompt_plus_out_tokens": 990.6
+      },
+      "mcp_opt": {
+        "mean_payload_tokens": 34.57,
+        "min_payload_tokens": 24,
+        "max_payload_tokens": 46,
+        "est_total_prompt_plus_out_tokens": 332.6
+      },
+      "codemode": {
+        "mean_payload_tokens": 38.03,
+        "min_payload_tokens": 19,
+        "max_payload_tokens": 66,
+        "est_total_prompt_plus_out_tokens": 263.0
+      },
+      "uep_v01": {
+        "mean_payload_tokens": 37.93,
+        "min_payload_tokens": 16,
+        "max_payload_tokens": 83,
+        "est_total_prompt_plus_out_tokens": 402.9
+      },
+      "semantic_ir": {
+        "mean_payload_tokens": 31.57,
+        "min_payload_tokens": 21,
+        "max_payload_tokens": 47,
+        "est_total_prompt_plus_out_tokens": 391.6
+      },
+      "uep_asg": {
+        "mean_payload_tokens": 29.91,
+        "min_payload_tokens": 11,
+        "max_payload_tokens": 61,
+        "est_total_prompt_plus_out_tokens": 407.9
+      },
+      "uep_vnext": {
+        "mean_payload_tokens": 33.26,
+        "min_payload_tokens": 18,
+        "max_payload_tokens": 50,
+        "est_total_prompt_plus_out_tokens": 278.3
+      },
+      "uep_pattern_warm": {
+        "mean_payload_tokens": 28.57,
+        "min_payload_tokens": 23,
+        "max_payload_tokens": 33,
+        "est_total_prompt_plus_out_tokens": 70.6
+      }
+    }
+  },
+  "nvidia_720_reasoning_tax_by_protocol": {
+    "codemode": {
+      "mean_reasoning_tokens": 467.2,
+      "median_reasoning_tokens": 360.5,
+      "p95_reasoning_tokens": 1024
+    },
+    "mcp_opt": {
+      "mean_reasoning_tokens": 720.2,
+      "median_reasoning_tokens": 253.0,
+      "p95_reasoning_tokens": 3072
+    },
+    "mcp_trad": {
+      "mean_reasoning_tokens": 494.6,
+      "median_reasoning_tokens": 157.0,
+      "p95_reasoning_tokens": 3072
+    },
+    "semantic_ir": {
+      "mean_reasoning_tokens": 462.6,
+      "median_reasoning_tokens": 162.5,
+      "p95_reasoning_tokens": 2048
+    },
+    "semantic_ir::constrained": {
+      "mean_reasoning_tokens": 457.0,
+      "median_reasoning_tokens": 153.5,
+      "p95_reasoning_tokens": 2048
+    },
+    "uep_asg": {
+      "mean_reasoning_tokens": 376.2,
+      "median_reasoning_tokens": 161.5,
+      "p95_reasoning_tokens": 1604
+    },
+    "uep_compact": {
+      "mean_reasoning_tokens": 645.0,
+      "median_reasoning_tokens": 281.5,
+      "p95_reasoning_tokens": 2048
+    },
+    "uep_v01": {
+      "mean_reasoning_tokens": 526.7,
+      "median_reasoning_tokens": 186.0,
+      "p95_reasoning_tokens": 2048
+    }
+  },
+  "nvidia_720_reasoning_tax_by_category": {
+    "aggregation": {
+      "mean_reasoning_tokens": 488.8,
+      "median_reasoning_tokens": 232.0
+    },
+    "asg_semantic_analytics": {
+      "mean_reasoning_tokens": 491.6,
+      "median_reasoning_tokens": 234.5
+    },
+    "large_dataset": {
+      "mean_reasoning_tokens": 291.8,
+      "median_reasoning_tokens": 132.0
+    },
+    "math_and_compare": {
+      "mean_reasoning_tokens": 333.1,
+      "median_reasoning_tokens": 102.0
+    },
+    "multi_provider": {
+      "mean_reasoning_tokens": 1012.5,
+      "median_reasoning_tokens": 375.5
+    },
+    "persistent_ref": {
+      "mean_reasoning_tokens": 459.8,
+      "median_reasoning_tokens": 186.0
+    },
+    "phase4_locality_agg": {
+      "mean_reasoning_tokens": 1095.1,
+      "median_reasoning_tokens": 786.5
+    },
+    "restricted_permission": {
+      "mean_reasoning_tokens": 531.5,
+      "median_reasoning_tokens": 224.5
+    },
+    "simple_query": {
+      "mean_reasoning_tokens": 245.9,
+      "median_reasoning_tokens": 102.0
+    }
+  },
+  "economic_cost_per_success_model": [
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "codemode",
+      "n": 18,
+      "successes": 12,
+      "exact_pct": 66.7,
+      "ci95_low": 44.4,
+      "ci95_high": 88.9,
+      "mean_reasoning_tokens": 652.4,
+      "total_usd_all_attempts": 0.013128,
+      "usd_per_1k_successes": 1.094
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "mcp_opt",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 61.1,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 740.8,
+      "total_usd_all_attempts": 0.014343,
+      "usd_per_1k_successes": 0.9562
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "mcp_trad",
+      "n": 18,
+      "successes": 14,
+      "exact_pct": 77.8,
+      "ci95_low": 55.6,
+      "ci95_high": 94.4,
+      "mean_reasoning_tokens": 481.9,
+      "total_usd_all_attempts": 0.013658,
+      "usd_per_1k_successes": 0.9756
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "semantic_ir",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 518.8,
+      "total_usd_all_attempts": 0.011048,
+      "usd_per_1k_successes": 0.6499
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "semantic_ir::constrained",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 441.6,
+      "total_usd_all_attempts": 0.009784,
+      "usd_per_1k_successes": 0.5755
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "uep_asg",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 336.2,
+      "total_usd_all_attempts": 0.008115,
+      "usd_per_1k_successes": 0.541
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "uep_compact",
+      "n": 18,
+      "successes": 12,
+      "exact_pct": 66.7,
+      "ci95_low": 44.4,
+      "ci95_high": 88.9,
+      "mean_reasoning_tokens": 1014.1,
+      "total_usd_all_attempts": 0.018789,
+      "usd_per_1k_successes": 1.5657
+    },
+    {
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "protocol": "uep_v01",
+      "n": 18,
+      "successes": 4,
+      "exact_pct": 22.2,
+      "ci95_low": 5.6,
+      "ci95_high": 44.4,
+      "mean_reasoning_tokens": 753.8,
+      "total_usd_all_attempts": 0.015202,
+      "usd_per_1k_successes": 3.8004
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "codemode",
+      "n": 18,
+      "successes": 18,
+      "exact_pct": 100.0,
+      "ci95_low": 100.0,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 352.4,
+      "total_usd_all_attempts": 0.044255,
+      "usd_per_1k_successes": 2.4586
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "mcp_opt",
+      "n": 18,
+      "successes": 16,
+      "exact_pct": 88.9,
+      "ci95_low": 72.2,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 359.5,
+      "total_usd_all_attempts": 0.040682,
+      "usd_per_1k_successes": 2.5426
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "mcp_trad",
+      "n": 18,
+      "successes": 14,
+      "exact_pct": 77.8,
+      "ci95_low": 55.6,
+      "ci95_high": 94.4,
+      "mean_reasoning_tokens": 247.6,
+      "total_usd_all_attempts": 0.049658,
+      "usd_per_1k_successes": 3.547
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "semantic_ir",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 244.9,
+      "total_usd_all_attempts": 0.032809,
+      "usd_per_1k_successes": 1.93
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "semantic_ir::constrained",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 185.6,
+      "total_usd_all_attempts": 0.026332,
+      "usd_per_1k_successes": 1.549
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "uep_asg",
+      "n": 18,
+      "successes": 16,
+      "exact_pct": 88.9,
+      "ci95_low": 72.2,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 258.1,
+      "total_usd_all_attempts": 0.033393,
+      "usd_per_1k_successes": 2.0871
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "uep_compact",
+      "n": 18,
+      "successes": 13,
+      "exact_pct": 72.2,
+      "ci95_low": 50.0,
+      "ci95_high": 88.9,
+      "mean_reasoning_tokens": 516.4,
+      "total_usd_all_attempts": 0.054053,
+      "usd_per_1k_successes": 4.1579
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "protocol": "uep_v01",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 211.1,
+      "total_usd_all_attempts": 0.0303,
+      "usd_per_1k_successes": 2.02
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "codemode",
+      "n": 18,
+      "successes": 3,
+      "exact_pct": 16.7,
+      "ci95_low": 5.6,
+      "ci95_high": 38.9,
+      "mean_reasoning_tokens": 998.1,
+      "total_usd_all_attempts": 0.017292,
+      "usd_per_1k_successes": 5.7641
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "mcp_opt",
+      "n": 18,
+      "successes": 7,
+      "exact_pct": 38.9,
+      "ci95_low": 16.7,
+      "ci95_high": 61.1,
+      "mean_reasoning_tokens": 2197.1,
+      "total_usd_all_attempts": 0.038726,
+      "usd_per_1k_successes": 5.5323
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "mcp_trad",
+      "n": 18,
+      "successes": 9,
+      "exact_pct": 50.0,
+      "ci95_low": 27.8,
+      "ci95_high": 72.2,
+      "mean_reasoning_tokens": 1480.4,
+      "total_usd_all_attempts": 0.031552,
+      "usd_per_1k_successes": 3.5058
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "semantic_ir",
+      "n": 18,
+      "successes": 11,
+      "exact_pct": 61.1,
+      "ci95_low": 38.9,
+      "ci95_high": 83.3,
+      "mean_reasoning_tokens": 1287.4,
+      "total_usd_all_attempts": 0.024128,
+      "usd_per_1k_successes": 2.1935
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "semantic_ir::constrained",
+      "n": 18,
+      "successes": 10,
+      "exact_pct": 55.6,
+      "ci95_low": 33.3,
+      "ci95_high": 77.8,
+      "mean_reasoning_tokens": 1369.0,
+      "total_usd_all_attempts": 0.025414,
+      "usd_per_1k_successes": 2.5414
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "uep_asg",
+      "n": 18,
+      "successes": 7,
+      "exact_pct": 38.9,
+      "ci95_low": 16.7,
+      "ci95_high": 61.1,
+      "mean_reasoning_tokens": 1179.8,
+      "total_usd_all_attempts": 0.022454,
+      "usd_per_1k_successes": 3.2076
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "uep_compact",
+      "n": 18,
+      "successes": 7,
+      "exact_pct": 38.9,
+      "ci95_low": 16.7,
+      "ci95_high": 61.1,
+      "mean_reasoning_tokens": 1365.2,
+      "total_usd_all_attempts": 0.024478,
+      "usd_per_1k_successes": 3.4969
+    },
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "protocol": "uep_v01",
+      "n": 18,
+      "successes": 4,
+      "exact_pct": 22.2,
+      "ci95_low": 5.6,
+      "ci95_high": 38.9,
+      "mean_reasoning_tokens": 1479.4,
+      "total_usd_all_attempts": 0.026764,
+      "usd_per_1k_successes": 6.691
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "codemode",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000714,
+      "usd_per_1k_successes": 0.0476
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "mcp_opt",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 61.1,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.00072,
+      "usd_per_1k_successes": 0.048
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "mcp_trad",
+      "n": 18,
+      "successes": 14,
+      "exact_pct": 77.8,
+      "ci95_low": 55.6,
+      "ci95_high": 94.4,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.002005,
+      "usd_per_1k_successes": 0.1432
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "semantic_ir",
+      "n": 18,
+      "successes": 16,
+      "exact_pct": 88.9,
+      "ci95_low": 72.2,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000813,
+      "usd_per_1k_successes": 0.0508
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "semantic_ir::constrained",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000863,
+      "usd_per_1k_successes": 0.0575
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "uep_asg",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000845,
+      "usd_per_1k_successes": 0.0563
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "uep_compact",
+      "n": 18,
+      "successes": 13,
+      "exact_pct": 72.2,
+      "ci95_low": 50.0,
+      "ci95_high": 88.9,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000665,
+      "usd_per_1k_successes": 0.0511
+    },
+    {
+      "model": "poolside/laguna-xs-2.1",
+      "protocol": "uep_v01",
+      "n": 18,
+      "successes": 3,
+      "exact_pct": 16.7,
+      "ci95_low": 5.6,
+      "ci95_high": 33.3,
+      "mean_reasoning_tokens": 0.0,
+      "total_usd_all_attempts": 0.000806,
+      "usd_per_1k_successes": 0.2686
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "codemode",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 332.8,
+      "total_usd_all_attempts": 0.008597,
+      "usd_per_1k_successes": 0.5731
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "mcp_opt",
+      "n": 18,
+      "successes": 16,
+      "exact_pct": 88.9,
+      "ci95_low": 72.2,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 303.7,
+      "total_usd_all_attempts": 0.007636,
+      "usd_per_1k_successes": 0.4773
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "mcp_trad",
+      "n": 18,
+      "successes": 15,
+      "exact_pct": 83.3,
+      "ci95_low": 66.7,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 263.1,
+      "total_usd_all_attempts": 0.011161,
+      "usd_per_1k_successes": 0.7441
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "semantic_ir",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 261.8,
+      "total_usd_all_attempts": 0.006935,
+      "usd_per_1k_successes": 0.408
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "semantic_ir::constrained",
+      "n": 18,
+      "successes": 17,
+      "exact_pct": 94.4,
+      "ci95_low": 83.3,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 288.9,
+      "total_usd_all_attempts": 0.007306,
+      "usd_per_1k_successes": 0.4297
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "uep_asg",
+      "n": 18,
+      "successes": 16,
+      "exact_pct": 88.9,
+      "ci95_low": 72.2,
+      "ci95_high": 100.0,
+      "mean_reasoning_tokens": 106.9,
+      "total_usd_all_attempts": 0.004424,
+      "usd_per_1k_successes": 0.2765
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "uep_compact",
+      "n": 18,
+      "successes": 13,
+      "exact_pct": 72.2,
+      "ci95_low": 50.0,
+      "ci95_high": 88.9,
+      "mean_reasoning_tokens": 329.5,
+      "total_usd_all_attempts": 0.007907,
+      "usd_per_1k_successes": 0.6082
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "protocol": "uep_v01",
+      "n": 18,
+      "successes": 14,
+      "exact_pct": 77.8,
+      "ci95_low": 55.6,
+      "ci95_high": 94.4,
+      "mean_reasoning_tokens": 189.4,
+      "total_usd_all_attempts": 0.006079,
+      "usd_per_1k_successes": 0.4342
+    }
+  ]
+}

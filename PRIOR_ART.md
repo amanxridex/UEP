@@ -96,7 +96,18 @@ Phase 4 added four system layers whose prior-art relationships are explicitly se
 
 ---
 
-## 4. Open Prior-Art Research Gaps & Honest Limitations
+## 5. Phase 5 Extensions & Attribution (`COGNITIVE_EFFICIENCY`, `CONTEXT_ALGEBRA`, `EXECUTION_PATTERNS`)
+
+| Phase 5 Component | Established Prior Art | Original UEP Technical Combination | Unverified Novelty Claims Avoided |
+|---|---|---|---|
+| **UEP Context Algebra** (`uep-core::context_algebra`) | Codd Relational Algebra ($\sigma, \pi, \bowtie, \cap, \setminus$); Denning Lattice IFC (1976); Myers Jif Declassification | Unifies opaque `@ref` substitution (`RefBind`), minimum TTL freshness lattice meets, filter-probe non-interference blocks on `secret_fields`, and equational AST simplification (`FusedSelections`, `CollapsedProjections`) inside AI execution planning | No claim that relational operators or IFC lattices themselves are novel |
+| **Semantic Language vNext & Cognitive Efficiency** (`uep-core::cognitive`) | Schema-guided query binders, GraphQL/ORM foreign-key resolution, macro expansion | Combines compositional `ref_agg` (keeping bulk tables off-context while projecting aggregates), unambiguous schema FK inference, and context-budget auto-bounding (`limit(50)`) deterministically with zero auxiliary LLM router | Does not claim automated benchmark savings hold for arbitrary ad-hoc multi-branch imperative tasks where Code Mode excelled on 550B |
+| **Execution Pattern Intelligence** (`uep-core::exec_memory`) | SQL Prepared Statements, Datalog/Spark Plan Cache, structural AST hashing | Stores privilege-free templates indexed by SHA-384 structural fingerprints and forces full live capability digest, effect, policy-version, and quote/delimiter-injection checks before every reuse | No patentability claim made without independent legal assessment |
+| **Channel-Bound PQ Identity Proof** (`uep-transport::tls`) | RFC 8446 / RFC 5705 TLS Exporters, FIPS 204 ML-DSA | Binds app-layer `ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65` entity proofs to live RFC 8446 `X25519MLKEM768` exporter keying material while explicitly reporting `transport_auth_pq_resistant = false` for `Ed25519` handshake certs | Explicitly avoids inventing custom TLS 1.3 extensions or claiming handshake auth is already PQ |
+
+---
+
+## 6. Open Prior-Art Research Gaps & Honest Limitations
 
 - **Unverified Formal Security Against Adaptive Symbolic Network Adversaries:** While `UEPQuantumGuard.tla` passed finite-state TLC verification (`2,653,056` distinct states, depth `15`), symbolic protocol provers (`ProVerif`, `Tamarin`) were not executed on the wire handshake due to missing local prover binaries.
 - **No Claim of First-to-Invent on Subcomponents:** Capability tokens (Macaroons/Biscuits), IFC (Jif/Flume), PCC (Necula), and code-mode tool reduction (Cloudflare) predate UEP by years to decades. UEP's engineering claim rests on combining non-arbitrary declarative planning, dual-enforced plan-digest authority, contract-governed context offloading, and reproducible zero-MCP independence.
