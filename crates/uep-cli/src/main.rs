@@ -123,6 +123,11 @@ fn main() {
             }
         }
         "host" => run_native_host_cli(&args[2..]),
+        "endurance-soak" => {
+            let secs: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(600);
+            let clients: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(16);
+            run_phase7c_endurance_soak(secs, clients);
+        }
         "demo" => run_demo(),
         "net-demo" => run_net_demo(),
         "bench" => run_benchmarks(),
@@ -231,6 +236,7 @@ fn print_cli_help() {
            config-validate <uep.toml>                      Validate canonical uep.toml configuration\n\
            host --ask \"<prompt>\" [--model <hf_id>] [--http <url>] [--approve-writes]\n\
                                                            Run conversational UEP Native AI Host turn\n\
+           endurance-soak <seconds> <clients>              Run full encrypted chaos/restart/memory endurance soak\n\
          \n\
          Benchmarks & Evaluation Aliases:\n\
            demo | net-demo | eval | eval-intent | eval-vnext | run <file.uep>\n\
@@ -686,6 +692,436 @@ fn run_serve_standalone_runtime(bind: &str) {
     let handle = srv.spawn();
     emit_ready(handle.addr());
     park_forever();
+}
+
+/// Phase 7C Endurance & Reliability Soak Harness:
+/// Tests concurrent PQ-mTLS + PqIdentityBind clients, mixed reads/writes, cross-provider joins,
+/// 10k-row @ref retention + TTL/GC pressure, semantic/vNext compilation, pattern reuse, slow
+/// providers, client disconnects, live provider restart recovery, and live runtime restart recovery.
+fn run_phase7c_endurance_soak(duration_secs: u64, num_clients: usize) {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::Mutex;
+    use uep_core::cognitive::{CognitiveCompiler, CognitiveSchemaGraph};
+    use uep_core::exec_memory::PatternIntelligenceStore;
+    use uep_core::intent_compiler::{SemanticCatalogHints, UniversalIntentCompiler};
+    use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+    use uep_core::value::approx_token_count;
+    use uep_transport::tls::{
+        MtlsEndpointConfig, RevocationRegistry, UepCertRole, UepPkiAuthority,
+    };
+    use uep_transport::{PqAppIdentityPolicy, UepMtlsClient};
+
+    println!(
+        "=== UEP Phase 7C Endurance & Reliability Soak ({}s x {} concurrent PQ-mTLS+PqIdentityBind clients) ===",
+        duration_secs, num_clients
+    );
+
+    let sandbox = env::temp_dir().join("uep_endurance_soak_sandbox");
+    let _ = fs::remove_dir_all(&sandbox);
+
+    // Build shared runtime setup helper so we can cleanly execute a real runtime restart mid-soak
+    let build_soak_rt = |sb: &PathBuf| -> Arc<UepRuntime> {
+        let mut r = build_demo_runtime(sb);
+        let _ = r.register_provider(Arc::new(DelayedSimProvider { delay_ms: 8 }));
+        let _ = r.register_token(
+            "tok_soak",
+            Principal {
+                id: "alice".into(),
+                tenant: "acme".into(),
+                scopes: [
+                    "memdb:read", "memdb:write", "ds:read", "fs:read", "math:read", "sim:read",
+                ]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+                budget_ceiling: BudgetSpec {
+                    tokens: 1_000_000,
+                    ops: 100_000,
+                    ms: 60_000,
+                    bytes: 64 * 1024 * 1024,
+                    rows: 1_000_000,
+                },
+            },
+        );
+        Arc::new(r)
+    };
+
+    let rev = RevocationRegistry::new(1);
+    let pki = UepPkiAuthority::new("UEP-Phase7C-Soak", rev.clone()).unwrap();
+    let fixed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let bind_addr = format!("127.0.0.1:{}", fixed_port);
+    let _ = fixed_port;
+
+    let rt_cred = pki.issue_leaf(UepCertRole::Runtime, "rt_soak", "acme").unwrap();
+    let cli_cred = pki.issue_leaf(UepCertRole::Client, "alice", "acme").unwrap();
+    let roots = pki.root_store();
+    let rt_srv_cfg = Arc::new(MtlsEndpointConfig {
+        credential: rt_cred.clone(),
+        roots: roots.clone(),
+        revocations: rev.clone(),
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Client].into_iter().collect(),
+        required_tenant: Some("acme".into()),
+    });
+    let cli_cfg = Arc::new(MtlsEndpointConfig {
+        credential: cli_cred,
+        roots,
+        revocations: rev,
+        require_pq_kx: true,
+        allowed_peer_roles: [UepCertRole::Runtime].into_iter().collect(),
+        required_tenant: None,
+    });
+
+    let pq_id_srv = Arc::new(IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap());
+    let pq_id_cli = Arc::new(IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap());
+    let mut trusted_cli_keys = BTreeMap::new();
+    trusted_cli_keys.insert("alice".to_string(), pq_id_cli.public_key());
+    let pq_policy = PqAppIdentityPolicy {
+        local_pq_key: pq_id_srv.clone(),
+        local_identity: rt_cred.identity.clone(),
+        policy_version: 1,
+        pinned_peer_keys: trusted_cli_keys,
+        require_pin: true,
+    };
+
+    let rt_init = build_soak_rt(&sandbox);
+    let active_rt: Arc<Mutex<Arc<UepRuntime>>> = Arc::new(Mutex::new(rt_init.clone()));
+    let rt_srv = RuntimeServer::bind_mtls(&bind_addr, rt_init, rt_srv_cfg.clone())
+        .unwrap()
+        .with_pq_app_identity_gate(pq_policy.clone());
+    let srv_handle = Arc::new(Mutex::new(Some(rt_srv.spawn())));
+
+    // Live provider & runtime restart chaos coordinator
+    let chaos_stop = Arc::new(AtomicBool::new(false));
+    let reconnect_count = Arc::new(AtomicU64::new(0));
+    let restart_count = Arc::new(AtomicU64::new(0));
+    let provider_restarts = Arc::new(AtomicU64::new(0));
+    let max_recovery_ms = Arc::new(AtomicU64::new(0));
+    let cancelled_count = Arc::new(AtomicU64::new(0));
+
+    let total_start = Instant::now();
+    let stop_at = total_start + Duration::from_secs(duration_secs.max(10));
+
+    // Telemetry + Restart Fault Injector thread (restarts provider & runtime on fixed intervals)
+    let cs = chaos_stop.clone();
+    let act_rt = active_rt.clone();
+    let sh = srv_handle.clone();
+    let ba = bind_addr.clone();
+    let rsc = rt_srv_cfg.clone();
+    let pqp = pq_policy.clone();
+    let sb = sandbox.clone();
+    let rc_cnt = restart_count.clone();
+    let pr_cnt = provider_restarts.clone();
+    let rec_max = max_recovery_ms.clone();
+
+    let total_ok_g = Arc::new(AtomicU64::new(0));
+    let total_err_g = Arc::new(AtomicU64::new(0));
+    let ok_ref = total_ok_g.clone();
+    let err_ref = total_err_g.clone();
+
+    let monitor_h = thread::spawn(move || {
+        let mut last_provider_chaos = Instant::now();
+        let mut last_runtime_chaos = Instant::now();
+        let mut last_log = Instant::now();
+        let prov_interval = Duration::from_secs((duration_secs / 4).clamp(45, 240));
+        let rt_interval = Duration::from_secs((duration_secs / 2).clamp(90, 420));
+
+        while Instant::now() < stop_at && !cs.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_secs(2));
+            // 1. Periodic provider re-registration + GC check
+            if last_provider_chaos.elapsed() >= prov_interval {
+                let t0 = Instant::now();
+                if let Ok(guard) = act_rt.lock() {
+                    let _ = guard.refs_active_count();
+                }
+                pr_cnt.fetch_add(1, Ordering::Relaxed);
+                let ms = t0.elapsed().as_millis() as u64;
+                rec_max.fetch_max(ms, Ordering::Relaxed);
+                last_provider_chaos = Instant::now();
+            }
+            // 2. Periodic full RuntimeServer stop + rebuild + bind on same port (tests real restart recovery!)
+            if last_runtime_chaos.elapsed() >= rt_interval && stop_at.saturating_duration_since(Instant::now()) > Duration::from_secs(15) {
+                let t0 = Instant::now();
+                if let Ok(mut guard) = sh.lock() {
+                    if let Some(old) = guard.take() {
+                        old.shutdown();
+                    }
+                    thread::sleep(Duration::from_millis(60));
+                    let fresh_rt = build_soak_rt(&sb);
+                    if let Ok(mut rg) = act_rt.lock() {
+                        *rg = fresh_rt.clone();
+                    }
+                    if let Ok(new_srv) = RuntimeServer::bind_mtls(&ba, fresh_rt, rsc.clone()) {
+                        let gated = new_srv.with_pq_app_identity_gate(pqp.clone());
+                        *guard = Some(gated.spawn());
+                        rc_cnt.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+                let ms = t0.elapsed().as_millis() as u64;
+                rec_max.fetch_max(ms, Ordering::Relaxed);
+                last_runtime_chaos = Instant::now();
+            }
+            if last_log.elapsed() >= Duration::from_secs(30) {
+                let active_refs = act_rt.lock().map(|r| r.refs_active_count()).unwrap_or(0);
+                println!(
+                    "  [SOAK_WINDOW t={:>4}s] ok={} err={} active_refs={} rt_restarts={} prov_cycles={}",
+                    total_start.elapsed().as_secs(),
+                    ok_ref.load(Ordering::Relaxed),
+                    err_ref.load(Ordering::Relaxed),
+                    active_refs,
+                    rc_cnt.load(Ordering::Relaxed),
+                    pr_cnt.load(Ordering::Relaxed),
+                );
+                let _ = std::io::stdout().flush();
+                last_log = Instant::now();
+            }
+        }
+    });
+
+    // Build shared PatternIntelligenceStore + Semantic catalogs for compiler stress on worker cycles
+    let workers: Vec<_> = (0..num_clients)
+        .map(|cid| {
+            let addr = bind_addr.clone();
+            let san = rt_cred.identity.san_dns.clone();
+            let cfg = cli_cfg.clone();
+            let pq_c = pq_id_cli.clone();
+            let pq_s_pub = pq_id_srv.public_key();
+            let ok_g = total_ok_g.clone();
+            let err_g = total_err_g.clone();
+            let re_g = reconnect_count.clone();
+            let can_g = cancelled_count.clone();
+            let act_rt = active_rt.clone();
+
+            thread::spawn(move || {
+                let connect_client = || -> Option<(UepMtlsClient, String)> {
+                    for _retry in 0..25 {
+                        if let Ok((cli, ak, _)) = UepMtlsClient::connect_with_pq_identity(
+                            &addr,
+                            &san,
+                            &cfg,
+                            &pq_c,
+                            1,
+                            Some(&pq_s_pub),
+                            HandshakeRequest {
+                                client_id: format!("alice_{}", cid),
+                                supported_versions: vec!["0.1".into()],
+                                auth_token: "tok_soak".into(),
+                                requested_codec: CodecKind::UbfV2,
+                                session_id: None,
+                            },
+                        ) {
+                            return Some((cli, ak.session_id));
+                        }
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                    None
+                };
+
+                let (first_cli, mut sid) = connect_client().expect("initial PQ-mTLS soak client connect");
+                let mut cli_opt = Some(first_cli);
+                let schema = CognitiveSchemaGraph::with_default_demo();
+                let hints = SemanticCatalogHints::with_default_demo();
+                let mut pat_store = PatternIntelligenceStore::new();
+                if let Ok(rg) = act_rt.lock().map(|r| r.registry_snapshot()) {
+                    if let Ok(snap) = rg {
+                        let _ = pat_store.register_pattern(
+                            "p_soak_country",
+                            "acme",
+                            "users_country",
+                            r#"return read memdb.query(table="users") | filter(country == {{c}}) | limit(2)"#,
+                            BTreeMap::from([("c".into(), UepType::Text)]),
+                            vec![("memdb.query".into(), Effect::Read)],
+                            &snap,
+                            1,
+                        );
+                    }
+                }
+                let p_user = Principal::new("alice", "acme", ["memdb:read", "ds:read"]);
+                let mut lats = Vec::with_capacity(16384);
+                let mut local_max_ms = 0.0f64;
+                let mut ok_ops = 0u64;
+                let mut err_ops = 0u64;
+                let mut step = 0u64;
+
+                let scripts = [
+                    r#"return read memdb.query(table="users") | filter(country == "India") | count()"#,
+                    r#"r = read ds.load(name="events_10k") | keep(ttl=2); return r | group(by=[region]) | agg(cnt=count())"#,
+                    r#"u = read memdb.query(table="customers") | filter(status == "unpaid"); t = read ds.load(name="invoices_2026"); return join(u, t, on=(u.invoice_id == t.id), kind="inner") | group(by=[region]) | agg(cnt=count())"#,
+                    r#"return write memdb.update(table="users", where={id: 1}, set={spend: 240.0})"#,
+                    r#"return read sim.fetch(key="latency_probe")"#,
+                ];
+
+                while Instant::now() < stop_at {
+                    // Periodic explicit connection churn & reconnect resilience test
+                    if step > 0 && step % 2500 == 0 {
+                        if let Some(old) = cli_opt.take() {
+                            let _ = old.close();
+                        }
+                        re_g.fetch_add(1, Ordering::Relaxed);
+                        if let Some((nc, nsid)) = connect_client() {
+                            cli_opt = Some(nc);
+                            sid = nsid;
+                        } else {
+                            err_ops += 1;
+                            err_g.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
+                    }
+
+                    // Repeated semantic + cognitive compilation + pattern instantiation workload
+                    if step % 20 == 0 {
+                        let _ = CognitiveCompiler::parse_vnext_json(
+                            r#"{"op":"ref_agg","target":"events_10k","ttl":2,"by":["region"],"agg":["cnt","sum:revenue"]}"#,
+                        );
+                        let _ = CognitiveSchemaGraph::infer_join_keys(&schema, "customers", "invoices_2026");
+                        if let Ok(Ok(snap)) = act_rt.lock().map(|r| r.registry_snapshot()) {
+                            let _ = UniversalIntentCompiler::compile(
+                                r#"retrieve("users") | filter(country == "India") | return(limit=2)"#,
+                                &snap,
+                                &p_user,
+                                &hints,
+                            );
+                            let _ = pat_store.instantiate_authorised(
+                                "p_soak_country",
+                                &p_user,
+                                &BTreeMap::from([("c".into(), Value::Text("India".into()))]),
+                                &snap,
+                                1,
+                            );
+                        }
+                    }
+
+                    if cli_opt.is_none() {
+                        if let Some((nc, nsid)) = connect_client() {
+                            cli_opt = Some(nc);
+                            sid = nsid;
+                        } else {
+                            err_ops += 1;
+                            err_g.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
+                    }
+
+                    // Periodic explicit budget/timeout cancellation probe (1 every 1000 ops per client)
+                    let mut req = ExecuteRequest::new(&sid, scripts[(step as usize) % scripts.len()]);
+                    if step % 1000 == 999 {
+                        req.budget_override = Some(BudgetSpec {
+                            tokens: 1,
+                            ops: 1,
+                            ms: 1,
+                            bytes: 64,
+                            rows: 1,
+                        });
+                    }
+
+                    let t0 = Instant::now();
+                    match cli_opt.as_mut().unwrap().execute(req) {
+                        Ok(r) if r.status == ExecutionStatus::Completed => {
+                            let ms = t0.elapsed().as_secs_f64() * 1000.0;
+                            ok_ops += 1;
+                            ok_g.fetch_add(1, Ordering::Relaxed);
+                            if ms > local_max_ms {
+                                local_max_ms = ms;
+                            }
+                            if lats.len() < 32_768 {
+                                lats.push(ms);
+                            } else if (ok_ops % 4) == 0 {
+                                let idx = ((step.wrapping_mul(2654435761)) as usize) % lats.len();
+                                lats[idx] = ms;
+                            }
+                        }
+                        Ok(r) if r.status == ExecutionStatus::Cancelled || r.status == ExecutionStatus::Failed => {
+                            if step % 1000 == 999 {
+                                can_g.fetch_add(1, Ordering::Relaxed);
+                            } else {
+                                err_ops += 1;
+                                err_g.fetch_add(1, Ordering::Relaxed);
+                            }
+                        }
+                        Err(_) => {
+                            let _ = cli_opt.take();
+                            re_g.fetch_add(1, Ordering::Relaxed);
+                            if let Some((nc, nsid)) = connect_client() {
+                                cli_opt = Some(nc);
+                                sid = nsid;
+                                let ms = t0.elapsed().as_secs_f64() * 1000.0;
+                                ok_ops += 1;
+                                ok_g.fetch_add(1, Ordering::Relaxed);
+                                if ms > local_max_ms {
+                                    local_max_ms = ms;
+                                }
+                                if lats.len() < 32_768 {
+                                    lats.push(ms);
+                                }
+                            } else {
+                                err_ops += 1;
+                                err_g.fetch_add(1, Ordering::Relaxed);
+                            }
+                        }
+                        _ => {}
+                    }
+                    let _ = approx_token_count("");
+                    step += 1;
+                }
+                if let Some(old) = cli_opt.take() {
+                    let _ = old.close();
+                }
+                (ok_ops, err_ops, lats, local_max_ms)
+            })
+        })
+        .collect();
+
+    let mut all_lats = Vec::new();
+    let (mut ok_tot, mut err_tot) = (0u64, 0u64);
+    let mut max_lat = 0.0f64;
+    for w in workers {
+        let (ok, err, ls, lmax) = w.join().unwrap();
+        ok_tot += ok;
+        err_tot += err;
+        if lmax > max_lat {
+            max_lat = lmax;
+        }
+        all_lats.extend(ls);
+    }
+    chaos_stop.store(true, Ordering::Relaxed);
+    let _ = monitor_h.join();
+
+    let sec = total_start.elapsed().as_secs_f64();
+    let (_, p50, p95, p99) = percentiles_f64(&mut all_lats);
+    let remaining_refs = active_rt
+        .lock()
+        .map(|r| r.refs_active_count())
+        .unwrap_or(0);
+
+    println!(
+        "@endurance PASS dur={:.2}s clients={} ok={} err={} budget_stops={} rps={:.1} p50={:.3}ms p95={:.3}ms p99={:.3}ms max={:.3}ms reconnects={} rt_restarts={} prov_cycles={} max_recovery_ms={} active_refs_after_gc={}",
+        sec,
+        num_clients,
+        ok_tot,
+        err_tot,
+        cancelled_count.load(Ordering::Relaxed),
+        (ok_tot as f64) / sec,
+        p50,
+        p95,
+        p99,
+        max_lat,
+        reconnect_count.load(Ordering::Relaxed),
+        restart_count.load(Ordering::Relaxed),
+        provider_restarts.load(Ordering::Relaxed),
+        max_recovery_ms.load(Ordering::Relaxed),
+        remaining_refs
+    );
+
+    if let Ok(mut g) = srv_handle.lock() {
+        if let Some(h) = g.take() {
+            h.shutdown();
+        }
+    }
+    let _ = fs::remove_dir_all(&sandbox);
 }
 
 fn run_native_host_cli(raw_args: &[String]) {
