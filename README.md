@@ -1,40 +1,71 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/uep-logo-dark-tight.png" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/brand/uep-logo-light-tight.png" />
+  <img src="assets/brand/uep-logo-light-tight.png" alt="UEP — Universal Execution Protocol" width="220" />
+</picture>
+
 # UEP — Universal Execution Protocol
 
-**An independent, AI-native communication and deterministic execution protocol designed from first principles.**
+**Simple for AI. Intelligent in execution.**
 
-> **Release Status (`0.8.0-beta.1`):** **Experimental Developer Preview** published on npm under `--tag beta` (`MIT OR Apache-2.0`). Not production-certified or externally audited — see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md).  
-> **Zero External AI-Framework Dependencies:** UEP's core protocol, language, planner, security engine, and wire specification have zero dependency on Anthropic MCP, Cloudflare Code Mode, OpenAI Agents SDK, Google A2A, LangChain/LangGraph, JSON-RPC, or OpenAPI.
+An independent, AI-native communication and deterministic execution protocol designed to reduce the complexity, context, and computational overhead of connecting artificial intelligence to digital systems.
+
+[![npm @ueprotocol/sdk](https://img.shields.io/npm/v/%40ueprotocol%2Fsdk/beta?label=%40ueprotocol%2Fsdk&color=f59e0b)](https://www.npmjs.com/package/@ueprotocol/sdk)
+[![Release Status](https://img.shields.io/badge/status-Experimental_Developer_Preview-f59e0b)](NPM_RELEASE_REPORT.md)
+[![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-0f172a)](Cargo.toml)
+[![Rust](https://img.shields.io/badge/Rust-1.80%2B-0f172a?logo=rust)](Cargo.toml)
+[![TypeScript](https://img.shields.io/badge/Node.js-%3E%3D20-0f172a?logo=nodedotjs)](packages/sdk/package.json)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-0f172a?logo=python)](clients/python/uep_client.py)
+[![Protocol](https://img.shields.io/badge/UEP_Protocol-v0.1-10b981)](SPECIFICATION.md)
+[![Wire](https://img.shields.io/badge/Wire-UEP%5Cx02_v0.2-10b981)](ENCODING.md)
+[![Conformance](https://img.shields.io/badge/Conformance-6_Profiles-10b981)](CONFORMANCE_PROFILES.md)
+
+[Quick Install](#3-quick-installation) · [Architecture](#7-architecture) · [npm Ecosystem](#10-official-npm-ecosystem) · [Security & Math](#12-security-and-mathematical-foundations) · [Benchmarks](#13-performance-and-benchmark-evidence) · [Docs](#16-documentation)
+
+</div>
 
 ---
 
-## Install from npm (`@ueprotocol/*@beta`)
+## 2. What is UEP?
 
-All six packages are published on `https://registry.npmjs.org/` under `MIT OR Apache-2.0` with **zero third-party npm runtime dependencies**:
+**UEP (Universal Execution Protocol)** is an independent, AI-native communication and execution protocol designed to reduce the complexity, context, and computational overhead of connecting artificial intelligence to digital systems.
+
+Instead of pushing schema discovery, multi-step orchestration, join logic, and raw dataset filtering into the language model's context window, UEP moves predictable execution complexity from the AI model into a deterministic runtime—combining adaptive interfaces, typed dataflow execution, persistent opaque context references, distributed multi-process routing, and cryptographically bound execution authority.
+
+> **Technological Independence:** UEP's core protocol, instruction language, planner, security engine, and `UEP\x02` wire specification have **zero dependency** on Anthropic MCP, Cloudflare Code Mode, OpenAI Agents SDK, Google A2A, LangChain/LangGraph, JSON-RPC, or OpenAPI.
+
+---
+
+## 3. Quick Installation
+
+Install the client SDK or scaffold a workspace directly from the [official `ueprotocol` npm organisation](https://www.npmjs.com/org/ueprotocol):
 
 ```bash
-npm install @ueprotocol/sdk@beta @ueprotocol/provider@beta @ueprotocol/runtime@beta @ueprotocol/host@beta @ueprotocol/conformance@beta
+npm install @ueprotocol/sdk@beta
+```
+
+```bash
 npx @ueprotocol/cli@beta init my-project
 ```
 
-| Package | Version | Purpose | Live npm |
-| --- | --- | --- | --- |
-| `@ueprotocol/sdk` | `0.8.0-beta.1` | Pure Node.js (`>= 20`) ESM/CJS client, `UEP\x02` wire codec, `dev_loopback` & `tls_classical` | https://www.npmjs.com/package/@ueprotocol/sdk |
-| `@ueprotocol/provider` | `0.8.0-beta.1` | Native TypeScript provider SDK (`defineProvider`, `UepTable`, conformance self-test) | https://www.npmjs.com/package/@ueprotocol/provider |
-| `@ueprotocol/runtime` | `0.8.0-beta.1` | Bundled `win32-x64` UEP runtime binary (`CHECKSUMS.sha256` verified) + `UEP_RUNTIME_BIN` hook | https://www.npmjs.com/package/@ueprotocol/runtime |
-| `@ueprotocol/host` | `0.8.0-beta.1` | `AdaptiveHost`, `RepresentationSelector` (`Direct`/`Semantic`/`Pattern`/`Graph`), PDA grammar | https://www.npmjs.com/package/@ueprotocol/host |
-| `@ueprotocol/cli` | `0.8.0-beta.1` | `uep init`, `uep execute`, `uep discover`, `uep conformance` | https://www.npmjs.com/package/@ueprotocol/cli |
-| `@ueprotocol/conformance` | `0.8.0-beta.1` | Cross-package wire, provider, and adaptive-host conformance suite (`runNpmConformance`) | https://www.npmjs.com/package/@ueprotocol/conformance |
+To install the complete TypeScript/Node.js ecosystem (`>= 20`, zero third-party npm runtime dependencies):
 
-> **Platform & Security Notes:**
-> - `@ueprotocol/runtime` (and transitive dependents `@ueprotocol/host`, `@ueprotocol/cli`) bundles a verified `win32-x64` binary; on Linux/macOS, build `uep-cli` from source and set `UEP_RUNTIME_BIN=/path/to/uep-cli`.
-> - Pure Node.js `@ueprotocol/sdk` supports `dev_loopback` and `tls_classical`, and **fails closed (`UEP-E303`)** if `UEP-PQ-Standard` or `UEP-PQ-High` is requested (use `@ueprotocol/runtime` for native Rust PQ-mTLS + `PqIdentityBind`).
+```bash
+npm install @ueprotocol/sdk@beta @ueprotocol/provider@beta @ueprotocol/runtime@beta @ueprotocol/host@beta @ueprotocol/conformance@beta
+```
 
-### Quick Working Example (Node.js ESM)
+> **Platform & Security Requirements Before Native Execution:**
+> - **Runtime Binary (`win32-x64` bundled):** `@ueprotocol/runtime` (and transitive dependents `@ueprotocol/host` and `@ueprotocol/cli`) bundles a SHA-256 verified `win32-x64` binary (`uep-cli.exe`). On Linux or macOS, build `uep-cli` from the Rust workspace (`cargo build --release -p uep-cli`) and set `UEP_RUNTIME_BIN=/path/to/uep-cli`.
+> - **Pure Node.js Security Profiles:** `@ueprotocol/sdk` supports `dev_loopback` (loopback-only) and `tls_classical`, and **fails closed (`UEP-E303`)** if `UEP-PQ-Standard` or `UEP-PQ-High` is requested (use `@ueprotocol/runtime` for native Rust hybrid PQ-mTLS + `PqIdentityBind`).
+
+### Minimal Verified Working Example (`0.8.0-beta.1`)
 
 ```js
 import { defineProvider, verifyTsProviderConformance } from "@ueprotocol/provider";
 import { runRuntimeCommand } from "@ueprotocol/runtime";
-import { AdaptiveHost, RepresentationSelector } from "@ueprotocol/host";
+import { RepresentationSelector } from "@ueprotocol/host";
 import { runNpmConformance } from "@ueprotocol/conformance";
 
 const provider = defineProvider({
@@ -51,76 +82,116 @@ const provider = defineProvider({
 });
 
 console.log("Provider checks:", await verifyTsProviderConformance(provider));
-console.log("Runtime run:", runRuntimeCommand(["run", "my-project/pipeline.uep"]).status);
+console.log("Runtime exit:", runRuntimeCommand(["run", "my-project/pipeline.uep"]).status);
 console.log("Adaptive mode:", RepresentationSelector.select({ relevantCapCount: 1 }));
 console.log("Conformance:", await runNpmConformance());
 ```
 
 ---
 
-## Security & Mathematical Foundations (UEP Quantum Guard)
+## 4. Why UEP?
 
-UEP is engineered so that **every capability call, data reference, optimisation pass, and audit record is cryptographically and mathematically bounded outside the AI model**:
+Different AI integration protocols make different architectural trade-offs. UEP is designed specifically around deterministic runtime execution, bounded budgets, and cryptographically bound plan authority rather than general-purpose RPC or general-purpose JavaScript sandboxing:
 
-| Layer | Mechanism | Mathematical / Cryptographic Foundation | Implementation |
-| --- | --- | --- | --- |
-| **Hybrid PQ Transport** | `X25519MLKEM768` TLS 1.3 mTLS (`rustls` + `aws-lc-rs`) | Classical ECDHE + FIPS 203 **Module-LWE** (`ML-KEM-768`), forward secrecy + KEM-refreshed PCS (`rekey_pcs`) | [`crates/uep-transport`](crates/uep-transport), [`QUANTUM_SECURITY.md`](QUANTUM_SECURITY.md) |
-| **Channel-Bound PQ Identity** | `PqIdentityBind` | FIPS 204 **Module-LWE / Module-SIS** (`ML-DSA-65`) signature over RFC 5705 TLS exporter (`EXPORTER-UEP-IDENTITY-BIND-v1`) preventing identity substitution & downgrade | [`crates/uep-core/src/quantum.rs`](crates/uep-core/src/quantum.rs), [`PQ_IDENTITY_SECURITY.md`](PQ_IDENTITY_SECURITY.md) |
-| **Plan-Bound Execution Authority** | `ExecutionAuthority` + `UEPRPL01` WAL | Canonical `SHA-384` parsed-AST `plan_digest` signed with `ML-DSA-65`/`SLH-DSA`, monotonic authority lattice ($\text{caps}' \subseteq \text{caps}, \text{eff}' \le \text{eff}, \text{budget}' \le \text{budget}$), persistent single-use write nonces | [`crates/uep-core/src/authority.rs`](crates/uep-core/src/authority.rs), [`EXECUTION_AUTHORITY.md`](EXECUTION_AUTHORITY.md) |
-| **Encrypted Persistent `@ref`** | `UEPVLT01` + `SHA-384` Provenance | `AES-256-GCM` with deterministic `[epoch \|\| seq]` nonces, per-tenant `HKDF-SHA384` key derivation, and `SHA-384` snapshot commitments | [`crates/uep-core/src/refs.rs`](crates/uep-core/src/refs.rs), [`REFERENCES.md`](REFERENCES.md) |
-| **Verifiable Merkle Receipts** | `MerkleAuditLog` + `ExecutionReceipt` | Domain-separated `SHA-384` (`0x00` leaf / `0x01` internal) Merkle trees, RFC 6962 consistency proofs, and `ML-DSA-65` signed receipts | [`crates/uep-core/src/receipts.rs`](crates/uep-core/src/receipts.rs), [`VERIFIABLE_EXECUTION.md`](VERIFIABLE_EXECUTION.md) |
-| **Formal Model Checking** | Official TLA+ `tlc2.TLC` | [`formal/UEPCombinedReduced.tla`](formal/UEPCombinedReduced.tla): **`38.48M` states** covering `Inv1`–`Inv21` (**0 violations**); [`formal/UEPQuantumGuard.tla`](formal/UEPQuantumGuard.tla): **`76.87M` states** covering `Inv1`–`Inv11` (**0 violations**) | [`FORMAL_VERIFICATION.md`](FORMAL_VERIFICATION.md), [`SECURITY_AUDIT_PACKAGE.md`](SECURITY_AUDIT_PACKAGE.md) |
-| **Cognitive & Context Algebra** | `AuthorityProofVerifier`, `ContextAlgebra`, PDA Grammar | 5-tuple Pareto `CostVector` ranking gated by AST monotonicity proofs; non-interference context algebra; incremental JSON pushdown automaton (`IncrementalJsonAutomaton`) | [`MATHEMATICAL_FOUNDATIONS.md`](MATHEMATICAL_FOUNDATIONS.md), [`CONTEXT_ALGEBRA.md`](CONTEXT_ALGEBRA.md) |
+| Architectural Dimension | Tool-Driven RPC (e.g., MCP) | Code-Execution Sandboxes (e.g., Code Mode) | Direct Native Typed Interfaces | **UEP (Universal Execution Protocol)** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Primary Unit of Interaction** | Tool/resource calls (typically JSON-RPC; supports pagination, dynamic discovery, & server filtering where implemented) | Model writes imperative JS against discovered API stubs inside an isolated runtime | Direct typed endpoint/function calls | **Adaptive typed intent or declarative dataflow DAG compiled into canonical UEP AST** |
+| **Multi-Step & Cross-Source Joins** | Coordinated by client/agent across tool turns | Expressed imperatively in generated JS (`Promise.all`, loops) | Coordinated by caller/host | **Single-request declarative DAG with native `par {}` and cross-provider `join`** |
+| **Large Dataset Handling** | Server-side filtering/pagination if tool exposes it | Filtered inside sandbox isolate before returning to model | Caller/server dependent | **CSPRNG `@ref` handles (`AES-256-GCM` at rest) + zero-copy pushdown** |
+| **Wire & Payload Encoding** | JSON-RPC text | JSON + JS source text | JSON / REST / gRPC | **Adaptive `UEP\x02` (`UBFv2` columnar/varint/dict/Zlib & `UCTF`)** |
+| **Execution & Side-Effect Governance** | Host/server auth & OAuth scopes | Sandbox isolate + host capability bindings & API auth | Endpoint/IAM auth | **Static `read`/`write` AST checks + `SHA-384` plan-bound `ExecutionAuthority` + budgets** |
 
-> **Honest Scope:** Security profile names (`PqStandard`, `PqHybrid`, `PqHighAssurance`) describe internal protocol configurations over NIST-standardized algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`, `AES-256-GCM`, `SHA-384/512`, `SHAKE256`). Independent third-party human cryptographic review, symbolic `ProVerif`/`Tamarin` verification, and upstream `rustls-webpki` ML-DSA X.509 handshake OID standardization remain pre-GA prerequisites ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+*See [COMPARATIVE_EVALUATION.md](COMPARATIVE_EVALUATION.md), [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md), and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) for controlled methodology and cases where simpler direct interfaces or Code Mode tie or outperform specific UEP variants.*
 
 ---
 
-UEP replaces tool-driven RPC wrappers (MCP), JSON-RPC/OpenAPI boilerplate, and imperative JS sandboxes (Code Mode) with a compact, capability-typed dataflow language, a deterministic runtime engine, opaque persistent data references, adaptive binary/text wire framing, and multi-process network execution.
+## 5. Key Capabilities
+
+- **Adaptive Semantic Execution:** Selects `Direct`, `Semantic`, `Pattern`, or `Graph` mode deterministically based on task complexity, capability count, and cross-provider dependencies without requiring a second router LLM.
+- **Native Typed Instruction Language:** Compact `UEP v0.1` dataflow syntax with mandatory `read`/`write` effect prefixes, explicit `budget` bounds, `par {}` concurrency, and structured `try`/`catch` recovery.
+- **Deterministic Execution Engine:** Compiles instructions into a validated DAG with filter/limit fusion, predicate pushdown, span-agnostic read CSE, and ready-queue bounded worker scheduling.
+- **Dynamic Capability Discovery:** Scoped namespace + keyword indexing tested from `10` to `100,000` capabilities with progressive disclosure, SHA-256 capability digests, and delta updates (`discover_delta`).
+- **Persistent Contextual References:** Keeps 10k–1M+ row datasets inside the runtime via tenant-bound CSPRNG `@ref` handles (`AES-256-GCM` encrypted at rest) with TTLs, quotas, and provenance commitments.
+- **Privilege-Free Execution Patterns:** Caches validated parameterised execution structures while revalidating live caller scopes, `cap_digest`, policy version, and budgets on every reuse.
+- **Multi-Provider Execution:** Joins and compares records across heterogeneous providers (`memdb`, `ds`, PostgreSQL, RustFS S3, sandboxed FS) in a single runtime plan.
+- **Mathematical Optimisation:** Pareto `CostVector` ranking gated by `AuthorityProofVerifier`, ensuring rewrites never widen capabilities, effects, scopes, or budgets.
+- **Post-Quantum Security Mechanisms:** Hybrid `X25519MLKEM768` TLS 1.3 mTLS (`rustls` + `aws-lc-rs`) and `ML-DSA-65` channel-bound `PqIdentityBind` over RFC 5705 TLS exporters.
+- **Cryptographically Bound Execution Authority:** `ExecutionAuthority` binds client/tenant identity, canonical `SHA-384` AST `plan_digest`, scopes, budgets, and single-use write nonces (`UEPRPL01` WAL).
+- **Native Distributed Communication:** Independent `RegistryServer`, `ProviderServer`, `RuntimeServer`, `RemoteProviderProxy`, and `UepNativeHost` over framed `UEP\x02` TCP with credit backpressure and failover.
+- **Cross-Language Interoperability:** Rust core + SDK, TypeScript/Node.js `@ueprotocol/*` npm packages, pure Python stdlib client/provider SDK, and raw `UEP\x02` wire vectors.
 
 ---
 
-## Why UEP?
+## 6. How UEP Works
 
-| Dimension | Traditional Tool RPC (MCP) | Code Mode (Sandboxed JS) | **UEP (Universal Execution Protocol)** |
-| :--- | :--- | :--- | :--- |
-| **Execution Paradigm** | Model-driven individual tool calls | Model writes imperative JavaScript | **Engine-driven declarative dataflow DAG** |
-| **Capability Discovery** | Full JSON Schemas upfront | `search()` + `execute()` stubs | **Indexed scoped discovery + SHA-256 digests + progressive disclosure** |
-| **Side-Effect Safety** | Opaque tool names | Runtime JS sandbox only | **Mandatory `read`/`write` keywords verified statically before execution** |
-| **Parallelism** | Sequential model round-trips | `Promise.all` inside JS | **Ready-queue bounded worker pool + automatic DAG dependency resolution** |
-| **Large Datasets** | Raw payloads enter LLM context | Filtered in JS per call | **CSPRNG `Ref` handles with scope taint, provenance, TTL, lazy plans, & zero-copy scans** |
-| **Wire Format** | JSON-RPC 2.0 text | JSON-RPC + JS text | **Adaptive `UEP\x02` (`UBFv2` columnar/varint/dict/Zlib & `UCTF`)** |
-| **Cost & Resource Bounds** | Implementation-dependent | Implementation-dependent | **First-class `budget` (`tokens`, `ops`, `ms`, `bytes`, `rows`) enforced at runtime** |
-| **Security & Verifiability** | Optional OAuth / transport TLS | Host isolate only | **UEP Quantum Guard: FIPS 203/204/205 PQ transport, plan-bound CEA, encrypted refs, & Merkle receipts** |
+Every request follows a deterministic pipeline from natural-language intent to verified compact output:
 
----
-
-## Architecture Overview
-
-UEP cleanly separates its **Semantic Layer**, **Wire Codec Layer (`UEP\x02`)**, and **Transport Layer**, supporting both embedded execution and distributed multi-process deployments over TCP:
-
-```text
-+------------------+       UEP Wire v0.2 (TCP)       +-------------------+
-|   UEP Client     | <=============================> |    UEP Runtime    |
-| (Rust/Py/TS)     |   Handshake, Discover, Execute  |  Semantic, Context, |
-+------------------+   StreamChunk, Cancel, RefDrop  |  ExecMem, DAG,      |
-                                                     |  MathOpt, Auth, Refs|
-                                                     +---------+-----------+
-                                                               |
-                     +-----------------------------------------+
-                     |                                         |
-                     v (RegistrySync)                          v (ProviderInvoke)
-          +--------------------+                    +-----------------------+
-          |   UEP Registry     | <=== Register ===  |  UEP Provider(s)      |
-          | (HMAC Auth, Specs) |   (HMAC Auth)      |  (memdb, ds, fs, ...) |
-          +--------------------+                    +-----------------------+
+```mermaid
+flowchart LR
+    AI["AI Model"] -->|"Compact Intent / Contract"| AIface["Adaptive Interface"]
+    AIface -->|"Normalized Plan"| Comp["Semantic & AST Compiler"]
+    Comp -->|"SHA-384 plan_digest"| Auth["Authority & Budget Validation"]
+    Auth -->|"Signed ExecutionAuthority"| RT["Deterministic DAG Runtime"]
+    RT -->|"Scoped Pushdown"| Prov["Native Providers (PG / S3 / FS / App)"]
+    Prov -->|"UBFv2 Stream"| RT
+    RT -->|"Compact Aggregate or @ref"| AI
 ```
 
 ---
 
-## UEP Language v0.1 at a Glance
+## 7. Architecture
 
-A compact, typed capability-dataflow script expresses multi-source parallel execution, cross-source joins, persistent references, deterministic pipelines, error recovery, and strict budgets in a single request:
+### Distributed Architecture
+
+```mermaid
+flowchart TB
+    Host["UEP Native AI Host (uep-host / @ueprotocol/host)"] --> Client["UEP Client (@ueprotocol/sdk / Rust / Python)"]
+    Client <-->|"UEP\x02 over Hybrid PQ-mTLS"| Runtime["UEP Runtime & Fabric (uep-core / uep-transport)"]
+    Runtime <-->|"RegistrySync (Signed Specs)"| Registry["UEP Registry"]
+    Runtime <-->|"ProviderInvoke + ExecutionAuthority"| P1["PostgreSQL / Dataset Provider"]
+    Runtime <-->|"ProviderInvoke + ExecutionAuthority"| P2["RustFS S3 / Sandboxed FS / App Provider"]
+    Registry <-->|"Register & Health"| P1
+    Registry <-->|"Register & Health"| P2
+```
+
+### Context Management
+
+UEP keeps bulk payloads inside the runtime and returns compact aggregates, projections, or opaque `@ref` handles to the model:
+
+<div align="center">
+  <img src="assets/diagrams/uep-context-offload.svg" alt="UEP Persistent Context Offload Architecture" width="820" />
+</div>
+
+### Repository Structure
+
+```text
+UEP/
+├── crates/
+│   ├── uep-core/        # Lexer, parser, AST/cost optimiser, DAG runtime, UBFv2/UCTF, Quantum Guard
+│   ├── uep-providers/   # Native memdb, sandboxed fs, ds, math, PostgreSQL, S3/object storage providers
+│   ├── uep-transport/   # Framed TCP, Hybrid PQ-mTLS, Registry/Provider/Runtime/Client servers
+│   ├── uep-sdk/         # Native Rust provider & client SDK
+│   ├── uep-host/        # UepNativeHost, AdaptiveHost, incremental PDA grammar, inference adapters
+│   ├── uep-cli/         # uep-cli binary (demo, net-demo, eval, eval-adaptive, contracts, benchmarks)
+│   └── uep-app/         # Reference IpWorkbenchApp multi-provider application
+├── packages/            # Official @ueprotocol/* npm workspace (sdk, provider, runtime, host, cli, conformance)
+├── clients/             # Independent Python & TypeScript wire clients + conformance runners
+├── sdk/                 # Cross-language Python & TypeScript provider SDKs
+├── formal/              # Official TLA+ specifications (UEPQuantumGuard.tla, UEPCombinedReduced.tla)
+├── conformance/         # Language-agnostic wire & script conformance vectors (vectors.json)
+├── eval-lab/            # Isolated AI tokeniser, local CPU, & NVIDIA NIM comparative eval harness
+├── examples/            # UEP v0.1 example scripts and 4-language adoption samples
+├── assets/
+│   ├── brand/           # Official UEP logos and amber/gold hero banner
+│   └── diagrams/        # Technical SVG architecture & security illustrations
+└── *.md                 # Specifications, security audits, formal proofs, & benchmark reports
+```
+
+---
+
+## 8. UEP Language
+
+A compact, typed capability-dataflow script expresses parallel retrieval, cross-provider joins, persistent references, server-side aggregation, and strict resource budgets in one request:
 
 ```text
 uep 0.1
@@ -138,246 +209,222 @@ report = joined | group(by=[region]) | agg(cnt=count(), due=sum(amount)) | sort(
 return { ref_handle: saved, summary: report }
 ```
 
-### Language Features
-- **Explicit Side Effects:** Mandatory `read` vs. `write` prefixes statically verified against capability contracts and caller scopes (`UEP-E203` / `UEP-E301`).
-- **Deterministic Runtime Pipelines:** `filter`, `select`, `sort`, `group`, `agg` (`count`, `sum`, `avg`, `min`, `max`), `limit`, `offset`, `count`, `keep`.
-- **Cross-Source Operations:** `join(..., kind="inner"|"left")` and `compare(..., by=col)` across independent providers or stored references.
-- **Native Parallelism & Ordering:** Automatic DAG dataflow parallelism, explicit `par { ... }` blocks, and explicit `after` ordering edges for side effects.
-- **Structured Error Handling & Control Flow:** `if ... { ... } else { ... }`, `try { ... } catch err { ... }`, and inline `?` fallbacks (security, permission, budget, timeout, and cancellation errors cannot be swallowed).
-- **Persistent References:** `| keep(ttl=...)`, `return ... as_ref`, `ref("...")`, and `drop <ref>`.
+See [GRAMMAR.md](GRAMMAR.md) for the formal EBNF grammar and [SPECIFICATION.md](SPECIFICATION.md) for protocol semantics.
 
 ---
 
-## Core Capabilities Implemented (Phase 1 & Phase 2)
+## 9. Adaptive Interface
 
-1. **Front-End Compiler & Execution Optimiser (`uep-core`)**
-   - Bounded lexer (`MAX_SCRIPT_BYTES = 1 MiB`), recursive-descent parser (`MAX_PARSE_DEPTH = 48`), static type checker, and security/effect/contract validator.
-   - AST optimiser performing **filter fusion**, **limit fusion**, **predicate & limit pushdown** into `memdb.query`, and **span-agnostic read CSE** (with write/rebinding invalidation).
-   - Ready-queue bounded worker-pool executor (`std::thread`) dispatching DAG nodes immediately upon dependency satisfaction without wave-barrier stalls.
-2. **Adaptive Wire Encoding (`UEP\x02` / `UBFv2` & `UCTF`)**
-   - `UBFv2` features LEB128 varints, ZigZag signed integers, column-oriented tables with shared string dictionaries, bit-packed boolean columns, null bitmaps, and optional `zlib` (`flate2`) compression.
-   - Strict pre-allocation bounds (`MAX_WIRE_FRAME_BYTES = 16 MiB`, `MAX_DECOMPRESSED_BYTES = 32 MiB`, `MAX_WIRE_DEPTH = 64`) block OOM, trailing-byte, and decompression-bomb attacks.
-3. **Adaptive Capability Discovery**
-   - Hierarchical namespace prefix index + inverted keyword index tested from `100` to `100,000` capabilities.
-   - SHA-256 capability fingerprints, revision-cached scoped manifest digests, progressive disclosure (`Minimal` / `Signature` / `Full`), aliases, dependency resolution, and delta updates (`discover_delta`).
-4. **Reference Intelligence**
-   - 128-bit OS CSPRNG (`getrandom`) identifiers bound to `owner_principal` + `tenant`, inheriting source capability scopes.
-   - Supports TTL expiration, per-principal quotas with LRU eviction, provenance tracking, immediate revocation, immutable snapshots, explicit mutable references, lazy chained `LazyPlan` composition, and zero-copy read-lock scans.
-5. **Native Multi-Process Network Layer (`uep-transport`)**
-   - Independent `RegistryServer`, `ProviderServer`, `RuntimeServer`, `RemoteProviderProxy`, and `UepTcpClient` communicating over framed duplex TCP with credit-based backpressure, correlation IDs, streaming chunks, async execution, remote cancellation, and idempotent retry.
-6. **Security & Auditability**
-   - `TokenAuthority` using `HMAC-SHA256` with expiration, sliding-window `RateLimiter`, SHA-256 hash-chained `AuditLogger`, and component-wise sandbox path canonicalization (`SandboxedFsProvider`).
-7. **Cross-Language Conformance (`clients/python`)**
-   - Pure Python 3 standard-library client ([uep_client.py](clients/python/uep_client.py)) and conformance suite ([test_conformance.py](clients/python/test_conformance.py)) verifying exact binary wire compatibility and live 5-process TCP execution against the Rust servers.
+`RepresentationSelector` routes each request deterministically to the simplest sufficient representation, compiling all four modes into the same canonical UEP execution graph:
 
----
-
-## UEP Phase 3: Intelligence, Optimisation, Verification & Cross-Language Interop
-
-1. **Deterministic Semantic Core & Adaptive Context (`uep-core::semantic`, `uep-core::context_engine`)**
-   - `SemanticPlan` intermediate representation compiles outcomes deterministically against `CapabilityRegistry` without an auxiliary router LLM, returning `ClarificationRequired` on ambiguous or write operations.
-   - `AdaptiveContextEngine` shapes responses into explicit `ResultContract` representations (`ExactComplete`, `ProjectedSubset`, `OffloadedReference`, `LossySummary`, `UnchangedFingerprint`) while refusing to drop `mandatory_fields`.
-2. **Authority-Preserving Pareto Optimisation & Execution Memory (`uep-core::math_opt`, `uep-core::exec_memory`, `uep-core::recovery`)**
-   - `AuthorityProofVerifier` verifies every optimised AST rewrite as authority-monotone (capabilities ⊆, effects ≤, ref scopes ⊆, budget ≤) and issues `TransformationProofCertificate`, gating 5-tuple `CostVector` Pareto ranking.
-   - Privilege-free `ExecutionMemory` revalidates caller scopes, `cap_digest`, `policy_version`, and TTL live on every parameterised plan reuse; `ExecutionRecoveryPlanner` refuses blind retries of uncertain writes.
-3. **Security Gate Hardening & Official TLA+ TLC Model Checking (`SECURITY_ASSURANCE.md`, `FORMAL_VERIFICATION.md`)**
-   - Production default `TransportSecurityMode::RequireStandardPqTls`, KEM-refreshed post-compromise security (`rekey_pcs`), persistent replay WAL (`UEPRPL01`), durable `UEPVLT01` AES-256-GCM reference persistence, provider-side `ExecutionAuthority` enforcement (`MSG_PROVIDER_INVOKE_AUTH`), and RFC 6962 `MerkleConsistencyProof` checkpoints.
-   - Verified `formal/UEPQuantumGuard.tla` (`Inv1`..`Inv11`) with the official TLA+ TLC model checker (`76,874,753` states generated, `2,653,056` distinct states, depth `15`, zero errors).
-4. **Independent TypeScript Client & Isolated AI Eval Lab (`clients/typescript/`, `eval-lab/`)**
-   - Third independent wire client in TypeScript (Node.js) passing conformance vectors and live 5-process cross-language TCP interoperability.
-   - Isolated `eval-lab/` measuring `108` tasks (`108/108` ground truth passed) against real `Qwen2.5-0.5B-Instruct` & `SmolLM2-135M-Instruct` tokenizers (`Semantic IR` cuts total cold context tokens by `~91%` vs JSON-Schema MCP) plus honest live CPU failure taxonomy in [AI_EVALUATION.md](AI_EVALUATION.md).
-
----
-
-## UEP Quantum Guard (Phase 2 Security Addendum)
-
-> **Security Note:** Security profile names (`PqStandard`, `PqHybrid`, `PqHighAssurance`) describe internal protocol configurations over NIST-standardized algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`, `AES-256-GCM`, `SHA-384/512`, `SHAKE256`). They do not imply external certifications; independent third-party cryptographic review is required before production deployment.
-
-1. **Post-Quantum Agility & UEP Quantum Handshake (`uep-core::quantum`, `uep-transport`)**
-   - Mutual authentication & forward-secret key establishment via FIPS 203 (`ML-KEM-768/1024`), FIPS 204 (`ML-DSA-65/87`), FIPS 205 (`SLH-DSA`), optional hybrid `X25519 + ML-KEM-768` / `Ed25519 + ML-DSA-65`, and `HKDF-SHA384/512`.
-   - Strict `SecurityProfile` downgrade rejection (`DowngradeRejected`), emergency algorithm revocation, deterministic `[epoch || seq]` `AES-256-GCM` nonces, `ZeroizeOnDrop` key hygiene, and mid-session epoch `rekey()` rotation over TCP.
-2. **Cryptographic Execution Authority (`uep-core::authority`)**
-   - Signs `ExecutionAuthority` tokens binding client/tenant identity, canonical `SHA-384` parsed AST `plan_digest`, authorized providers/capabilities, explicit `read`/`write` separation, data/ref scopes, budget limits, expiry, policy version, and single-use write replay nonces—enforced independently by runtime and providers.
-3. **Encrypted Persistent References & Verifiable Receipts (`uep-core::refs`, `uep-core::receipts`)**
-   - `ReferencePolicy::quantum_protected()` encrypts stored reference payloads at rest using `AES-256-GCM` with per-tenant HKDF subkeys, key rotation (`rotate_master_key`), and `SHA-384` snapshot commitments.
-   - Emits post-quantum signed `ExecutionReceipt` attestations with input/output commitments aggregated in domain-tagged (`0x00`/`0x01`) `SHA-384` `MerkleAuditLog` trees.
-4. **Formal Verification & Adversarial Suite**
-   - Formal TLA+ safety specification ([formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla)) paired with an automated exhaustive state-space + runtime correspondence verifier ([formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs)) validating 10 mandatory security invariants, plus adversarial regression tests ([quantum_adversarial_tests.rs](crates/uep-core/tests/quantum_adversarial_tests.rs)).
-
----
-
-## Repository Structure
-
-```text
-UEP/
-├── crates/
-│   ├── uep-core/         # Compiler, optimiser, DAG, runtime, refs, UBFv2/UCTF, Quantum Guard (quantum, authority, receipts)
-│   ├── uep-providers/    # Native providers: memdb, sandboxed fs, ds (datasets), math
-│   ├── uep-transport/    # FrameTransport, TCP transport + QuantumGuard TCP sessions, Registry/Provider/Runtime/Client
-│   └── uep-cli/          # CLI runner, demo, net-demo, and benchmarks (bench, bench-p2, bench-pqc)
-├── formal/               # TLA+ safety model (UEPQuantumGuard.tla / UEPQuantumGuard.cfg)
-├── clients/
-│   ├── python/           # Independent stdlib Python 3 UEP client & live conformance runner
-│   └── typescript/       # Independent Node.js TypeScript UEP client & live conformance runner
-├── eval-lab/             # Strictly isolated AI tokenizer & local open-weight model eval suite
-├── conformance/          # Language-agnostic wire vectors and script conformance fixtures (vectors.json)
-├── examples/             # Example UEP v0.1 scripts
-└── *.md                  # Architecture, spec, quantum security, cryptography, formal verification & benchmarks docs
+```mermaid
+flowchart TD
+    Req["Authorised Request + Context Signals"] --> CheckJoin{"Cross-provider join<br/>or DAG dependency?"}
+    CheckJoin -->|"Yes"| Graph["Graph Mode<br/>(Typed join / multi-step DAG)"]
+    CheckJoin -->|"No"| CheckPat{"Clean validated<br/>ExecutionPattern match?"}
+    CheckPat -->|"Yes"| Pattern["Pattern Mode<br/>(Parameterised template + live scope check)"]
+    CheckPat -->|"No"| CheckSimple{"Single read-only op<br/>& scoped contract?"}
+    CheckSimple -->|"Yes"| Direct["Direct Mode<br/>(Minimal typed contract call)"]
+    CheckSimple -->|"No"| Semantic["Semantic Mode<br/>(UEP Semantic IR / vNext)"]
 ```
 
 ---
 
-## Quick Start
+## 10. Official npm Ecosystem
 
-### Prerequisites
-- **Rust toolchain** (`rustc` & `cargo` 1.80+ / tested on `1.100.1`)
-- **Python 3.10+** (optional, for running the independent Python client & isolated `eval-lab`)
-- **Node.js 22.6+ / 24+** (optional, for running the independent TypeScript client natively)
+Published under the [`ueprotocol`](https://www.npmjs.com/org/ueprotocol) npm organisation (`0.8.0-beta.1`, `--tag beta`, `MIT OR Apache-2.0`):
 
-### Build & Run Tests
+| Package | Version | Purpose | Install Command | Platform Compatibility | Link |
+| --- | --- | --- | --- | --- | --- |
+| `@ueprotocol/sdk` | `0.8.0-beta.1` | Node.js ESM/CJS client & `UEP\x02` wire codec | `npm install @ueprotocol/sdk@beta` | Any Node `>= 20` (`dev_loopback` / `tls_classical`; fails closed `UEP-E303` on PQ profiles) | [npm](https://www.npmjs.com/package/@ueprotocol/sdk) |
+| `@ueprotocol/provider` | `0.8.0-beta.1` | Native TypeScript provider SDK & conformance test | `npm install @ueprotocol/provider@beta` | Any Node `>= 20` | [npm](https://www.npmjs.com/package/@ueprotocol/provider) |
+| `@ueprotocol/runtime` | `0.8.0-beta.1` | SHA-256 verified runtime bridge (`uep-cli`) | `npm install @ueprotocol/runtime@beta` | `win32-x64` bundled; Linux/macOS via `UEP_RUNTIME_BIN` | [npm](https://www.npmjs.com/package/@ueprotocol/runtime) |
+| `@ueprotocol/host` | `0.8.0-beta.1` | `AdaptiveHost`, `RepresentationSelector`, PDA grammar | `npm install @ueprotocol/host@beta` | `win32-x64` bundled; others via `UEP_RUNTIME_BIN` | [npm](https://www.npmjs.com/package/@ueprotocol/host) |
+| `@ueprotocol/cli` | `0.8.0-beta.1` | `uep init`, `execute`, `discover`, `conformance` | `npx @ueprotocol/cli@beta init my-project` | `win32-x64` bundled; others via `UEP_RUNTIME_BIN` | [npm](https://www.npmjs.com/package/@ueprotocol/cli) |
+| `@ueprotocol/conformance` | `0.8.0-beta.1` | Cross-package wire, provider & host suite | `npm install @ueprotocol/conformance@beta` | Any Node `>= 20` | [npm](https://www.npmjs.com/package/@ueprotocol/conformance) |
+
+---
+
+## 11. Developer Examples
+
+### Build a Native Provider (TypeScript)
+
+```ts
+import { defineProvider, UepTable, verifyTsProviderConformance } from "@ueprotocol/provider";
+
+const fxProvider = defineProvider({
+  namespace: "fx",
+  capabilities: [{
+    id: "fx.rate",
+    effect: "read",
+    requiredScope: "fx:read",
+    params: [{ name: "pair", ty: "Text", required: true }],
+    returnType: "Table",
+    summary: "FX spot lookup",
+    handler: (_ctx, args) => new UepTable(["pair", "rate"], [[String(args.pair), 1.09]]),
+  }],
+});
+
+await verifyTsProviderConformance(fxProvider);
+```
+
+### Connect an Adaptive Host & Select Mode
+
+```ts
+import { RepresentationSelector } from "@ueprotocol/host";
+
+const direct = RepresentationSelector.select({ relevantCapCount: 1 });
+const graph = RepresentationSelector.select({
+  relevantCapCount: 4,
+  providerCount: 2,
+  needsCrossProviderJoin: true,
+});
+console.log(direct, graph);
+```
+
+### Run Local Rust Runtime & Conformance
 
 ```bash
-# Run the full Rust workspace test suite (core, Phase 3 intelligence, formal invariants, adversarial PQC, conformance, fuzz, providers, network)
 cargo test --workspace
-
-# Run local single-process demonstration
 cargo run -p uep-cli -- demo
-
-# Run 5-process distributed network demonstration (Registry + 2 Providers + Runtime + Client)
 cargo run -p uep-cli -- net-demo
-
-# Evaluate an example script
 cargo run -p uep-cli -- run examples/cross_source_demo.uep
 ```
 
-### Run Independent Python & TypeScript Conformance Suites
+---
+
+## 12. Security and Mathematical Foundations
+
+UEP Quantum Guard enforces five independent runtime and provider verification gates:
+
+<div align="center">
+  <img src="assets/diagrams/uep-security-layers.svg" alt="UEP Quantum Guard Five Security Gates" width="820" />
+</div>
+
+- **Hybrid Post-Quantum Key Establishment:** `X25519MLKEM768` over TLS 1.3 mTLS (`rustls` + `aws-lc-rs`) with `rekey_pcs` forward/post-compromise refresh and strict downgrade rejection.
+- **Channel-Bound Application Identity:** `PqIdentityBind` signs the RFC 5705 TLS exporter (`EXPORTER-UEP-IDENTITY-BIND-v1`) using `ML-DSA-65` (FIPS 204), binding application identity to the active TLS session.
+- **Plan-Bound Execution Authority:** `ExecutionAuthority` signs the canonical `SHA-384` parsed AST `plan_digest`, scopes, budgets, and single-use persistent write replay nonces (`UEPRPL01` WAL), validated independently by both runtime and providers.
+- **Encrypted Persistent References & Verifiable Receipts:** `UEPVLT01` encrypts stored references with `AES-256-GCM` + per-tenant `HKDF-SHA384` subkeys and `SHA-384` provenance commitments; `MerkleAuditLog` emits domain-tagged (`0x00`/`0x01`) `SHA-384` trees and RFC 6962 consistency proofs.
+- **Authority-Preserving Optimisation & Formal Verification:** `AuthorityProofVerifier` guarantees optimised AST rewrites are authority-monotone ($\text{caps}' \subseteq \text{caps}, \text{eff}' \le \text{eff}, \text{budget}' \le \text{budget}$). Official TLA+ `tlc2.TLC` verified `38,480,000+` states on [`formal/UEPCombinedReduced.tla`](formal/UEPCombinedReduced.tla) (`Inv1`–`Inv21`, `0` violations) and `76,874,753` states on [`formal/UEPQuantumGuard.tla`](formal/UEPQuantumGuard.tla) (`Inv1`–`Inv11`, `0` violations).
+
+### Explicit Security Limitations
+1. **Classical TLS Certificate Authentication:** Transport X.509 certificates remain classical (`ECDSA P-256`) pending upstream `rustls-webpki` ML-DSA X.509 OID standardisation; post-quantum identity is enforced at the application layer via `PqIdentityBind`.
+2. **Pure Node.js SDK Scope:** `@ueprotocol/sdk` does not yet implement native `ML-DSA-65` exporter-bound `PqIdentityBind` and fails closed (`UEP-E303`) if `UEP-PQ-Standard`/`UEP-PQ-High` is requested.
+3. **Bounded Formal Verification:** TLA+ `tlc2.TLC` proofs cover bounded finite state spaces, not unbounded symbolic Dolev-Yao proofs (`ProVerif`/`Tamarin` remains a pre-GA prerequisite).
+4. **No External Audit Yet:** UEP has not yet undergone an independent third-party human cryptographic security audit and must **not** be described as quantum-proof, unbreakable, or externally certified.
+5. **Experimental Privacy Research:** QKD/QRNG/privacy modules in [QUANTUM_RESEARCH.md](QUANTUM_RESEARCH.md) are isolated research tracks and disabled for production use.
+
+---
+
+## 13. Performance and Benchmark Evidence
+
+All measurements below are from controlled local runs in this repository, explicitly separated by workload type and release phase:
+
+| Workload / Metric | Scope & Provenance | Measured Result | Source |
+| --- | --- | --- | --- |
+| **Hybrid PQ mTLS Pooled Fabric** | Phase 4 microbenchmark (`--release`, `500` req, `5` pooled sockets, `X25519MLKEM768`) | `14.62 ms` (`34,205 req/s`, `p50 = 0.09 ms`) vs `5.51 ms` cold handshake | [BENCHMARKS.md](BENCHMARKS.md) |
+| **Sustained PQ-mTLS + `PqIdentityBind` Soak** | Phase 7C 16-client endurance with restarts/faults (`30m` / `1800.74s`) | `1,088,778` ops, `0` errors, `604.6 req/s`; Phase 8C bounded `180.76s` RSS `161.14 MiB` | [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md), [MEMORY_PROFILING.md](MEMORY_PROFILING.md) |
+| **Adaptive Capability Discovery** | Phase 2 (`N=100,000` caps) & Phase 8B `NativeContractGenerator` (`100`–`100k` caps) | Warm `p50 = 8.20 ms` (`490 B` payload); contract gen `0.232 ms` (`100`) to `92.253 ms` (`100k`) | [DISCOVERY.md](DISCOVERY.md), [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) |
+| **Adaptive Wire Encoding (`UBFv2`)** | Phase 2 5,000-row sparse/dict table (wire bytes, not LLM tokens) | `JSON: 322,222 B` · `CBOR: 219,720 B` · `UBFv2: 18,974 B` · `UBFv2+Zlib: 9,225 B` | [ENCODING.md](ENCODING.md) |
+| **Persistent `@ref` (`1M` rows)** | Phase 2 in-memory reference store + selective `filter + limit(50)` | Stored in `44.75 ms` (`105.14 MiB`); filtered query in `0.20 ms` (`240 B` wire) | [REFERENCES.md](REFERENCES.md) |
+| **Formal Verification (`tlc2.TLC`)** | Official TLA+ model checker (`UEPCombinedReduced.tla` / `UEPQuantumGuard.tla`) | `38.48M` states (`Inv1`–`Inv21`, `0` violations) / `76.87M` states (`Inv1`–`Inv11`, `0` violations) | [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) |
+| **Historical Phase 4 NVIDIA Eval** | `720` runs across `5` NIM models × `8` protocols × `18` tasks (pre-Phase 8) | `729,140` tokens (`373,461` reasoning); `Semantic IR` `88.9%` on `laguna-xs-2.1` | [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) |
+| **Phase 8F Live CPU Eval (`n=10`)** | `Qwen2.5-0.5B` & `SmolLM2-135M` vs strict `direct_native`, multi-turn `mcp`, & real `node -e` `codemode_node` | `10/10` GT; Qwen: `uep_vnext` `70.0%` (`279.5` tok) vs `60.0%` competitors; SmolLM2: `uep_pattern` `50.0%` vs `0.0%` `codemode_node`; scoped+CFG ablation `-71.2%` tokens | [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) |
+
+### Phase 9A NVIDIA NIM Evaluation (`0.8.0-beta.1` Published Baseline)
+
+- **Stage A Pilot (Completed):** `60` series (`89` requests, `55,766` tokens, `max_tokens=4096`) across `nvidia/nemotron-3.5-bolt-e4b`, `qwen/qwen4-35b-a3b`, and `nvidia/nemotron-3-ultra-550b-a55b` (`uep_adaptive` `14/15 = 93.3%`, `6,521` total tokens, `1,321` reasoning tokens vs `codemode_node` local Node.js simulation `12/15 = 80.0%`, `13,869` tokens, and multi-turn `mcp_trad`/`mcp_opt` `7/15 = 46.7%` overall). See [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) and [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md).
+- **Stage B Confirmatory (`2,500` series across `100` frozen held-out tasks):** *Pending owner budget approval — results will be added here only after full confirmatory execution completes.*
+
+---
+
+## 14. Supported Integrations
+
+| Integration | Status | Notes |
+| --- | --- | --- |
+| **PostgreSQL (`16.4`)** | Live-verified | TLS connectivity, parameterised queries, RLS, `1M`-row pushdown, & `IpWorkbenchApp` |
+| **RustFS S3 (`v1.0.7`)** | Live-verified | Scoped object discovery, streaming read/write, range requests, & SHA-384 integrity |
+| **Sandboxed Filesystem** | Live-verified | Component-wise path canonicalization blocking traversal (`UEP-E501`) & TOCTOU guards |
+| **`DatasetProvider` & `MathProvider`** | Live-verified | In-memory `events_10k` / `invoices_2026` datasets & deterministic vector/scalar ops |
+| **Supabase & Google Drive** | Scoped / Conditional | Local multi-container Supabase requires Docker/WSL2; Drive requires OAuth test credentials ([LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md)) |
+
+---
+
+## 15. Compatibility and Conformance
+
+UEP defines six composable conformance profiles (`Core`, `Wire`, `Transport`, `Security`, `Context`, `Semantic`) validated across Rust, Python, TypeScript, and `conformance/vectors.json`:
 
 ```bash
-cargo build -p uep-cli
+cargo run -p uep-cli -- conformance
 python clients/python/test_conformance.py
-node clients/typescript/test_conformance.ts
+node -e "import('@ueprotocol/conformance').then(async m => console.log(await m.runNpmConformance()))"
 ```
 
-### Run Reproducible Local Benchmarks
-
-```bash
-# Phase 1 baseline benchmarks
-cargo run -p uep-cli --release -- bench
-
-# Phase 2 scale benchmarks (100k discovery, UBFv2 vs CBOR/JSON, 1M refs, TCP p50/p95/p99)
-cargo run -p uep-cli --release -- bench-p2
-
-# UEP Quantum Guard security & post-quantum cryptographic benchmarks
-cargo run -p uep-cli --release -- bench-pqc
-
-# Phase 3 controlled benchmarks
-cargo run -p uep-cli --release -- bench-p3
-
-# Phase 4 real-world, Intent Compiler, 1M locality, Context Sync & PQ mTLS benchmarks
-cargo run -p uep-cli --release -- bench-p4
-```
-
-### Run Cross-Language Native Provider SDK Conformance Suites (`Phase 4C`)
-
-```bash
-cargo test -p uep-sdk
-python sdk/python/test_provider_conformance.py
-node sdk/typescript/test_provider_conformance.ts
-```
+See [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) and [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) for frozen `0.x` wire/ABI rules.
 
 ---
 
-## Measured Benchmark Highlights (`--release`)
+## 16. Documentation
 
-All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p3`, `bench-p4`, and `eval-lab/run_eval.py` (detailed methodology, caveats, and external credential boundaries are documented in [BENCHMARKS.md](BENCHMARKS.md), [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md), and [AI_EVALUATION.md](AI_EVALUATION.md)):
+### Getting Started
+- [GETTING_STARTED.md](GETTING_STARTED.md) · [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · [SDK_REFERENCE.md](SDK_REFERENCE.md) · [CLI_REFERENCE.md](CLI_REFERENCE.md) · [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) · [BRAND.md](BRAND.md)
 
-- **Phase 4 Hybrid PQ mTLS & Fabric (`bench-p4`):**
-  - Sustained `500` requests over Hybrid `X25519MLKEM768` TLS 1.3 mTLS across `5` pooled sockets: **`14.62 ms`** total (**`34,205 req/s`**, `p50 = 0.09 ms`, `p95 = 0.20 ms`, `p99 = 0.31 ms`) vs `5.51 ms` `p50` for fresh cold PQ mTLS handshakes.
-  - Universal Intent Compiler (`UEP-ASG 0.4`): `p50 = 12.8 µs`; `1M`-row residency-enforced locality pushdown planning: `p50 = 0.50 µs` (`128,000,000 B -> 768 B`, `99.9994%` wire savings); `ContextSyncStore` 1% delta on 10k rows: `2,044 B` vs `237,844 B` (`99.1%` saved).
-- **Phase 4 Live Local AI Evaluation (`eval-lab`, CPU FP32):**
-  - `140 / 140` tasks verified against both `uep-cli eval` (`UEP v0.1`) and `uep-cli eval-intent` (`UEP-ASG 0.4`).
-  - `Qwen/Qwen2.5-0.5B-Instruct` (`14` held-out tasks across `7` categories): improved from `85.7%` syntax / `78.6%` semantic (`UEP v0.1`) to **`100.0%` (`14/14`) syntax & semantic accuracy** on `UEP-ASG 0.4` (`26.21` mean output tokens). `SmolLM2-135M-Instruct` improved from `57.1%` -> `78.6%` semantic accuracy.
-  - Isolated E2E 10k-row aggregation (`Qwen2.5` tokens / wire): MCP `487,393 B` (`262,652` tok) vs Code Mode `504 B` (`83` tok) vs Native UEP `187 B` (`112` tok).
+### Protocol Specification
+- [SPECIFICATION.md](SPECIFICATION.md) · [GRAMMAR.md](GRAMMAR.md) · [ENCODING.md](ENCODING.md) · [TRANSPORT.md](TRANSPORT.md) · [DISCOVERY.md](DISCOVERY.md) · [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md) · [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md)
 
-- **Adaptive Discovery (`N=100,000` capabilities):** Cold cache `147.51 ms`; warm cache `p50 = 8.20 ms` (`p95 = 12.60 ms`, `p99 = 33.19 ms`), returning 10 matched capabilities in `490 B` (cached digest ack: `47 B`).
-- **Adaptive Wire Encoding (5,000-row sparse/dictionary table):**
-  - `JSON`: `322,222 B` | `CBOR`: `219,720 B` | `UCTF`: `162,261 B` | `UBFv1`: `163,428 B` | **`UBFv2`: `18,974 B`** | **`UBFv2 + Zlib`: `9,225 B`**.
-- **Reference Intelligence (`1,000,000` records):** Stored in `44.75 ms` (`105.14 MiB` retained); zero-copy selective `filter + limit(50)` completed in `0.20 ms` (`240 B` wire output).
-- **Sustained Cross-Process TCP Throughput:** `200` requests across `8` concurrent client sockets completed in `140.50 ms` (`1,423 req/s`, `0` errors; `p50 = 5.60 ms`, `p95 = 6.83 ms`, `p99 = 7.83 ms`).
-- **UEP Quantum Guard (`bench-pqc`):**
-  - `ML-KEM-768` roundtrip `p50 = 54.8 µs` (vs `X25519` `142.9 µs`); `PqHybrid` handshake `p50 = 3.61 ms` (`13,360 B`), `AES-256-GCM` 4 KiB frame seal `p50 = 2.9 µs`.
-  - Session reuse over TCP `PqHybrid`: `p50 = 0.09 ms` (`p95 = 0.15 ms`, `p99 = 0.22 ms`) vs `17.64 ms` fresh handshake per request; **0 bytes** of cryptographic keys or receipts enter LLM context.
-  - See [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) for complete PQC primitive, Execution Authority, Merkle receipt, and encrypted reference metrics.
+### Architecture
+- [ARCHITECTURE.md](ARCHITECTURE.md) · [ARCHITECTURE_FREEZE.md](ARCHITECTURE_FREEZE.md) · [ADAPTIVE_INTERFACE.md](ADAPTIVE_INTERFACE.md) · [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) · [SEMANTIC_CORE.md](SEMANTIC_CORE.md) · [CONTEXT_ALGEBRA.md](CONTEXT_ALGEBRA.md) · [REFERENCES.md](REFERENCES.md) · [UEP_FABRIC.md](UEP_FABRIC.md)
 
----
+### Security
+- [SECURITY.md](SECURITY.md) · [THREAT_MODEL.md](THREAT_MODEL.md) · [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) · [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) · [MATHEMATICAL_FOUNDATIONS.md](MATHEMATICAL_FOUNDATIONS.md) · [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md) · [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) · [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) · [SECURITY_AUDIT_PACKAGE.md](SECURITY_AUDIT_PACKAGE.md)
 
-## Documentation Index
+### Integrations
+- [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) · [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) · [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) · [PROVIDER_POSTGRESQL.md](PROVIDER_POSTGRESQL.md) · [PROVIDER_OBJECT_STORAGE.md](PROVIDER_OBJECT_STORAGE.md) · [PROVIDER_FILESYSTEM.md](PROVIDER_FILESYSTEM.md) · [PROVIDER_SUPABASE.md](PROVIDER_SUPABASE.md) · [PROVIDER_GOOGLE_DRIVE.md](PROVIDER_GOOGLE_DRIVE.md)
 
-| Document | Contents |
-| :--- | :--- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Crate layout, runtime components, and execution lifecycle |
-| [SPECIFICATION.md](SPECIFICATION.md) | UEP Protocol Specification v0.1 & error codes |
-| [GRAMMAR.md](GRAMMAR.md) | Formal EBNF grammar for UEP Language v0.1 |
-| [TRANSPORT.md](TRANSPORT.md) | Multi-process TCP network protocol, flow control, streaming, and retries |
-| [ENCODING.md](ENCODING.md) | `UEP\x02` / `UBFv2` columnar, varint, dictionary, & compression specification |
-| [DISCOVERY.md](DISCOVERY.md) | Scoped adaptive discovery, fingerprints, progressive disclosure, & deltas |
-| [REFERENCES.md](REFERENCES.md) | Reference Intelligence: provenance, snapshots, revocation, & lazy plans |
-| [OPTIMISER.md](OPTIMISER.md) | Query fusion, pushdown, CSE, & ready-queue bounded scheduling |
-| [CONFORMANCE.md](CONFORMANCE.md) | Cross-language conformance suite & Python client |
-| [AUDIT.md](AUDIT.md) | Phase 1 engineering audit findings & verified remediations |
-| [SECURITY.md](SECURITY.md) & [THREAT_MODEL.md](THREAT_MODEL.md) | Threat model, HMAC/CSPRNG controls, & trust boundaries |
-| [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) & [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) | UEP Quantum Guard architecture, FIPS 203/204/205 profiles, & handshake |
-| [MATHEMATICAL_FOUNDATIONS.md](MATHEMATICAL_FOUNDATIONS.md) | First-principles LWE/MLWE/MSIS, Shor/Grover, HKDF, AEAD, & Merkle math |
-| [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md) | Cryptographic Execution Authority binding SHA-384 AST plan digests |
-| [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) | Signed Execution Receipts & domain-tagged SHA-384 Merkle audit logs |
-| [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) & [UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) | Formal TLA+ model & exhaustive verifier for 10 mandatory safety invariants |
-| [QUANTUM_RESEARCH.md](QUANTUM_RESEARCH.md) | Physical quantum track (QKD/QRNG) & isolated experimental privacy research |
-| [PRIOR_ART.md](PRIOR_ART.md) | Literature & prior-art comparison isolating established art vs. UEP contributions |
-| [SEMANTIC_CORE.md](SEMANTIC_CORE.md) & [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md) | Outcome-driven semantic planning & contract-bound adaptive context |
-| [ADAPTIVE_LANGUAGE.md](ADAPTIVE_LANGUAGE.md) & [AI_EVALUATION.md](AI_EVALUATION.md) | Tokeniser efficiency & local open-weight CPU evaluation report (`eval-lab`) |
-| [EXECUTION_MEMORY.md](EXECUTION_MEMORY.md) & [EXECUTION_RECOVERY.md](EXECUTION_RECOVERY.md) | Privilege-free parameterised plan caching & deterministic recovery |
-| [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) & [AUTHORITY_PRESERVING_EXECUTION.md](AUTHORITY_PRESERVING_EXECUTION.md) | 5-tuple Pareto query planning & AST monotonicity proof certificates |
-| [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md) | Phase 3 security gate hardening, PCS rekey, WALs, & unresolved assumptions |
-| [PHASE3_COMPLETION_REPORT.md](PHASE3_COMPLETION_REPORT.md) | Consolidated 15-section Phase 3 verification, eval-lab, dependency, & gap report |
-| [BENCHMARKS.md](BENCHMARKS.md) & [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) | Phase 1/2/3 controlled benchmarks, p50/p95/p99 results, & Quantum Guard costs |
-| [DECISIONS.md](DECISIONS.md) | Architectural Decision Records (ADRs) |
-| [CONTEXT.md](CONTEXT.md) | Background research and design evolution |
-| [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md) | Phased roadmap and release history |
-| [UNIVERSAL_INTENT_COMPILER.md](UNIVERSAL_INTENT_COMPILER.md) & [SEMANTIC_GRAMMAR.md](SEMANTIC_GRAMMAR.md) | Phase 4B Universal Intent Compiler & 14-primitive UEP-ASG 0.4 EBNF |
-| [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) & [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) | Phase 4C Rust/Python/TypeScript Provider SDKs & `uep-app` workbench |
-| `PROVIDER_*.md` | Phase 4D Postgres, Supabase, Hardened FS, Object Storage, & Google Drive specs |
-| [UEP_FABRIC.md](UEP_FABRIC.md), [DATA_LOCALITY.md](DATA_LOCALITY.md), [CONTEXT_SYNCHRONISATION.md](CONTEXT_SYNCHRONISATION.md), [DISTRIBUTED_AUTHORITY.md](DISTRIBUTED_AUTHORITY.md) | Phase 4E distributed Fabric failover, locality pushdown, deltas, & certificates |
-| [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) & [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) | Phase 4 consolidated 10-scenario verification & 720-run NVIDIA NIM evaluation |
-| [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md), [CONTEXT_ALGEBRA.md](CONTEXT_ALGEBRA.md), [SEMANTIC_LANGUAGE_VNEXT.md](SEMANTIC_LANGUAGE_VNEXT.md) | Phase 5B Cognitive Efficiency, Context Algebra non-interference, & Semantic Language vNext |
-| [EXECUTION_PATTERNS.md](EXECUTION_PATTERNS.md), [REASONING_EFFICIENCY.md](REASONING_EFFICIENCY.md), [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md) | Phase 5C/5F pattern reuse, reasoning-token analysis, & cost-per-success model |
-| [PQ_IDENTITY_SECURITY.md](PQ_IDENTITY_SECURITY.md), [ADVERSARIAL_TESTING.md](ADVERSARIAL_TESTING.md), [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) | Phase 5A/5D/5E channel-bound PQ auth, adversarial tests, SBOM (`SBOM.json`), & infra boundaries |
-| [ENTERPRISE_ARCHITECTURE.md](ENTERPRISE_ARCHITECTURE.md) & [ENTERPRISE_BENCHMARKS.md](ENTERPRISE_BENCHMARKS.md) | Phase 5E/6D tenant quotas, circuit breaker, & `1,699.8 req/s` 60s PQ mTLS throughput |
-| [ARCHITECTURE_FREEZE.md](ARCHITECTURE_FREEZE.md) & [PHASE6_AUDIT.md](PHASE6_AUDIT.md) | Phase 6A frozen 9-layer crate boundaries & dependency/security consolidation |
-| [SECURITY_AUDIT_PACKAGE.md](SECURITY_AUDIT_PACKAGE.md) | Phase 6C external cryptographic audit bundle (`Inv1`–`Inv21` combined TLC proof) |
-| [PERFORMANCE_PROFILING.md](PERFORMANCE_PROFILING.md) & [COMPARATIVE_EVALUATION.md](COMPARATIVE_EVALUATION.md) | Phase 6D 12-stage runtime profiling & Phase 6E 104-task / CPU AI evaluation |
-| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [SDK_REFERENCE.md](SDK_REFERENCE.md), [CLI_REFERENCE.md](CLI_REFERENCE.md) | Phase 6F developer workflows, `< 50`-line Rust/Python/TS SDK guides, & CLI docs |
-| [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md), [COMPATIBILITY.md](COMPATIBILITY.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) | Phase 6G/7G conformance profiles, wire/ABI stability, transparent blockers, & `0.7.0-rc3` summary |
-| [NATIVE_AI_HOST.md](NATIVE_AI_HOST.md), [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md), [END_TO_END_EVALUATION.md](END_TO_END_EVALUATION.md) | Phase 7A/7B Native AI Host (`uep-host`), `< 30`-line 4-language adoption, & live PG+S3+Qwen E2E |
-| [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md), [INDEPENDENT_SECURITY_REVIEW.md](INDEPENDENT_SECURITY_REVIEW.md), [FINAL_COMPARATIVE_EVALUATION.md](FINAL_COMPARATIVE_EVALUATION.md) | Phase 7C `10m`/`30m` PQ-mTLS soaks, Phase 7D security triage, & Phase 7E 48-task AI eval |
-| [DISTRIBUTION.md](DISTRIBUTION.md), [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md), [PRIVATE_BETA_GUIDE.md](PRIVATE_BETA_GUIDE.md) | Phase 7F local private-beta archive, `CHECKSUMS.sha256`, `PROVENANCE.json`, & clean install verify |
-| [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md), [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md), [TECHNICAL_DISCLOSURES.md](TECHNICAL_DISCLOSURES.md) | Phase 7G consolidated spec map, non-Rust `UEP\x02` wire guide, & confidential technical disclosures |
-| [PHASE8A_EVALUATION_AUDIT.md](PHASE8A_EVALUATION_AUDIT.md), [ADAPTIVE_INTERFACE.md](ADAPTIVE_INTERFACE.md), [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) | Phase 8A audit & Phase 8B 4-mode `AdaptiveInterface` + dynamic `100k`-scale operation contracts |
-| [CONSTRAINED_GENERATION.md](CONSTRAINED_GENERATION.md), [MEMORY_PROFILING.md](MEMORY_PROFILING.md), [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) | Phase 8C incremental CFG automaton + bounded memory retention & Phase 8F comparative eval |
-| [NPM_DISTRIBUTION.md](NPM_DISTRIBUTION.md), [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md), [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) | Phase 8D/8E/8G `0.8.0-beta.1` live `@ueprotocol/*` npm release (`--tag beta`) & compatibility |
+### Research and Performance
+- [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) · [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md) · [BENCHMARKS.md](BENCHMARKS.md) · [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) · [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) · [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) · [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md) · [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) · [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md)
+
+### Development
+- [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md)
+
+<details>
+<summary>Extended Technical & Audit Document Index</summary>
+
+- [AUDIT.md](AUDIT.md) · [PHASE6_AUDIT.md](PHASE6_AUDIT.md) · [PHASE8A_EVALUATION_AUDIT.md](PHASE8A_EVALUATION_AUDIT.md) · [INDEPENDENT_SECURITY_REVIEW.md](INDEPENDENT_SECURITY_REVIEW.md)
+- [PQ_IDENTITY_SECURITY.md](PQ_IDENTITY_SECURITY.md) · [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md) · [ADVERSARIAL_TESTING.md](ADVERSARIAL_TESTING.md) · [AUTHORITY_PRESERVING_EXECUTION.md](AUTHORITY_PRESERVING_EXECUTION.md)
+- [OPTIMISER.md](OPTIMISER.md) · [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md) · [EXECUTION_MEMORY.md](EXECUTION_MEMORY.md) · [EXECUTION_PATTERNS.md](EXECUTION_PATTERNS.md) · [EXECUTION_RECOVERY.md](EXECUTION_RECOVERY.md)
+- [UNIVERSAL_INTENT_COMPILER.md](UNIVERSAL_INTENT_COMPILER.md) · [SEMANTIC_GRAMMAR.md](SEMANTIC_GRAMMAR.md) · [SEMANTIC_LANGUAGE_VNEXT.md](SEMANTIC_LANGUAGE_VNEXT.md) · [CONSTRAINED_GENERATION.md](CONSTRAINED_GENERATION.md)
+- [NATIVE_AI_HOST.md](NATIVE_AI_HOST.md) · [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md) · [MEMORY_PROFILING.md](MEMORY_PROFILING.md) · [PERFORMANCE_PROFILING.md](PERFORMANCE_PROFILING.md)
+- [END_TO_END_EVALUATION.md](END_TO_END_EVALUATION.md) · [FINAL_COMPARATIVE_EVALUATION.md](FINAL_COMPARATIVE_EVALUATION.md) · [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) · [PRIOR_ART.md](PRIOR_ART.md) · [DECISIONS.md](DECISIONS.md)
+
+</details>
 
 ---
 
-## Compatibility & Operational Verification Matrix (`0.8.0-beta.1`)
+## 17. Development Roadmap
 
-| Component | Language / Artifact | Verified Offline & Live Check |
-|---|---|---|
-| Core Runtime, Adaptive Interface & Bounded Memory | Rust (`uep-core`, `uep-host`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet`; `phase8b_adaptive_tests` (`10`–`100k` contracts) & `phase8c_grammar_and_memory_tests`; `180.76s` soak final RSS `161.14 MiB` |
-| Official npm Developer Preview (`@ueprotocol/*@0.8.0-beta.1`) | TypeScript / Node.js `>= 20` (`packages/*`) | Published to `https://registry.npmjs.org/` (`--tag beta`, `MIT OR Apache-2.0`); verified live via `npm view`, `npm install @ueprotocol/*@beta`, `npx @ueprotocol/cli@beta init`, ESM/CJS tests, & `runNpmConformance()` |
-| Live Daemons, E2E Workbench & Endurance | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** + **RustFS S3 v1.0.7** + **NTFS** + `Qwen2.5-0.5B` (`phase7b_e2e_workbench_tests`); `30m` (`1800.74s`) PQ-mTLS soak (`1,088,778` ok, `0` err) |
-| Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
+Phases 1–8 (protocol core, `UEP\x02` wire codec, Quantum Guard, Semantic/Adaptive Interface, live PostgreSQL/RustFS S3 E2E, `30m` endurance soaks, and `0.8.0-beta.1` official npm publication) are complete. Phase 9A (published-baseline NVIDIA NIM multi-model evaluation) is in progress, followed by pre-GA cryptographic review, symbolic `ProVerif`/`Tamarin` verification, and multi-OS binary builds. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
-## License
+## 18. Known Limitations
 
-Dual-licensed under `MIT OR Apache-2.0`. See [Cargo.toml](Cargo.toml).
+`0.8.0-beta.1` is an **Experimental Developer Preview**. Bundled runtime binaries target `win32-x64` (`UEP_RUNTIME_BIN` required elsewhere), pure Node.js `@ueprotocol/sdk` does not implement native `PqIdentityBind` (failing closed with `UEP-E303`), and independent third-party cryptographic review and symbolic `ProVerif`/`Tamarin` proofs remain open. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the complete transparency matrix.
+
+---
+
+## 19. Security Disclosure
+
+Please report suspected vulnerabilities responsibly following [SECURITY.md](SECURITY.md). Do not open public issues with exploit payloads, credentials, or private keys. Note that parts of the broader development repository remain private/unreleased beyond the published `@ueprotocol/*` npm packages.
+
+---
+
+## 20. Licence
+
+Dual-licensed under **`MIT OR Apache-2.0`**. See [Cargo.toml](Cargo.toml) and [BRAND.md](BRAND.md) for licensing and brand asset guidelines.
+
+---
+
+<div align="center">
+  <img src="assets/brand/uep-banner-gold.jpg" alt="UEP — Universal Execution Protocol Banner" width="520" />
+</div>

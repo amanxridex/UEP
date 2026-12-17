@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="UEP Persistent Context Offload Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="860" height="250" rx="14" fill="url(#bg)"/>
+  <text x="28" y="34" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">UEP Context Management: Large Data Stays in Runtime, Compact Handles Enter AI Context</text>
+
+  <!-- AI Model Box -->
+  <rect x="28" y="64" width="180" height="144" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="118" y="92" text-anchor="middle" fill="#fbbf24" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">AI Model Context</text>
+  <text x="118" y="118" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11">ref_agg(events_10k)</text>
+  <text x="118" y="142" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11">Receives ONLY:</text>
+  <text x="118" y="162" text-anchor="middle" fill="#34d399" font-family="Consolas, monospace" font-size="11">4-row aggregate</text>
+  <text x="118" y="182" text-anchor="middle" fill="#34d399" font-family="Consolas, monospace" font-size="11">or @ref_8f3a... (32 B)</text>
+
+  <!-- Runtime + Vault Box -->
+  <rect x="300" y="58" width="270" height="156" rx="10" fill="#0f172a" stroke="url(#gold)" stroke-width="2"/>
+  <text x="435" y="84" text-anchor="middle" fill="#fbbf24" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">UEP Runtime &amp; @ref Vault</text>
+  <rect x="320" y="98" width="230" height="44" rx="6" fill="#1e293b" stroke="#334155"/>
+  <text x="435" y="117" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">AES-256-GCM + HKDF-SHA384</text>
+  <text x="435" y="133" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="10">Tenant-bound CSPRNG @ref | TTL | Scope</text>
+  <rect x="320" y="152" width="230" height="46" rx="6" fill="#1e293b" stroke="#334155"/>
+  <text x="435" y="171" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Zero-Copy Filter / Group / Agg</text>
+  <text x="435" y="187" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="10">Budget-checked (rows / bytes / ms)</text>
+
+  <!-- Providers Box -->
+  <rect x="652" y="64" width="180" height="144" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="742" y="92" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">Native Providers</text>
+  <text x="742" y="120" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11">PostgreSQL / RustFS S3</text>
+  <text x="742" y="142" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11">Dataset / Sandboxed FS</text>
+  <text x="742" y="172" text-anchor="middle" fill="#f59e0b" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">10k–1M+ rows processed</text>
+  <text x="742" y="190" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="10">outside model context</text>
+
+  <!-- Arrows -->
+  <line x1="208" y1="108" x2="296" y2="108" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="252" y="99" text-anchor="middle" fill="#fbbf24" font-family="Segoe UI, Arial, sans-serif" font-size="10">Intent / AST</text>
+  <line x1="296" y1="166" x2="208" y2="166" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="252" y="182" text-anchor="middle" fill="#34d399" font-family="Segoe UI, Arial, sans-serif" font-size="10">Compact Result</text>
+
+  <line x1="570" y1="114" x2="648" y2="114" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrowMuted)"/>
+  <text x="609" y="104" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="10">Pushdown</text>
+  <line x1="648" y1="166" x2="570" y2="166" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrowMuted)"/>
+  <text x="609" y="182" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="10">UBFv2 Stream</text>
+</svg>

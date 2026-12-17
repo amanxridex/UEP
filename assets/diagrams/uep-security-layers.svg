@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 210" role="img" aria-label="UEP Quantum Guard Defense-in-Depth Gates">
+  <defs>
+    <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+  <rect width="860" height="210" rx="14" fill="url(#sbg)"/>
+  <text x="24" y="32" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">UEP Quantum Guard: Five Independent Runtime &amp; Provider Security Gates</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="24" y="58" width="144" height="122" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="96" y="82" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">1. PQ Transport</text>
+    <text x="96" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">X25519MLKEM768</text>
+    <text x="96" y="124" text-anchor="middle" fill="#94a3b8" font-size="10">TLS 1.3 mTLS</text>
+    <text x="96" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">rekey_pcs forward</text>
+    <text x="96" y="158" text-anchor="middle" fill="#94a3b8" font-size="10">&amp; downgrade block</text>
+
+    <rect x="190" y="58" width="144" height="122" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="262" y="82" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">2. Channel Identity</text>
+    <text x="262" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">PqIdentityBind</text>
+    <text x="262" y="124" text-anchor="middle" fill="#94a3b8" font-size="10">ML-DSA-65 over</text>
+    <text x="262" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">RFC 5705 TLS</text>
+    <text x="262" y="158" text-anchor="middle" fill="#94a3b8" font-size="10">exporter secret</text>
+
+    <rect x="356" y="58" width="144" height="122" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="428" y="82" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">3. Plan Authority</text>
+    <text x="428" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">ExecutionAuthority</text>
+    <text x="428" y="124" text-anchor="middle" fill="#94a3b8" font-size="10">SHA-384 AST digest</text>
+    <text x="428" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">Monotonicity proof</text>
+    <text x="428" y="158" text-anchor="middle" fill="#94a3b8" font-size="10">UEPRPL01 write WAL</text>
+
+    <rect x="522" y="58" width="144" height="122" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+    <text x="594" y="82" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">4. Provider Gate</text>
+    <text x="594" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">Independent Check</text>
+    <text x="594" y="124" text-anchor="middle" fill="#94a3b8" font-size="10">read vs write scope</text>
+    <text x="594" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">Path canonicalization</text>
+    <text x="594" y="158" text-anchor="middle" fill="#94a3b8" font-size="10">Tenant @ref isolation</text>
+
+    <rect x="688" y="58" width="148" height="122" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="762" y="82" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">5. Audit Receipts</text>
+    <text x="762" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">MerkleAuditLog</text>
+    <text x="762" y="124" text-anchor="middle" fill="#94a3b8" font-size="10">SHA-384 (0x00/0x01)</text>
+    <text x="762" y="142" text-anchor="middle" fill="#94a3b8" font-size="10">RFC 6962 proofs</text>
+    <text x="762" y="158" text-anchor="middle" fill="#94a3b8" font-size="10">TLA+ 38.48M states</text>
+  </g>
+
+  <line x1="168" y1="119" x2="186" y2="119" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="334" y1="119" x2="352" y2="119" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="500" y1="119" x2="518" y2="119" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="666" y1="119" x2="684" y2="119" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
