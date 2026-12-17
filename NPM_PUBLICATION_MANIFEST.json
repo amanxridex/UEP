@@ -1,0 +1,180 @@
+{
+  "schema": "uep-npm-publication-manifest-v1",
+  "status": "READY_FOR_OWNER_APPROVAL_NOT_PUBLISHED",
+  "npm_account_status": "ENEEDAUTH_INTERACTIVE_LOGIN_REQUIRED",
+  "recommended_scope": "@uep (verified unregistered E404 on npmjs.org) or owner personal scope",
+  "public_tag": "beta",
+  "packages": [
+    {
+      "name": "@uep/sdk",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/core_client.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/core_client.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-sdk-0.8.0-beta.1.tgz",
+      "tarball_bytes": 15816,
+      "tarball_sha256": "8de28fa12aa12bf1d1181c0ef6bf516e573ad0b8f989af8855ce83fb776987f0",
+      "unpacked_size_bytes": 69622,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@uep/provider",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/core_provider.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/core_provider.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-provider-0.8.0-beta.1.tgz",
+      "tarball_bytes": 13441,
+      "tarball_sha256": "86bca5e094ffb41e05b3f17cd56a5ae21570efc96231bed5324b2aa6d7982ef7",
+      "unpacked_size_bytes": 57163,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@uep/runtime",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "bin/win32-x64/uep-cli.exe",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "bin/win32-x64/CHECKSUMS.sha256",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-runtime-0.8.0-beta.1.tgz",
+      "tarball_bytes": 4632853,
+      "tarball_sha256": "f1e9e462bf039a40c7fec9e498ec6daf039c084167c3ff0f2d5c861b48a30a5d",
+      "unpacked_size_bytes": 13234956,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@uep/host",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@uep/runtime",
+        "@uep/sdk"
+      ],
+      "file_count": 7,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-host-0.8.0-beta.1.tgz",
+      "tarball_bytes": 2955,
+      "tarball_sha256": "16032cc81e257bcc361d397110737684ff95d083a1e9c6feaf0bc8107eb93482",
+      "unpacked_size_bytes": 13028,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@uep/cli",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@uep/runtime"
+      ],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/bin.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/bin.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-cli-0.8.0-beta.1.tgz",
+      "tarball_bytes": 1903,
+      "tarball_sha256": "100a434c5a8544e387120e7337bad444870d802bf3a336057593292aa13a2841",
+      "unpacked_size_bytes": 4957,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@uep/conformance",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@uep/host",
+        "@uep/provider",
+        "@uep/sdk"
+      ],
+      "file_count": 8,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "package.json",
+        "vectors.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "uep-conformance-0.8.0-beta.1.tgz",
+      "tarball_bytes": 3584,
+      "tarball_sha256": "e8c010d7addc486f188ee5ea9bddcd1c9c566eecb28b709c89880fea9b96c99a",
+      "unpacked_size_bytes": 12717,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    }
+  ]
+}

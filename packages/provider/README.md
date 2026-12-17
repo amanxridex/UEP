@@ -37,7 +37,7 @@ const provider = defineProvider({
 });
 
 await verifyTsProviderConformance(provider);
-// Serve over loopback or TLS: await provider.serveTcp('127.0.0.1', 0);
+// Serve over loopback or TLS: const addr = await provider.bindAndStart('127.0.0.1', 0);
 ```
 
 ---
@@ -45,5 +45,5 @@ await verifyTsProviderConformance(provider);
 ## Capabilities & Security Boundaries
 
 - Validates required/typed parameters (`UEP-E202`), capability IDs (`UEP-E203`), declared scopes (`UEP-E301`), deadlines/budgets, and cancellation (`UEP-E402`).
-- Supports native `serveTcp()` / `serveTls()` wire hosting and `registerWithRegistry()`.
+- Supports native `bindAndStart(host, port, tlsOpts)` / `stop()` wire hosting and `registerWithRegistry()`.
 - For full post-quantum `ExecutionAuthority` & `PqIdentityBind` transport enforcement, bridge or peer with `@uep/runtime`.

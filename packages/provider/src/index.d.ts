@@ -58,9 +58,9 @@ export class UepProviderSdk {
   invoke(capId: string, args: Record<string, unknown>, opts?: { principalId?: string; grantedScopes?: string[]; deadlineMs?: number }): Promise<unknown>;
   cancel(): void;
   clearCancel(): void;
-  serveTcp(host: string, port: number): Promise<{ addr: string; close: () => void }>;
-  serveTls(host: string, port: number, tlsOpts: { cert: Buffer | string; key: Buffer | string }): Promise<{ addr: string; close: () => void }>;
-  registerWithRegistry(host: string, port: number, advertiseAddr: string): Promise<number>;
+  bindAndStart(host?: string, port?: number, tlsOpts?: Record<string, unknown>): Promise<string>;
+  stop(): Promise<void>;
+  registerWithRegistry(registryAddr: string, providerId: string, endpointAddr: string, authToken: string): Promise<number>;
 }
 
 export interface DefineProviderConfig {
