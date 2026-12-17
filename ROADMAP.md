@@ -65,7 +65,16 @@
 - [x] **6F Developer Ecosystem & Standalone Example:** Canonical CLI (`init`, `runtime`, `provider`, `discover`, `execute`, `validate`, `conformance`, `security`), TextMate grammar, & external standalone polyglot Python+TS example (`DEVELOPER_GUIDE.md`, `SDK_REFERENCE.md`, `CLI_REFERENCE.md`)
 - [x] **6G Conformance Standard & RC2:** 6 composable conformance profiles, frozen `0.x` wire/ABI compatibility, honest known-limitations & RC2 dossier (`CONFORMANCE_PROFILES.md`, `COMPATIBILITY.md`, `KNOWN_LIMITATIONS.md`, `RELEASE_CANDIDATE.md`, `conformance/run_conformance.py`)
 
+## Phase 7: Native AI Host, Endurance, Packaging & Private Beta (`0.7.0-rc3` Complete)
+- [x] **7A Native AI Host & Canonical Config (`NATIVE_AI_HOST.md`):** Standalone `uep-host` conversational host, `uep.toml` config validator rejecting literal secrets, local `Qwen2.5-0.5B-Instruct` & HTTP inference adapters, & `uep-cli host`
+- [x] **7B Developer Adoption & E2E Workbench (`INTEGRATION_GUIDE.md`, `END_TO_END_EVALUATION.md`):** `< 30`-line Rust/Python/TS providers + `83`-line raw-wire `UEP\x02` client (`examples/adoption/verify_adoption.py`), plus full live PostgreSQL 16.4 + RustFS S3 + NTFS + `events_10k` + `IpWorkbenchApp` + live `Qwen2.5-0.5B` E2E suite
+- [x] **7C Sustained Endurance Validation (`ENDURANCE_TESTING.md`):** Real `10m` (`600.52s`, `350,887` ops, `0` err, `584.3 req/s`) and `30m` (`1800.74s`, `1,088,778` ops, `0` err, `604.6 req/s`) 16-client PQ-mTLS+`PqIdentityBind` soaks with runtime/provider fault injection and zero retained ref leaks
+- [x] **7D Security Review & Hygiene Gate (`INDEPENDENT_SECURITY_REVIEW.md`):** Secret/hygiene scrubbing verified across all workspace files and full git commit history (`tools/audit_hygiene.py`), explicit blocker matrix updated
+- [x] **7E Fresh Comparative AI Evaluation (`FINAL_COMPARATIVE_EVALUATION.md`):** `48` fresh held-out tasks + `216` live CPU evaluation runs across `9` protocol strategies (`SmolLM2-135M` & `Qwen2.5-0.5B`)
+- [x] **7F Local Private Beta Packaging (`DISTRIBUTION.md`, `RELEASE_PROVENANCE.md`, `PRIVATE_BETA_GUIDE.md`):** Standalone `uep-0.7.0-rc3-windows-amd64.zip` (`32` artifacts + `CHECKSUMS.sha256` + `PROVENANCE.json`) + `@dist_verify PASS` outside workspace
+- [x] **7G Consolidated Specs, Disclosures & RC3 (`PROTOCOL_VERSIONING.md`, `IMPLEMENTER_GUIDE.md`, `TECHNICAL_DISCLOSURES.md`):** Synchronized release documentation, honest known limitations, & `phase7-rc3` checkpoint
+
 ## Pre-GA Production Prerequisites (`1.0.0`)
-- Independent third-party human cryptographic security audit of `SECURITY_AUDIT_PACKAGE.md` and symbolic protocol verification via `ProVerif` / `Tamarin`
-- Full local multi-container Supabase test execution (on Docker/WSL2 host), OAuth-authorized non-production Google Drive live test, fresh replacement-key `NVIDIA_API_KEY` evaluation, and `10m`/`30m` endurance soak execution
-- Upstream `rustls-webpki` ML-DSA X.509 handshake certificate OID standardization to complement application-layer `PqIdentityBind`
+- Independent third-party human cryptographic security audit of `SECURITY_AUDIT_PACKAGE.md` & `INDEPENDENT_SECURITY_REVIEW.md` and symbolic protocol verification via `ProVerif` / `Tamarin`
+- Full local multi-container Supabase test execution (on Docker/WSL2 host), OAuth-authorized non-production Google Drive live test, and fresh replacement-key `NVIDIA_API_KEY` evaluation
+- Multi-OS release builds (`x86_64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-pc-windows-msvc`) & upstream `rustls-webpki` ML-DSA X.509 handshake certificate OID standardization to complement application-layer `PqIdentityBind`

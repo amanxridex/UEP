@@ -219,3 +219,11 @@ See [SEMANTIC_CORE.md](SEMANTIC_CORE.md), [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md)
 
 - **Frozen Wire Framing & Opcodes (`COMPATIBILITY.md`):** Adds bidirectional `PqIdentityBind (0x23)` and `PqIdentityAck (0x24)` bound to RFC 8446 TLS 1.3 `export_keying_material`, enforced on every session prior to `Handshake`, `Discover`, `Execute`, or `ControlHealth` when `PqAppIdentityPolicy` is enabled (`uep-transport`).
 - **Modular Conformance Profiles (`CONFORMANCE_PROFILES.md`):** Standardizes conformance verification into six composable profiles (`UEP Core`, `UEP Semantic`, `UEP Distributed`, `UEP Secure`, `UEP Context`, `UEP Provider`), executable via `uep-cli conformance --profile <name>` and `python conformance/run_conformance.py`.
+
+---
+
+## 16. Phase 7 Native AI Host, Canonical Configuration & Private Beta Spec (`0.7.0-rc3`)
+
+- **Native AI Host (`crates/uep-host`, [NATIVE_AI_HOST.md](NATIVE_AI_HOST.md)):** Independent conversational UEP host managing capability context budgets, `SemanticLanguageVNext` instruction lowering, deterministic error-feedback repair, `ExecutionPattern` reuse, persistent `@ref` retention, and `ApprovalGate` enforcement (`DenyWritesGate` by default) over loopback/PQ-secured runtime execution without external agent frameworks.
+- **Canonical Project Configuration (`uep.toml`):** Structured configuration verified via `uep-cli config-validate` rejecting plaintext `secret_key`/`api_key`/`password`/`token` literals at validation time (`UEP-E301`-aligned secret hygiene).
+- **Independent Protocol & Implementer Guides:** Consolidated feature stability matrix and non-Rust raw wire specification published in [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md) and [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md).

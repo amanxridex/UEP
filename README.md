@@ -284,17 +284,21 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | [SECURITY_AUDIT_PACKAGE.md](SECURITY_AUDIT_PACKAGE.md) | Phase 6C external cryptographic audit bundle (`Inv1`–`Inv21` combined TLC proof) |
 | [PERFORMANCE_PROFILING.md](PERFORMANCE_PROFILING.md) & [COMPARATIVE_EVALUATION.md](COMPARATIVE_EVALUATION.md) | Phase 6D 12-stage runtime profiling & Phase 6E 104-task / CPU AI evaluation |
 | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [SDK_REFERENCE.md](SDK_REFERENCE.md), [CLI_REFERENCE.md](CLI_REFERENCE.md) | Phase 6F developer workflows, `< 50`-line Rust/Python/TS SDK guides, & CLI docs |
-| [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md), [COMPATIBILITY.md](COMPATIBILITY.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) | Phase 6G 6 conformance profiles, wire/ABI stability, transparent blockers, & `0.6.0-rc2` summary |
+| [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md), [COMPATIBILITY.md](COMPATIBILITY.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) | Phase 6G/7G conformance profiles, wire/ABI stability, transparent blockers, & `0.7.0-rc3` summary |
+| [NATIVE_AI_HOST.md](NATIVE_AI_HOST.md), [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md), [END_TO_END_EVALUATION.md](END_TO_END_EVALUATION.md) | Phase 7A/7B Native AI Host (`uep-host`), `< 30`-line 4-language adoption, & live PG+S3+Qwen E2E |
+| [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md), [INDEPENDENT_SECURITY_REVIEW.md](INDEPENDENT_SECURITY_REVIEW.md), [FINAL_COMPARATIVE_EVALUATION.md](FINAL_COMPARATIVE_EVALUATION.md) | Phase 7C `10m`/`30m` PQ-mTLS soaks, Phase 7D security triage, & Phase 7E 48-task AI eval |
+| [DISTRIBUTION.md](DISTRIBUTION.md), [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md), [PRIVATE_BETA_GUIDE.md](PRIVATE_BETA_GUIDE.md) | Phase 7F local private-beta archive, `CHECKSUMS.sha256`, `PROVENANCE.json`, & clean install verify |
+| [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md), [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md), [TECHNICAL_DISCLOSURES.md](TECHNICAL_DISCLOSURES.md) | Phase 7G consolidated spec map, non-Rust `UEP\x02` wire guide, & confidential technical disclosures |
 
 ---
 
-## Compatibility & Operational Verification Matrix (`0.6.0-rc2`)
+## Compatibility & Operational Verification Matrix (`0.7.0-rc3`)
 
 | Component | Language / Artifact | Verified Offline & Live Check |
 |---|---|---|
-| Core Runtime, Algebra, Cognitive & PQ Guard | Rust (`crates/uep-core`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet` |
-| Live External Daemons & Distributed PQ mTLS | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** (`10k`/`100k`/`1M` pushdown, RLS, TLS, restart recovery) & **RustFS S3 v1.0.7** (`phase6b_live_infra_tests`); `60.08 s` PQ mTLS `1,699.8 req/s` (`102,125` ok, `0` err) |
-| External Language Clients, SDKs & Standalone App | Python 3 (`clients/python/`, `sdk/python/`), TypeScript (`clients/typescript/`, `sdk/typescript/`), `examples/standalone_inventory/` | `python conformance/run_conformance.py` covering all `6` profiles + standalone `< 35`-line Python/TS polyglot join |
+| Core Runtime, Host, Algebra & PQ Guard | Rust (`uep-core`, `uep-host`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet`; `Qwen2.5-0.5B` live host execution (`phase7a_native_host_tests`) |
+| Live Daemons, E2E Workbench & Endurance | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** + **RustFS S3 v1.0.7** + **NTFS** + `Qwen2.5-0.5B` (`phase7b_e2e_workbench_tests`); `30m` (`1800.74s`) PQ-mTLS+`PqIdentityBind` soak (`1,088,778` ok, `0` err) |
+| External SDKs, Raw Wire & Offline Dist | Rust, Python 3, TypeScript, `tools/package_release.py` | `python conformance/run_conformance.py`, `python examples/adoption/verify_adoption.py` (`83`-line raw wire + 3 SDKs), & `@dist_verify PASS` outside workspace |
 | Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`, `formal/UEPCompositionalLiveness.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
 
 ---

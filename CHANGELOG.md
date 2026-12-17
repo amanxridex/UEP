@@ -2,6 +2,22 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.7.0-rc3-phase7] - 2026-12-17
+### Added & Verified
+- **Phase 7A Native AI Host & Canonical Configuration (`crates/uep-host`, `NATIVE_AI_HOST.md`):**
+  - Built standalone `UepNativeHost` managing capability context budgets, `SemanticLanguageVNext` lowering, deterministic error recovery, `ExecutionPattern` reuse, persistent `@ref` retention, human approval gating (`DenyWritesGate` / `CallbackApprovalGate`), and local `Qwen/Qwen2.5-0.5B-Instruct` & HTTP inference adapters (`uep-cli host` / `config-validate`).
+- **Phase 7B Multi-Language Adoption & Full Live E2E Workbench (`INTEGRATION_GUIDE.md`, `END_TO_END_EVALUATION.md`, `examples/adoption/`):**
+  - Verified minimal native providers in Rust (`29` lines), Python (`29` lines), TypeScript (`24` lines), and zero-SDK raw `UEP\x02` wire client (`83` lines) via `python examples/adoption/verify_adoption.py`.
+  - Validated `IpWorkbenchApp` live across **PostgreSQL 16.4**, **RustFS S3 v1.0.7**, Windows NTFS, `DatasetProvider` (`events_10k`), transient fault recovery, write approval/denial, and live `Qwen2.5-0.5B-Instruct` (`phase7b_e2e_workbench_tests`).
+- **Phase 7C Sustained Endurance Soaks (`ENDURANCE_TESTING.md`, `uep-cli endurance-soak`, `tools/run_endurance.py`):**
+  - Executed real `10m` (`600.52s`, `350,887` ops, `0` err, `584.3 req/s`, RSS `1.78 -> 990.43 -> 620.62 MiB`) and `30m` (`1800.74s`, `1,088,778` ops, `0` err, `604.6 req/s`, RSS `1.79 -> 1033.19 -> 706.64 MiB`) 16-client PQ-mTLS+`PqIdentityBind` endurance runs with runtime restarts, provider cycles, and `active_refs_after_gc=0`.
+- **Phase 7D Security Review & Hygiene Remediation (`INDEPENDENT_SECURITY_REVIEW.md`):**
+  - Remediated synthetic secret test literal across git history and re-verified `0` secrets / `0` forbidden protocol deps across `216` files and all commits (`tools/audit_hygiene.py`).
+- **Phase 7E Fresh 48-Task Comparative Evaluation (`FINAL_COMPARATIVE_EVALUATION.md`, `eval-lab/phase7e_results.json`):**
+  - Built 48 unseen held-out tasks and executed `216` live CPU trials across `9` protocols on `SmolLM2-135M-Instruct` and `Qwen2.5-0.5B-Instruct` (`uep_vnext`/`uep_native_host` `75.0%` at `293.7` tok beat `mcp_trad` `58.3%` at `347.0` tok on Qwen2.5-0.5B, while `direct_native` DTO reached `100%` at `170.0` tok; NIM marked `BLOCKED_NO_REPLACEMENT_KEY`).
+- **Phase 7F/7G Private Beta Distribution & Consolidated Specifications (`DISTRIBUTION.md`, `RELEASE_PROVENANCE.md`, `PRIVATE_BETA_GUIDE.md`, `PROTOCOL_VERSIONING.md`, `IMPLEMENTER_GUIDE.md`, `TECHNICAL_DISCLOSURES.md`):**
+  - Packaged offline `dist/uep-0.7.0-rc3-windows-amd64.zip` (`32` artifacts + `CHECKSUMS.sha256` + `PROVENANCE.json`), passed clean-dir `@dist_verify`, and synchronized `0.7.0-rc3` (`phase7-rc3`).
+
 ## [0.6.0-rc2-phase6] - 2026-12-17
 ### Added & Refined
 - **Phase 6A Architecture Freeze & Audit (`ARCHITECTURE_FREEZE.md`, `PHASE6_AUDIT.md`):**
