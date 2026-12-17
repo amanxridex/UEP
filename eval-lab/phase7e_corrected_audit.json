@@ -1,0 +1,20 @@
+{
+  "audit_version": "phase8a-corrected-v1",
+  "preserved_raw_phase7e": "eval-lab/phase7e_results.json",
+  "deterministic_ordering_policy": "primary_key_id_asc_stable",
+  "corrected_ground_truth_48": {
+    "uep_v01": 48,
+    "uep_asg": 48,
+    "uep_vnext": 48,
+    "mcp_single_turn": 36,
+    "mcp_multi_turn": 48,
+    "codemode_real_node": 48
+  },
+  "findings": [
+    "p7e_simple_03 expected ['Meera'] for limit=1 whereas primary-key id ASC returns id=1 ['Asha']; fixed in corrected_tasks.",
+    "Phase 7E eval_direct_native and eval_uep_via_cli(semantic_ir) accepted partial/defaulted JSON payloads (e.g. semantic_ir join_agg hardcoded status='unpaid', direct_native cross_join ignored tables/where), artificially inflating 0.5B accuracy on joins.",
+    "Phase 7E eval_codemode used Python string matching and skipped slice(0,1) on p7e_simple_03; actual Node.js execution passes all 48/48 once Asha ordering is fixed.",
+    "Phase 7E mcp_trad/mcp_opt tested single-turn calls only (36/48 corrected); granting multi-turn MCP orchestration reaches 48/48 GT cleanly at ~2x model turns + raw dataset payload overhead.",
+    "Qwen2.5-0.5B failed uep_vnext join_agg on p7e_multi_00 because it emitted {\"target\":\"customers\",\"ttl\":60,\"by\":[\"region\"],\"agg\":[\"cnt\"]} instead of {\"left\":...,\"right\":...}."
+  ]
+}
