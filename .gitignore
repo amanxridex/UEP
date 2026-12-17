@@ -2,6 +2,7 @@
 /target/
 **/target/
 **/*.rs.bk
+/dist/
 
 # Python bytecode
 __pycache__/
