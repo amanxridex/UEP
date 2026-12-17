@@ -12,3 +12,4 @@ uep-transport = { path = "../uep-transport" }
 
 [dev-dependencies]
 uep-providers = { path = "../uep-providers" }
+uep-host = { path = "../uep-host" }

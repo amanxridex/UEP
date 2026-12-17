@@ -497,7 +497,7 @@ pub struct UepNativeHost {
     pub audit_log: Mutex<MerkleAuditLog>,
     pub approval_gate: Arc<dyn ApprovalGate>,
     pub project_config: UepProjectConfig,
-    prior_fingerprint: Mutex<Option<String>>,
+    prior_fingerprints: Mutex<BTreeMap<String, String>>,
     turn_history: Mutex<Vec<String>>,
 }
 
@@ -536,7 +536,7 @@ impl UepNativeHost {
             audit_log: Mutex::new(MerkleAuditLog::default()),
             approval_gate,
             project_config,
-            prior_fingerprint: Mutex::new(None),
+            prior_fingerprints: Mutex::new(BTreeMap::new()),
             turn_history: Mutex::new(Vec::new()),
         })
     }
@@ -569,7 +569,7 @@ impl UepNativeHost {
             audit_log: Mutex::new(MerkleAuditLog::default()),
             approval_gate,
             project_config,
-            prior_fingerprint: Mutex::new(None),
+            prior_fingerprints: Mutex::new(BTreeMap::new()),
             turn_history: Mutex::new(Vec::new()),
         })
     }
@@ -600,7 +600,7 @@ impl UepNativeHost {
             audit_log: Mutex::new(MerkleAuditLog::default()),
             approval_gate,
             project_config,
-            prior_fingerprint: Mutex::new(None),
+            prior_fingerprints: Mutex::new(BTreeMap::new()),
             turn_history: Mutex::new(Vec::new()),
         })
     }
@@ -804,7 +804,11 @@ impl UepNativeHost {
                     created_refs.push(rh.id.clone());
                 }
             }
-            let prior_fp = self.prior_fingerprint.lock().ok().and_then(|g| g.clone());
+            let prior_fp = self
+                .prior_fingerprints
+                .lock()
+                .ok()
+                .and_then(|g| g.get(&plan_digest_hex).cloned());
             let adapted = self
                 .context_engine
                 .lock()
@@ -824,8 +828,8 @@ impl UepNativeHost {
                         permitted_followups: vec!["filter".into(), "select".into(), "agg".into(), "limit".into()],
                     },
                 )?;
-            if let Ok(mut g) = self.prior_fingerprint.lock() {
-                *g = Some(adapted.contract.context_fingerprint.clone());
+            if let Ok(mut g) = self.prior_fingerprints.lock() {
+                g.insert(plan_digest_hex.clone(), adapted.contract.context_fingerprint.clone());
             }
             (adapted.model_value.to_compact_text(), Some(adapted.contract))
         } else if let Some(ref err) = resp.error {
