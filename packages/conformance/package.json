@@ -1,0 +1,40 @@
+{
+  "name": "@uep/conformance",
+  "version": "0.8.0-beta.1",
+  "private": true,
+  "description": "Cross-language conformance suite verifying UEP v0.2 wire framing, provider contracts, and adaptive host profiles",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "dependencies": {
+    "@uep/host": "0.8.0-beta.1",
+    "@uep/provider": "0.8.0-beta.1",
+    "@uep/sdk": "0.8.0-beta.1"
+  },
+  "files": [
+    "dist/",
+    "vectors.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/smoke.cjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

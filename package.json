@@ -1,0 +1,17 @@
+{
+  "name": "uep-npm-workspace",
+  "private": true,
+  "version": "0.8.0-beta.1",
+  "description": "Private root workspace for official UEP developer-preview npm packages",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node tools/build_npm_packages.mjs",
+    "test": "node tools/validate_npm_packages.mjs --no-pack",
+    "pack:check": "node tools/validate_npm_packages.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

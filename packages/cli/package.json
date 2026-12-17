@@ -1,0 +1,40 @@
+{
+  "name": "@uep/cli",
+  "version": "0.8.0-beta.1",
+  "private": true,
+  "description": "Official npm CLI for the Universal Execution Protocol (init, validate, discover contracts, execute workflows, conformance, and Quantum Guard security verification)",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "uep": "./dist/bin.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "dependencies": {
+    "@uep/runtime": "0.8.0-beta.1"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/smoke.cjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

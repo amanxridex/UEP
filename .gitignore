@@ -3,6 +3,11 @@
 **/target/
 **/*.rs.bk
 /dist/
+node_modules/
+package-lock.json
+packages/*/dist/
+packages/runtime/bin/
+*.tgz
 
 # Python bytecode
 __pycache__/

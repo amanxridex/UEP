@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { defineProvider, UepTable, verifyTsProviderConformance } from '../dist/index.mjs';
+
+const p = defineProvider({
+  namespace: 'tax',
+  capabilities: [
+    {
+      id: 'tax.rate',
+      effect: 'read',
+      requiredScope: 'tax:read',
+      params: [{ name: 'country', ty: 'Text', required: true }],
+      returnType: 'Table',
+      summary: 'VAT lookup',
+      handler: (_ctx, args) => new UepTable(['country', 'vat'], [[String(args.country), 0.19]]),
+    },
+  ],
+});
+
+const checks = await verifyTsProviderConformance(p);
+assert.equal(checks, 5);
+console.log('@uep/provider smoke.mjs PASS checks=' + checks);

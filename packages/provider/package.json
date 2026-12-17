@@ -1,0 +1,40 @@
+{
+  "name": "@uep/provider",
+  "version": "0.8.0-beta.1",
+  "private": true,
+  "description": "Official TypeScript/Node.js Provider SDK for registering and serving native UEP capabilities over UEP v0.2 wire & TLS",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/smoke.cjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "uep",
+    "provider",
+    "sdk",
+    "universal-execution-protocol"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

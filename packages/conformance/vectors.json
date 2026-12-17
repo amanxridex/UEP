@@ -1,0 +1,95 @@
+{
+  "wire_version": "0.2",
+  "protocol_version": "0.1",
+  "wire_vectors": [
+    {
+      "name": "ping_nonce_42_ubfv2",
+      "msg_type": "Ping",
+      "correlation_id": 7,
+      "nonce": 42,
+      "hex": "55455002001300000002072a"
+    },
+    {
+      "name": "flow_credit_64_ubfv2",
+      "msg_type": "FlowCredit",
+      "correlation_id": 3,
+      "credits": 64,
+      "hex": "554550020012000000020340"
+    },
+    {
+      "name": "close_bye_ubfv2",
+      "msg_type": "Close",
+      "correlation_id": 9,
+      "reason": "bye",
+      "hex": "554550020015000000050903627965"
+    }
+  ],
+  "malformed_wire_vectors": [
+    {
+      "name": "bad_magic",
+      "hex": "4d435002001300000002072a",
+      "expected_error": "UEP-E100"
+    },
+    {
+      "name": "truncated_header",
+      "hex": "55455002001300",
+      "expected_error": "UEP-E100"
+    },
+    {
+      "name": "trailing_byte",
+      "hex": "55455002001300000002072a00",
+      "expected_error": "UEP-E100"
+    },
+    {
+      "name": "oversized_frame_length",
+      "hex": "5545500200137fffffff072a",
+      "expected_error": "UEP-E100"
+    },
+    {
+      "name": "unknown_msg_type",
+      "hex": "5545500200ee0000000101",
+      "expected_error": "UEP-E100"
+    }
+  ],
+  "valid_scripts": [
+    {
+      "name": "cross_source_parallel_join_agg",
+      "scopes": ["memdb:read", "ds:read"],
+      "script": "par { c = read memdb.query(table=\"customers\") | filter(status == \"unpaid\"); i = read ds.load(name=\"invoices_2026\") }\nj = join(c, i, on=(c.invoice_id == i.id), kind=\"inner\")\nreturn j | group(by=[region]) | agg(cnt=count(), due=sum(amount)) | sort(due desc)",
+      "expected_rows": 2
+    },
+    {
+      "name": "arithmetic_and_records",
+      "scopes": [],
+      "script": "a = 10 + 5 * 2\nb = a > 15\nreturn { val: a, ok: b }",
+      "expected_val_int": 20
+    }
+  ],
+  "invalid_scripts": [
+    {
+      "name": "lex_unterminated_string",
+      "script": "return \"unterminated",
+      "expected_error": "UEP-E200"
+    },
+    {
+      "name": "parse_missing_budget_args",
+      "script": "budget\nreturn 1",
+      "expected_error": "UEP-E201"
+    },
+    {
+      "name": "type_mismatch_if_condition",
+      "script": "if 123 { return 1 }",
+      "expected_error": "UEP-E202"
+    },
+    {
+      "name": "effect_mismatch_read_on_write",
+      "script": "return read memdb.delete(table=\"users\", where={ id: 1 })",
+      "expected_error": "UEP-E203"
+    },
+    {
+      "name": "permission_denied_write",
+      "script": "return write memdb.delete(table=\"users\", where={ id: 1 })",
+      "expected_error": "UEP-E301"
+    }
+  ]
+}
