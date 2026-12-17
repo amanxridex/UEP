@@ -1,0 +1,13 @@
+model,strategy,n,exact_ok,exact_pct,ci95,requests,total_tokens,reasoning_tokens,tok_per_success,mean_latency_ms,reasoning_exhausted_count
+nvidia/nemotron-3.5-bolt-e4b,mcp_trad,5,2,40.0,"[11.8, 76.9]",9,2501,0,1250.5,1670.2,0
+nvidia/nemotron-3.5-bolt-e4b,mcp_opt,5,2,40.0,"[11.8, 76.9]",9,2564,0,1282.0,1454.8,0
+nvidia/nemotron-3.5-bolt-e4b,codemode_node,5,4,80.0,"[37.6, 96.4]",6,2121,0,530.2,1767.4,0
+nvidia/nemotron-3.5-bolt-e4b,uep_adaptive,5,4,80.0,"[37.6, 96.4]",6,2045,0,511.2,854.7,0
+qwen/qwen4-35b-a3b,mcp_trad,5,3,60.0,"[23.1, 88.2]",9,5690,3074,1896.7,23257.7,0
+qwen/qwen4-35b-a3b,mcp_opt,5,2,40.0,"[11.8, 76.9]",9,15267,12325,7633.5,34795.5,2
+qwen/qwen4-35b-a3b,codemode_node,5,5,100.0,"[56.6, 100.0]",7,5074,1610,1014.8,7932.8,0
+qwen/qwen4-35b-a3b,uep_adaptive,5,5,100.0,"[56.6, 100.0]",5,2061,538,412.2,2436.2,0
+nvidia/nemotron-3-ultra-550b-a55b,mcp_trad,5,2,40.0,"[11.8, 76.9]",9,7380,4950,3690.0,60577.0,0
+nvidia/nemotron-3-ultra-550b-a55b,mcp_opt,5,3,60.0,"[23.1, 88.2]",7,1974,845,658.0,32612.6,0
+nvidia/nemotron-3-ultra-550b-a55b,codemode_node,5,3,60.0,"[23.1, 88.2]",8,6674,3620,2224.7,34522.2,0
+nvidia/nemotron-3-ultra-550b-a55b,uep_adaptive,5,5,100.0,"[56.6, 100.0]",5,2415,783,483.0,11147.3,0

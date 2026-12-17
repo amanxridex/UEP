@@ -42,3 +42,4 @@ formal/*_TTrace_*
 formal/states/
 eval-lab/*checkpoint*.jsonl
 eval-lab/nvidia_pilot_*
+eval-lab/published_beta_env/

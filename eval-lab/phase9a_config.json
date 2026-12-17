@@ -1,0 +1,46 @@
+{
+  "schema": "uep-phase9a-config-v1",
+  "frozen_uep_version": "0.8.0-beta.1",
+  "frozen_release_commit": "cdaac56",
+  "frozen_release_tag": "phase8-npm-beta1",
+  "corpus_file": "eval-lab/phase9a_tasks.json",
+  "corpus_sha256": "83519c2a773b2d4bb93d5e753bd2c741e78b7cd711a8fe4b03f2f4cdfa255d9c",
+  "dev_task_count": 5,
+  "heldout_task_count": 100,
+  "stage_a_pilot": {
+    "models": [
+      "nvidia/nemotron-3.5-bolt-e4b",
+      "qwen/qwen4-35b-a3b",
+      "nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "strategies": [
+      "mcp_trad",
+      "mcp_opt",
+      "codemode_node",
+      "uep_adaptive"
+    ],
+    "dev_tasks": 5,
+    "series_count": 60,
+    "max_requests": 120,
+    "max_total_tokens": 500000,
+    "max_tokens_per_call": 2048
+  },
+  "stage_b_proposed": {
+    "models": [
+      "nvidia/nemotron-3.5-bolt-e4b",
+      "poolside/laguna-xs-2.1",
+      "qwen/qwen4-35b-a3b",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "strategies": [
+      "direct_native",
+      "mcp_trad",
+      "mcp_opt",
+      "codemode_node",
+      "uep_adaptive"
+    ],
+    "heldout_tasks": 100,
+    "series_count": 2500
+  }
+}
