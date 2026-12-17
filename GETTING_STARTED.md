@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Planned npm Developer-Preview Commands (Once Published under `@ueprotocol`)
+## 1. Install Published Developer-Preview Packages (`@ueprotocol`)
 
 ```bash
 npm install @ueprotocol/sdk@beta
@@ -18,7 +18,7 @@ npm install @ueprotocol/conformance@beta
 npx @ueprotocol/cli@beta init my-project
 ```
 
-*(Note: Packages are currently in **local pre-publish verification** (`private: true`) pending interactive `npm login` under `ueprotocol` and owner manifest approval.)*
+*(Published to `https://registry.npmjs.org/` under `--tag beta` as an **Experimental Developer Preview**. See [`NPM_RELEASE_REPORT.md`](file:///c:/Users/User/UEP/NPM_RELEASE_REPORT.md) for live checksums and platform/security disclosures.)*
 
 ---
 

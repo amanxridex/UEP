@@ -1,7 +1,6 @@
 {
   "name": "@ueprotocol/host",
   "version": "0.8.0-beta.1",
-  "private": true,
   "description": "UEP Adaptive AI Host for deterministic representation selection, contract budgeting, approval gates, and grammar validation",
   "license": "MIT OR Apache-2.0",
   "type": "module",

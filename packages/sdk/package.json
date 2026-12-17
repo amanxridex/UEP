@@ -1,7 +1,6 @@
 {
   "name": "@ueprotocol/sdk",
   "version": "0.8.0-beta.1",
-  "private": true,
   "description": "Official TypeScript/Node.js SDK for the Universal Execution Protocol (UEP v0.2 wire, adaptive execution, streaming, cancellation, and persistent references)",
   "license": "MIT OR Apache-2.0",
   "type": "module",

@@ -1,7 +1,6 @@
 {
   "name": "@ueprotocol/conformance",
   "version": "0.8.0-beta.1",
-  "private": true,
   "description": "Cross-language conformance suite verifying UEP v0.2 wire framing, provider contracts, and adaptive host profiles",
   "license": "MIT OR Apache-2.0",
   "type": "module",

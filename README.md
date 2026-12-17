@@ -291,7 +291,7 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md), [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md), [TECHNICAL_DISCLOSURES.md](TECHNICAL_DISCLOSURES.md) | Phase 7G consolidated spec map, non-Rust `UEP\x02` wire guide, & confidential technical disclosures |
 | [PHASE8A_EVALUATION_AUDIT.md](PHASE8A_EVALUATION_AUDIT.md), [ADAPTIVE_INTERFACE.md](ADAPTIVE_INTERFACE.md), [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) | Phase 8A audit & Phase 8B 4-mode `AdaptiveInterface` + dynamic `100k`-scale operation contracts |
 | [CONSTRAINED_GENERATION.md](CONSTRAINED_GENERATION.md), [MEMORY_PROFILING.md](MEMORY_PROFILING.md), [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) | Phase 8C incremental CFG automaton + bounded memory retention & Phase 8F comparative eval |
-| [NPM_DISTRIBUTION.md](NPM_DISTRIBUTION.md), [NPM_RELEASE_CHECKLIST.md](NPM_RELEASE_CHECKLIST.md), [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) | Phase 8D/8E `0.8.0-beta.1` npm workspace (`packages/*`, pre-publish manifest) & compatibility |
+| [NPM_DISTRIBUTION.md](NPM_DISTRIBUTION.md), [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md), [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) | Phase 8D/8E/8G `0.8.0-beta.1` live `@ueprotocol/*` npm release (`--tag beta`) & compatibility |
 
 ---
 
@@ -300,7 +300,7 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | Component | Language / Artifact | Verified Offline & Live Check |
 |---|---|---|
 | Core Runtime, Adaptive Interface & Bounded Memory | Rust (`uep-core`, `uep-host`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet`; `phase8b_adaptive_tests` (`10`–`100k` contracts) & `phase8c_grammar_and_memory_tests`; `180.76s` soak final RSS `161.14 MiB` |
-| Official npm Developer Preview Workspace (Pre-Publish) | TypeScript / Node.js `>= 20` (`packages/*`) | `node tools/build_npm_packages.mjs`, `npm test --workspaces`, & `node tools/validate_npm_packages.mjs` (`6` tarballs audited, clean external install + ESM/CJS + CLI + conformance + uninstall) |
+| Official npm Developer Preview (`@ueprotocol/*@0.8.0-beta.1`) | TypeScript / Node.js `>= 20` (`packages/*`) | Published to `https://registry.npmjs.org/` (`--tag beta`, `MIT OR Apache-2.0`); verified live via `npm view`, `npm install @ueprotocol/*@beta`, `npx @ueprotocol/cli@beta init`, ESM/CJS tests, & `runNpmConformance()` |
 | Live Daemons, E2E Workbench & Endurance | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** + **RustFS S3 v1.0.7** + **NTFS** + `Qwen2.5-0.5B` (`phase7b_e2e_workbench_tests`); `30m` (`1800.74s`) PQ-mTLS soak (`1,088,778` ok, `0` err) |
 | Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
 

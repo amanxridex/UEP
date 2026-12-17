@@ -1,7 +1,6 @@
 {
   "name": "@ueprotocol/runtime",
   "version": "0.8.0-beta.1",
-  "private": true,
   "description": "SHA-256 verified native Rust runtime resolver & process bridge for UEP (preserves compiled Rust core & Quantum Guard)",
   "license": "MIT OR Apache-2.0",
   "type": "module",

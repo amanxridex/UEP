@@ -1,17 +1,16 @@
 # UEP Official npm Distribution Architecture (`NPM_DISTRIBUTION.md`)
 
-**Target Version:** `0.8.0-beta.1` (`--tag beta`, experimental developer preview)  
+**Published Version:** `0.8.0-beta.1` (`--tag beta`, experimental developer preview)  
 **Registry:** `https://registry.npmjs.org/`  
-**Current Publication State:** **`NOT YET PUBLISHED`** — all 6 workspace packages remain `"private": true` in Git until interactive owner authentication (`npm login`), scope confirmation, and final publication approval.
+**Publication State:** **`PUBLISHED_PUBLIC_BETA`** — all 6 `@ueprotocol/*@0.8.0-beta.1` packages are publicly published on `registry.npmjs.org` (`MIT OR Apache-2.0`); root workspace and private Git repository remain unpushed.
 
 ---
 
-## 1. Scope & Registry Availability Check
+## 1. Registry Ownership & Live Verification
 
-Probed locally on `Node.js v24.18.0` / `npm 12.0.1` (`registry = https://registry.npmjs.org/`):
-- **`npm whoami`:** `ENEEDAUTH` (owner has created an npm account, but this machine is not yet logged in; never pass credentials or OTPs in chat — run `npm login` interactively).
-- **`@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/cli`:** `404 Not Found` (the `@uep` organization scope is currently unregistered on `registry.npmjs.org`).
-- **Scope Tooling:** If the owner creates/claims the `@uep` npm organization or prefers their personal username scope (`@<username>`), run `python tools/configure_npm_scope.py @<approved-scope>` prior to building and publishing so every package and dependency updates atomically without impersonation.
+Verified on `Node.js v24.18.0` / `npm 12.0.1` (`registry = https://registry.npmjs.org/`):
+- **`npm whoami`:** `amanx9` (`npm org ls ueprotocol` -> `amanx9 - owner`)
+- **`npm access get status`:** All 6 `@ueprotocol/*` packages confirmed `public` and verified via `npm view <pkg>@0.8.0-beta.1` and clean outside-workspace `npm install @ueprotocol/*@beta` + `npx --yes @ueprotocol/cli@beta init my-project` + conformance (`passed: true`, `wireChecks=4, providerChecks=5, hostChecks=2`).
 
 ---
 
@@ -21,12 +20,12 @@ Zero third-party npm runtime dependencies in all 6 packages (no MCP, OpenAPI, JS
 
 | Package (`0.8.0-beta.1`) | Archive Files | Tarball Size | Unpacked Size | SHA-256 Digest | Internal Deps |
 | --- | ---: | ---: | ---: | --- | --- |
-| `@ueprotocol/sdk` | `9` | `16,102 B` | `70,831 B` | `4f68164054417651883c074d5a4aec9fb6fa518e830a58c4f0873dc0e663840f` | `[]` |
-| `@ueprotocol/provider` | `9` | `13,476 B` | `57,306 B` | `4271ae89b5e0fb67022409260df0e91478ce6ddfff52c9b92fc2a7e2d7c62880` | `[]` |
-| `@ueprotocol/runtime` | `9` | `4,631,268 B` | `13,225,139 B` | `a3d67cbc6803bb1ef3af73d4cd4489c9dd313c8ba41882e69f46675c1b1d7f3c` | `[]` |
-| `@ueprotocol/host` | `7` | `2,991 B` | `13,387 B` | `be7b37f493dfe721fef22d6dc7b4affe78383c807000e04a023ee6eda23b10c1` | `@ueprotocol/runtime`, `@ueprotocol/sdk` |
-| `@ueprotocol/cli` | `9` | `1,930 B` | `5,219 B` | `cef59f858371b88ea57ef662a972714c393454d2891cd597f38fa8ba50df3d11` | `@ueprotocol/runtime` |
-| `@ueprotocol/conformance` | `8` | `3,648 B` | `13,123 B` | `9d31b96c58f0967ba51643531429d1187b7adb56456434b1187761e377b6dcdc` | `@ueprotocol/host`, `@ueprotocol/provider`, `@ueprotocol/sdk` |
+| `@ueprotocol/sdk` | `9` | `16,092 B` | `70,811 B` | `274fd06e786ca8733655a249428b945fbcabfdbf4d35e7bcc21ed924ee46b9b9` | `[]` |
+| `@ueprotocol/provider` | `9` | `13,466 B` | `57,286 B` | `ebf76fe74fc836ff3fc91d09be3d112b47e5fc8f42effb31eb7065c0a73dcd89` | `[]` |
+| `@ueprotocol/runtime` | `9` | `4,631,261 B` | `13,225,119 B` | `38241faf26ac15167db9885e036ba42fc1f518316aea88b154d4cbe16f786a96` | `[]` |
+| `@ueprotocol/host` | `7` | `2,982 B` | `13,367 B` | `35c8b7af2f17b26d9759a3b31827f960587ae4728cb5cacb00dc70c6f087a68a` | `@ueprotocol/runtime`, `@ueprotocol/sdk` |
+| `@ueprotocol/cli` | `9` | `1,919 B` | `5,199 B` | `2ae70b60a97f516d6dd532559203e0dea0eecfbe90483a2559290ed7d9cf4e12` | `@ueprotocol/runtime` |
+| `@ueprotocol/conformance` | `8` | `3,639 B` | `13,103 B` | `ca23710c2438bfe63d4d8d62dcf2134e1b7b4c666d7de8c5b5999bd45eaaa773` | `@ueprotocol/host`, `@ueprotocol/provider`, `@ueprotocol/sdk` |
 
 Machine-readable manifest: [`NPM_PUBLICATION_MANIFEST.json`](file:///c:/Users/User/UEP/NPM_PUBLICATION_MANIFEST.json).
 

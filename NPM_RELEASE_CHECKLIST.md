@@ -16,20 +16,11 @@
 
 ---
 
-## 2. Mandatory Owner Actions Required Before Publication
+## 2. Completed Owner & Live Verification Actions
 
-1. **Approve License Selection:** Current `package.json` files specify `"MIT OR Apache-2.0"` matching root `Cargo.toml`; confirm or adjust before publishing publicly.
-2. **Claim Scope / Authenticate Interactively (`npm login` + 2FA):**
-   - Run `npm login` interactively on the release host (never share tokens or OTPs in chat).
-   - Either create the `@uep` org on `npmjs.org` (`404` free at check time) OR re-target via:
-     `python tools/configure_npm_scope.py @<your-npm-username-or-org>`
-3. **Approve Publication Manifest & Clear `private: true` Guard:**
-   - Review `NPM_PUBLICATION_MANIFEST.json` (`6` packages, exact byte sizes, SHA-256 digests, and `win32-x64` binary notice).
-   - Set `"private": false` (or remove `"private"`) on approved packages only after sign-off, rebuild (`node tools/build_npm_packages.mjs`), inspect `npm pack --dry-run` + `npm publish --dry-run --access public --tag beta`, then publish in topological dependency order:
-     1) `@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/runtime`
-     2) `@ueprotocol/host`, `@ueprotocol/cli`
-     3) `@ueprotocol/conformance`
-4. **Post-Publish Live Registry Verification (Step 17):**
-   - Run `npm view <pkg>@0.8.0-beta.1` and clean-dir `npm install <pkg>@0.8.0-beta.1`, then record the live `https://www.npmjs.com/package/...` URLs.
+1. [x] **Approve License Selection:** `MIT OR Apache-2.0` approved across all 6 packages.
+2. [x] **Claim Scope & Authenticate (`amanx9` / `ueprotocol`):** Verified `npm whoami` (`amanx9`) and `npm org ls ueprotocol` (`amanx9 - owner`).
+3. [x] **Approve Manifest & Publish (`--access public --tag beta`):** Removed `"private": true` on the 6 approved packages only, rebuilt tarballs (`NPM_PUBLICATION_MANIFEST.json`), and published in dependency order (`@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/runtime`, `@ueprotocol/host`, `@ueprotocol/cli`, `@ueprotocol/conformance`).
+4. [x] **Post-Publish Live Registry Verification:** Verified `npm view <pkg>@0.8.0-beta.1`, `npm dist-tag ls`, and clean-directory `npm install @ueprotocol/*@beta` + `npx --yes @ueprotocol/cli@beta init` + SDK/Provider/Runtime/Host/Conformance checks against `https://registry.npmjs.org/`.
 5. **Trusted Publishing / Provenance Note:**
    - Do not fabricate OIDC/Sigstore provenance attestations locally; configure npm Trusted Publishing only later inside authorized CI workflows without exposing the private repo.

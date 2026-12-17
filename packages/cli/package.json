@@ -1,7 +1,6 @@
 {
   "name": "@ueprotocol/cli",
   "version": "0.8.0-beta.1",
-  "private": true,
   "description": "Official npm CLI for the Universal Execution Protocol (init, validate, discover contracts, execute workflows, conformance, and Quantum Guard security verification)",
   "license": "MIT OR Apache-2.0",
   "type": "module",
