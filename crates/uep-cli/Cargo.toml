@@ -7,5 +7,6 @@ description = "CLI demonstration and reproducible local benchmark suite for UEP 
 
 [dependencies]
 uep-core = { path = "../uep-core" }
+uep-sdk = { path = "../uep-sdk" }
 uep-providers = { path = "../uep-providers" }
 uep-transport = { path = "../uep-transport" }

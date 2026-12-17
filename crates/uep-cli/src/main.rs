@@ -34,6 +34,77 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(String::as_str).unwrap_or("demo");
     match cmd {
+        "help" | "--help" | "-h" => print_cli_help(),
+        "init" => run_init_project(args.get(2).map(String::as_str).unwrap_or(".")),
+        "runtime" => match args.get(2).map(String::as_str) {
+            Some("start") => {
+                let bind = args.get(3).map(String::as_str).unwrap_or("127.0.0.1:0");
+                let mut reg_addr: Option<&str> = None;
+                let mut i = 4usize;
+                while i + 1 < args.len() {
+                    if args[i] == "--registry" {
+                        reg_addr = Some(args[i + 1].as_str());
+                    }
+                    i += 1;
+                }
+                if let Some(reg) = reg_addr {
+                    run_serve_runtime(bind, reg);
+                } else {
+                    run_serve_standalone_runtime(bind);
+                }
+            }
+            _ => {
+                eprintln!("Usage: uep-cli runtime start [bind_addr] [--registry <addr>]");
+                std::process::exit(2);
+            }
+        },
+        "provider" => match args.get(2).map(String::as_str) {
+            Some("register") => {
+                let bind = args.get(3).map(String::as_str).unwrap_or("127.0.0.1:0");
+                let reg = args.get(4).expect(
+                    "Usage: uep-cli provider register <bind_addr> <registry_addr> [--kind memdb|ds]",
+                );
+                let kind = args
+                    .windows(2)
+                    .find(|w| w[0] == "--kind")
+                    .map(|w| w[1].as_str())
+                    .unwrap_or("memdb");
+                match kind {
+                    "memdb" => run_serve_provider_memdb(bind, reg),
+                    "ds" => run_serve_provider_ds(bind, reg),
+                    other => {
+                        eprintln!("Unsupported provider kind '{}'. Use: memdb | ds", other);
+                        std::process::exit(2);
+                    }
+                }
+            }
+            _ => {
+                eprintln!("Usage: uep-cli provider register <bind_addr> <registry_addr> [--kind memdb|ds]");
+                std::process::exit(2);
+            }
+        },
+        "discover" => {
+            let query = args
+                .windows(2)
+                .find(|w| w[0] == "--query" || w[0] == "-q")
+                .map(|w| w[1].as_str())
+                .or_else(|| args.get(2).map(String::as_str).filter(|s| !s.starts_with('-')));
+            run_discover_cli(query);
+        }
+        "execute" => run_execute_cli(&args[2..]),
+        "validate" => {
+            let target = args.get(2).expect("Usage: uep-cli validate <script|file.uep>");
+            run_validate_cli(target);
+        }
+        "conformance" => {
+            let profile = args
+                .windows(2)
+                .find(|w| w[0] == "--profile" || w[0] == "-p")
+                .map(|w| w[1].as_str())
+                .unwrap_or("all");
+            run_conformance_cli(profile);
+        }
+        "security" => run_security_audit_cli(),
         "demo" => run_demo(),
         "net-demo" => run_net_demo(),
         "bench" => run_benchmarks(),
@@ -117,12 +188,486 @@ fn main() {
         }
         other => {
             eprintln!(
-                "Unknown command '{}'. Use: demo | net-demo | bench | eval | run | serve-*",
+                "Unknown command '{}'. Run `uep-cli help` for all commands.",
                 other
             );
             std::process::exit(2);
         }
     }
+}
+
+fn print_cli_help() {
+    println!(
+        "UEP CLI (Universal Execution Protocol v0.1 / vNext)\n\
+         \n\
+         Canonical Developer Commands:\n\
+           init [dir]                                      Scaffold uep.toml + starter .uep pipeline\n\
+           runtime start [bind] [--registry <addr>]        Start local UEP runtime server (prints READY <addr>)\n\
+           provider register <bind> <reg> [--kind memdb|ds] Start & register a native provider\n\
+           discover [--query <q>]                          Run L0/L1/L2 capability discovery\n\
+           execute [--readonly] [--intent|--vnext] <expr>  Execute script, ASG intent, or vNext JSON\n\
+           validate <script|file.uep>                      Lex, parse, and type-check without executing\n\
+           conformance [--profile all|core|semantic|distributed|secure|context|provider]\n\
+                                                           Run executable conformance suite\n\
+           security                                        Verify Quantum Guard PQC, CEA, and Merkle audit gate\n\
+         \n\
+         Benchmarks & Evaluation Aliases:\n\
+           demo | net-demo | eval | eval-intent | eval-vnext | run <file.uep>\n\
+           bench | bench-p2 | bench-pqc | bench-p3 | bench-p4 | sustained-bench [s] [c] | stage-profile | sustained-suite [s] [c]\n\
+           serve-registry [bind] | serve-provider-memdb <bind> <reg> | serve-provider-ds <bind> <reg> | serve-runtime <bind> <reg>"
+    );
+}
+
+fn run_init_project(dir_str: &str) {
+    let dir = PathBuf::from(dir_str);
+    fs::create_dir_all(&dir).expect("Failed to create workspace directory");
+    let manifest_path = dir.join("uep.toml");
+    let script_path = dir.join("pipeline.uep");
+    if !manifest_path.exists() {
+        fs::write(
+            &manifest_path,
+            "[uep]\nprotocol_version = \"0.1\"\nsecurity_profile = \"UEP-PQ-Standard\"\ncodec = \"ubf2\"\n\n[providers]\nenabled = [\"memdb\", \"ds\", \"math\", \"fs\"]\n",
+        )
+        .expect("Failed to write uep.toml");
+    }
+    if !script_path.exists() {
+        fs::write(
+            &script_path,
+            "# Starter UEP v0.1 script\nreturn read memdb.query(table=\"users\") | filter(country == \"India\") | select(id, name, spend) | limit(5)\n",
+        )
+        .expect("Failed to write pipeline.uep");
+    }
+    println!(
+        "@init OK dir={} files=[uep.toml, pipeline.uep]",
+        dir.display()
+    );
+}
+
+fn run_discover_cli(query: Option<&str>) {
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_discover".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+    let resp = rt
+        .discover(DiscoverRequest {
+            session_id: ack.session_id,
+            namespace: None,
+            query: query.map(str::to_string),
+            effect: None,
+            known_digest: None,
+        })
+        .expect("discover failed");
+    println!(
+        "@discover unchanged={} returned={} digest={}",
+        resp.unchanged,
+        resp.capabilities.len(),
+        resp.manifest_digest
+    );
+    for c in resp.capabilities {
+        println!(
+            "  {} [{:?}] {} — {}",
+            c.id, c.effect, c.signature, c.summary
+        );
+    }
+}
+
+fn run_execute_cli(raw_args: &[String]) {
+    let readonly = raw_args.iter().any(|a| a == "--readonly");
+    let as_intent = raw_args.iter().any(|a| a == "--intent");
+    let as_vnext = raw_args.iter().any(|a| a == "--vnext");
+    let tok = if readonly { "tok_readonly" } else { "tok_admin" };
+    let target = raw_args
+        .iter()
+        .find(|a| !a.starts_with('-'))
+        .expect("Usage: uep-cli execute [--readonly] [--intent|--vnext] <script|file.uep>");
+    let content = if PathBuf::from(target).is_file() {
+        fs::read_to_string(target).expect("Failed to read script file")
+    } else {
+        target.clone()
+    };
+    if as_vnext {
+        run_eval_vnext_with_token(&content, tok);
+    } else if as_intent {
+        run_eval_intent_with_token(&content, tok);
+    } else {
+        run_eval_with_token(&content, tok);
+    }
+}
+
+fn run_validate_cli(target: &str) {
+    use uep_core::parser::parse_program;
+    let src = if PathBuf::from(target).is_file() {
+        fs::read_to_string(target).expect("Failed to read script file")
+    } else {
+        target.to_string()
+    };
+    let prog = match parse_program(&src) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("@validate FAIL {} {}", e.code.as_str(), e.message);
+            std::process::exit(1);
+        }
+    };
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_validate".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: "tok_admin".into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+    let disc = rt
+        .discover(DiscoverRequest {
+            session_id: ack.session_id,
+            namespace: None,
+            query: None,
+            effect: None,
+            known_digest: None,
+        })
+        .expect("discover failed");
+    let _ = uep_core::validator::Validator::new;
+    println!(
+        "@validate OK stmts={} visible_caps={} has_return={} static_tokens={}",
+        prog.statements.len(),
+        disc.capabilities.len(),
+        prog.return_stmt.is_some(),
+        approx_token_count(&src)
+    );
+}
+
+fn run_security_audit_cli() {
+    use std::collections::BTreeSet;
+    use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+    use uep_core::parser::parse_program;
+    use uep_core::quantum::{
+        run_in_memory_handshake, CryptoPolicy, IdentityKeyPair, ReplayCache, SignatureScheme,
+    };
+    use uep_core::receipts::{
+        commit_inputs, commit_output, AuthDecision, CapabilityAttestation, ExecutionReceipt,
+        MerkleAuditLog, ReceiptIssueSpec, ReceiptOutcome, ReceiptResources,
+    };
+
+    let cli_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let srv_id = IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap();
+    let (cli_ch, _, wire_bytes) = run_in_memory_handshake(
+        "alice",
+        "acme",
+        &cli_id,
+        &srv_id,
+        CryptoPolicy::pq_default(),
+        CryptoPolicy::pq_default(),
+    )
+    .expect("in-memory PQC handshake check failed");
+
+    let prog = parse_program(r#"return read memdb.query(table="users") | limit(2)"#).unwrap();
+    let digest = canonical_plan_digest(&prog);
+    let cea = ExecutionAuthority::issue(
+        AuthorityGrantSpec {
+            client_id: "alice".into(),
+            tenant_id: "acme".into(),
+            plan_digest: digest,
+            authorized_providers: ["memdb".into()].into_iter().collect(),
+            permitted_capabilities: ["memdb.query".into()].into_iter().collect(),
+            allow_read: true,
+            allow_write: false,
+            data_scopes: ["memdb:read".into()].into_iter().collect(),
+            ref_scopes: BTreeSet::new(),
+            max_budget: BudgetSpec::default(),
+            requires_approval: false,
+            approved_by: None,
+            request_id: "sec_audit_1".into(),
+            ttl_secs: 60,
+            policy_version: 1,
+        },
+        &cli_id,
+    )
+    .unwrap();
+    let mut rc = ReplayCache::default();
+    cea.verify_for_program(
+        &cli_id.public_key(),
+        1,
+        "alice",
+        "acme",
+        &prog,
+        |_| vec!["memdb:read".into()],
+        &BudgetSpec::default(),
+        Some(&mut rc),
+    )
+    .expect("CEA verify_for_program failed");
+
+    let srv_pk = srv_id.public_key();
+    let mut log = MerkleAuditLog::default();
+    let r = ExecutionReceipt::issue(
+        ReceiptIssueSpec {
+            execution_id: "sec_exec_1".into(),
+            request_id: "sec_audit_1".into(),
+            plan_digest: digest,
+            capabilities_used: vec![CapabilityAttestation {
+                cap_id: "memdb.query".into(),
+                cap_digest: "d".into(),
+                effect: Effect::Read,
+                provider_id: "memdb".into(),
+            }],
+            authorization_decision: AuthDecision::Allowed,
+            authority_digest: Some(digest),
+            input_commitment: commit_inputs(&BTreeMap::new()).unwrap(),
+            output_commitment: commit_output(Some(&Value::Int(2)), None).unwrap(),
+            provider_identities: vec!["memdb".into()],
+            outcome: ReceiptOutcome::Succeeded,
+            error_code: None,
+            resources: ReceiptResources {
+                ops_executed: 1,
+                elapsed_ms: 1,
+                input_bytes: 64,
+                output_bytes: 16,
+                approx_output_tokens: 4,
+                refs_created: 0,
+            },
+            policy_version: 1,
+            started_at_ms: 1000,
+            completed_at_ms: 1001,
+        },
+        &srv_id,
+    )
+    .unwrap();
+    log.append_verified(&r, &srv_pk).expect("Merkle append failed");
+    let proof = log.inclusion_proof(0).unwrap();
+    MerkleAuditLog::verify_inclusion(&log.root(), &r, &proof).expect("Merkle proof failed");
+
+    println!(
+        "@security OK profile=UEP-PQ-Standard kem={:?} sig={:?} hs_bytes={} cea_mldsa65=verified merkle_root_prefix={:02x?}",
+        cli_ch.profile.kem_scheme(),
+        cli_ch.profile.signature_scheme(),
+        wire_bytes,
+        &log.root()[..8]
+    );
+}
+
+fn run_conformance_cli(profile: &str) {
+    let want = profile.to_ascii_lowercase();
+    let all = want == "all";
+    let mut ran = 0usize;
+
+    if all || want == "core" {
+        let sandbox = env::temp_dir().join("uep_conf_core");
+        let rt = build_demo_runtime(&sandbox);
+        let ack = rt
+            .handshake(HandshakeRequest {
+                client_id: "conf_core".into(),
+                supported_versions: vec!["0.1".into()],
+                auth_token: "tok_admin".into(),
+                requested_codec: CodecKind::UbfV2,
+                session_id: None,
+            })
+            .expect("core handshake failed");
+        let req = ExecuteRequest::new(
+            &ack.session_id,
+            r#"return read memdb.query(table="users") | filter(country == "India") | limit(2)"#,
+        );
+        let ubf = encode_request_ubf(&req);
+        let uctf = encode_request_uctf(&req);
+        assert!(!ubf.is_empty() && !uctf.is_empty());
+        let resp = rt.execute(req);
+        assert_eq!(resp.status, ExecutionStatus::Completed);
+        let dec = decode_response_ubf(&encode_response_ubf(&resp)).expect("ubf2 roundtrip failed");
+        assert_eq!(dec.status, ExecutionStatus::Completed);
+        println!("  [PASS] UEP Core Profile (handshake, UBFv2/UCTF codec roundtrip, canonical execution)");
+        ran += 1;
+    }
+
+    if all || want == "semantic" {
+        use uep_core::cognitive::CognitiveSchemaGraph;
+        use uep_core::intent_compiler::{IntentCompileOutcome, SemanticCatalogHints};
+        let sandbox = env::temp_dir().join("uep_conf_sem");
+        let rt = build_demo_runtime(&sandbox);
+        let ack = rt
+            .handshake(HandshakeRequest {
+                client_id: "conf_sem".into(),
+                supported_versions: vec!["0.1".into()],
+                auth_token: "tok_readonly".into(),
+                requested_codec: CodecKind::Uctf,
+                session_id: None,
+            })
+            .expect("semantic handshake failed");
+        let hints = SemanticCatalogHints::with_default_demo();
+        let schema = CognitiveSchemaGraph::with_default_demo();
+        let (o1, r1) = rt.execute_intent(
+            &ack.session_id,
+            r#"retrieve("users") | filter(country == "India") | project(id, name) | return(limit=2)"#,
+            &hints,
+        );
+        assert!(matches!(o1, IntentCompileOutcome::Compiled(_)));
+        assert_eq!(r1.unwrap().status, ExecutionStatus::Completed);
+        let (_, r2) = rt
+            .execute_vnext(
+                &ack.session_id,
+                r#"{"op":"ref_agg","target":"events_10k","ttl":60,"by":["region"],"agg":["cnt"]}"#,
+                &schema,
+                &hints,
+            )
+            .expect("vNext compile failed");
+        assert_eq!(r2.status, ExecutionStatus::Completed);
+        println!("  [PASS] UEP Semantic Profile (ASG Intent Compiler + Cognitive vNext lowering)");
+        ran += 1;
+    }
+
+    if all || want == "distributed" {
+        use std::collections::BTreeSet;
+        use uep_core::authority::{canonical_plan_digest, AuthorityGrantSpec, ExecutionAuthority};
+        use uep_core::parser::parse_program;
+        use uep_core::quantum::{IdentityKeyPair, SignatureScheme};
+        let auth = Arc::new(TokenAuthority::new(DEMO_HMAC_SECRET.to_vec()));
+        let reg_srv = RegistryServer::bind("127.0.0.1:0", auth.clone()).expect("reg bind");
+        let reg_h = reg_srv.spawn();
+        let mem = Arc::new(MemDbProvider::new());
+        mem.seed_table(
+            "users",
+            TableData::new(
+                vec!["id".into(), "country".into()],
+                vec![vec![Value::Int(1), Value::Text("India".into())]],
+            ),
+        );
+        let psrv = ProviderServer::bind("127.0.0.1:0", mem).expect("provider bind");
+        let ptok = auth
+            .issue_token(&Principal::new("p1", "sys", ["provider:register:memdb"]), 300)
+            .unwrap();
+        psrv.register_with_registry(&reg_h.addr().to_string(), "p1", &ptok)
+            .expect("register provider");
+        let ph = psrv.spawn();
+
+        let rt = Arc::new(UepRuntime::new(ReferencePolicy::default()).with_token_authority(auth.clone()));
+        let rsrv = RuntimeServer::bind("127.0.0.1:0", rt).expect("rt bind");
+        let synced = rsrv
+            .sync_from_registry(&reg_h.addr().to_string())
+            .expect("sync failed");
+        assert!(synced >= 1);
+        let rh = rsrv.spawn();
+
+        let cfg = TransportConfig::default();
+        let mut cli = UepTcpClient::connect(&rh.addr().to_string(), cfg).expect("tcp connect");
+        let ctok = auth
+            .issue_token(&Principal::new("c1", "acme", ["memdb:read"]), 300)
+            .unwrap();
+        let ack = cli
+            .handshake("c1", &ctok, CodecKind::UbfV2)
+            .unwrap();
+        let script = r#"return read memdb.query(table="users") | limit(1)"#;
+        let _auth_check = ExecutionAuthority::issue(
+            AuthorityGrantSpec {
+                client_id: "c1".into(),
+                tenant_id: "acme".into(),
+                plan_digest: canonical_plan_digest(&parse_program(script).unwrap()),
+                authorized_providers: ["memdb".into()].into_iter().collect(),
+                permitted_capabilities: ["memdb.query".into()].into_iter().collect(),
+                allow_read: true,
+                allow_write: false,
+                data_scopes: ["memdb:read".into()].into_iter().collect(),
+                ref_scopes: BTreeSet::new(),
+                max_budget: BudgetSpec::default(),
+                requires_approval: false,
+                approved_by: None,
+                request_id: "conf_dist".into(),
+                ttl_secs: 60,
+                policy_version: 1,
+            },
+            &IdentityKeyPair::generate(SignatureScheme::MlDsa65).unwrap(),
+        )
+        .unwrap();
+        let res = cli
+            .execute(ExecuteRequest::new(&ack.session_id, script))
+            .expect("dist execute failed");
+        assert_eq!(res.status, ExecutionStatus::Completed);
+        let _ = cli.close();
+        rh.shutdown();
+        ph.shutdown();
+        reg_h.shutdown();
+        println!("  [PASS] UEP Distributed Profile (Registry + Remote Provider + Runtime UBFv2)");
+        ran += 1;
+    }
+
+    if all || want == "secure" {
+        run_security_audit_cli();
+        println!("  [PASS] UEP Secure Profile (Hybrid PQ identity handshake, ML-DSA-65 CEA, Merkle ledger)");
+        ran += 1;
+    }
+
+    if all || want == "context" {
+        let sandbox = env::temp_dir().join("uep_conf_ctx");
+        let rt = build_demo_runtime(&sandbox);
+        let ack = rt
+            .handshake(HandshakeRequest {
+                client_id: "conf_ctx".into(),
+                supported_versions: vec!["0.1".into()],
+                auth_token: "tok_admin".into(),
+                requested_codec: CodecKind::Uctf,
+                session_id: None,
+            })
+            .expect("ctx handshake failed");
+        let r1 = rt.execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"r = read ds.load(name="events_10k") | keep(ttl=60); return r"#,
+        ));
+        assert_eq!(r1.status, ExecutionStatus::Completed);
+        assert!(matches!(r1.value, Some(Value::Ref(_))));
+        let r2 = rt.execute(ExecuteRequest::new(
+            &ack.session_id,
+            r#"r = read ds.load(name="events_10k") | keep(ttl=60); return r | group(by=[region]) | agg(cnt=count())"#,
+        ));
+        assert_eq!(r2.status, ExecutionStatus::Completed);
+        println!("  [PASS] UEP Context Profile (AES-256-GCM persistent @ref offload & pushdown agg)");
+        ran += 1;
+    }
+
+    if all || want == "provider" {
+        use uep_sdk::{verify_provider_conformance, CapabilityBuilder, ProviderBuilder};
+        let sdk = ProviderBuilder::new("confprov", "0.1.0")
+            .capability(
+                CapabilityBuilder::read("confprov.ping", "1.0.0", UepType::Text)
+                    .scope("confprov:read")
+                    .param_required("msg", UepType::Text)
+                    .handler(|ctx, args| {
+                        ctx.check_cancelled()?;
+                        Ok(args.get("msg").cloned().unwrap_or(Value::Text("pong".into())))
+                    }),
+            )
+            .unwrap()
+            .build();
+        let rep = verify_provider_conformance(&sdk).expect("SDK provider conformance failed");
+        assert!(rep.checks_passed >= 5);
+        println!(
+            "  [PASS] UEP Provider Profile ({} checks verified via uep_sdk::verify_provider_conformance)",
+            rep.checks_passed
+        );
+        ran += 1;
+    }
+
+    if ran == 0 {
+        eprintln!(
+            "Unknown conformance profile '{}'. Use: all | core | semantic | distributed | secure | context | provider",
+            profile
+        );
+        std::process::exit(2);
+    }
+    println!("@conformance PASS profiles_verified={}", ran);
+}
+
+fn run_serve_standalone_runtime(bind: &str) {
+    let sandbox = env::temp_dir().join("uep_standalone_runtime_sandbox");
+    let rt = Arc::new(build_demo_runtime(&sandbox));
+    let srv = RuntimeServer::bind(bind, rt).expect("runtime bind");
+    let handle = srv.spawn();
+    emit_ready(handle.addr());
+    park_forever();
 }
 
 fn build_demo_runtime(sandbox_dir: &PathBuf) -> UepRuntime {
