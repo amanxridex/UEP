@@ -34,3 +34,13 @@ Probed with `max_tokens=2048`, `temperature=0.0`, plus `response_format={"type":
 - In the initial pilot run (`max_tokens=2048`), `qwen/qwen4-35b-a3b` hit `finish_reason="length"` (`reasoning_exhausted=True`, `2,111` reasoning tokens) on a multi-step join.
 - Raising the uniform per-request ceiling to `max_tokens=4096` across **all** strategies in Stage A eliminated reasoning exhaustion on `uep_adaptive` and `codemode_node` (`0` exhaustions), while `mcp_opt` still experienced `2` reasoning-budget exhaustions (`4,264` and `5,167` reasoning tokens across retries) on `qwen/qwen4-35b-a3b`.
 - `nvidia/nemotron-3-ultra-550b-a55b` experienced `3` HTTP `60s` read timeouts (`network_error`) exclusively on `mcp_trad` (`1`) and `mcp_opt` (`2`); both overall and infrastructure-adjusted rates are reported.
+
+---
+
+## 3. Stage B Calibration & Observed Infrastructure Error Rates (`2,500` Series)
+
+- **Calibration (`20` dev requests, `max_tokens=4096`):** `poolside/laguna-xs-2.1` (`10/10` OK, `0` reasoning tokens) and `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` (`10/10` OK, `0` reasoning exhaustions; `90.7%` fewer reasoning tokens on `p9a_dev_03_join` under `uep_adaptive`: `289` vs `3,115` on `direct_native`).
+- **Stage B Upstream Infrastructure Errors (`timeout=90s`):**
+  - `nvidia/nemotron-3.5-bolt-e4b`, `poolside/laguna-xs-2.1`, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`: **`0 / 500` (`0.0%`)** infra errors.
+  - `nvidia/nemotron-3-ultra-550b-a55b`: **`72 / 500` (`14.4%`)** infra errors (`14–15` per strategy).
+  - `qwen/qwen4-35b-a3b`: **`135 / 500` (`27.0%`)** infra errors (`27` per strategy, evenly distributed across all 5 strategies by balanced interleaving).

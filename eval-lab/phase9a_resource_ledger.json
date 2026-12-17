@@ -1,0 +1,42 @@
+{
+  "schema": "uep-phase9a-resource-ledger-v1",
+  "stage_a_and_probes": {
+    "model_probes": {
+      "requests": 21,
+      "known_tokens": 1345
+    },
+    "pilot_v1_harness_bug": {
+      "requests": 108,
+      "known_tokens": 69798
+    },
+    "pilot_v2_clean": {
+      "requests": 89,
+      "known_tokens": 55766
+    },
+    "subtotal_requests": 218,
+    "subtotal_known_tokens": 126909
+  },
+  "stage_b_authorised_ceiling": {
+    "max_requests": 5500,
+    "max_total_tokens": 4500000,
+    "max_tokens_per_request": 4096,
+    "timeout_seconds": 90
+  },
+  "stage_b_batches_completed": [],
+  "stage_b_calibration": {
+    "requests": 20,
+    "known_tokens": 12172
+  },
+  "stage_b_confirmatory": {
+    "series": 2500,
+    "requests": 3895,
+    "known_total_tokens": 2349909,
+    "incomplete_usage_series": 207
+  },
+  "stage_b_total_against_ceiling": {
+    "requests_used": 3915,
+    "requests_ceiling": 5500,
+    "known_tokens_used": 2362081,
+    "tokens_ceiling": 4500000
+  }
+}

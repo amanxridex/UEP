@@ -333,8 +333,11 @@ All measurements below are from controlled local runs in this repository, explic
 
 ### Phase 9A NVIDIA NIM Evaluation (`0.8.0-beta.1` Published Baseline)
 
-- **Stage A Pilot (Completed):** `60` series (`89` requests, `55,766` tokens, `max_tokens=4096`) across `nvidia/nemotron-3.5-bolt-e4b`, `qwen/qwen4-35b-a3b`, and `nvidia/nemotron-3-ultra-550b-a55b` (`uep_adaptive` `14/15 = 93.3%`, `6,521` total tokens, `1,321` reasoning tokens vs `codemode_node` local Node.js simulation `12/15 = 80.0%`, `13,869` tokens, and multi-turn `mcp_trad`/`mcp_opt` `7/15 = 46.7%` overall). See [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) and [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md).
-- **Stage B Confirmatory (`2,500` series across `100` frozen held-out tasks):** *Pending owner budget approval — results will be added here only after full confirmatory execution completes.*
+- **Stage A Pilot (Completed):** `60` series (`89` requests, `55,766` tokens, `max_tokens=4096`) across `3` NIM models (`uep_adaptive` `14/15 = 93.3%`, `6,521` tokens vs `codemode_node` `12/15 = 80.0%`, `13,869` tokens and `mcp_trad`/`mcp_opt` `7/15 = 46.7%`).
+- **Stage B Confirmatory (Completed — `2,500` Series across `5` Models × `5` Strategies × `100` Frozen Held-Out Tasks, `max_tokens=4096`, `timeout=90s`):**
+  - **`uep_adaptive` (`0.8.0-beta.1`):** **`77.8%` exact (`389/500`, 95% CI `[74.0%, 81.2%]`; `84.7%` infra-adjusted)**, **`66.4%` 1st-attempt**, **`1.26` mean interactions**, **`1,180.2` tok/success**, **`553.4` reasoning tok/success** (paired McNemar `p < 1e-23` vs all 4 baselines).
+  - **Baselines (`n=500` each):** `direct_native` `54.4%` (`59.3%` adj, `1,625.3` t/ok), `mcp_opt` `53.8%` (`58.7%` adj, `1,513.1` t/ok), `mcp_trad` `53.6%` (`58.5%` adj, `1,595.8` t/ok), `codemode_node` local Node.js simulation `38.4%` (`41.8%` adj, `3,219.6` t/ok).
+  - **Where UEP Wins vs Loses:** UEP leads in `persistent_ref` (`92%` vs `2–20%`), `failure_recovery` (`92%` vs `0%`), and `complex_aggregation` (`78%` vs `26–36%`), and enables compact `poolside/laguna-xs-2.1` (`85%`, `582.3` t/ok) to beat 550B `direct_native` (`59%`); `codemode_node` wins `multi_provider_join` (`66%` vs `18%`, where `0.8.0-beta.1` `eval-adaptive` lacks range predicates in `join_agg`) and `conditional_execution` (`64%` vs `44%`). See [PHASE9A_NVIDIA_EVALUATION.md](PHASE9A_NVIDIA_EVALUATION.md), [REASONING_EFFICIENCY_REPORT.md](REASONING_EFFICIENCY_REPORT.md), and [ECONOMIC_BENCHMARKS.md](ECONOMIC_BENCHMARKS.md).
 
 ---
 
@@ -382,7 +385,7 @@ See [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) and [PACKAGE_COMPATIBILIT
 - [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) · [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) · [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) · [PROVIDER_POSTGRESQL.md](PROVIDER_POSTGRESQL.md) · [PROVIDER_OBJECT_STORAGE.md](PROVIDER_OBJECT_STORAGE.md) · [PROVIDER_FILESYSTEM.md](PROVIDER_FILESYSTEM.md) · [PROVIDER_SUPABASE.md](PROVIDER_SUPABASE.md) · [PROVIDER_GOOGLE_DRIVE.md](PROVIDER_GOOGLE_DRIVE.md)
 
 ### Research and Performance
-- [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) · [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md) · [BENCHMARKS.md](BENCHMARKS.md) · [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) · [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) · [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) · [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md) · [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) · [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md)
+- [PHASE9A_NVIDIA_EVALUATION.md](PHASE9A_NVIDIA_EVALUATION.md) · [REASONING_EFFICIENCY_REPORT.md](REASONING_EFFICIENCY_REPORT.md) · [ECONOMIC_BENCHMARKS.md](ECONOMIC_BENCHMARKS.md) · [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) · [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md) · [BENCHMARKS.md](BENCHMARKS.md) · [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) · [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) · [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) · [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md) · [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) · [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md)
 
 ### Development
 - [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md)

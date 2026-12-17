@@ -44,3 +44,11 @@
 - **Proposed Hard Ceilings (`--max-requests` / `--max-total-tokens`):**
   - `--max-requests 5500` (allows retries + 2-turn MCP joins without silent truncation)
   - `--max-total-tokens 4500000` (`4.5M` aggregate token cap, `max_tokens=4096` per request, `timeout=90s`)
+
+---
+
+## 4. Stage B Confirmatory Execution & Methodological Notes (`2,500` Series)
+
+- **Balanced Interleaving:** Executed across `5` balanced 20-task batches (`phase9a_eval.py --batch 1..5 --workers 8`), interleaving `task -> model -> strategy` with deterministic seed `42`.
+- **Canonical GT & `p9a_join_06`..`09` Limitation:** `direct_native`, `mcp_trad`, `mcp_opt`, and `codemode_node` passed `100/100` GT; `uep_adaptive` passed `96/100` GT on unmodified `0.8.0-beta.1` because `eval-adaptive` JSON lowering (`CognitiveCompiler::parse_vnext_json`) supports equality `where` maps in `join_agg` (`status: "unpaid"`) but omits range inequalities (`amount >= 500..750`), whereas `uep-cli.exe eval` executes them in 1 wave. All four tasks were retained in the primary benchmark.
+- **Stage B Resource Totals ([`eval-lab/phase9a_resource_ledger.json`](file:///c:/Users/User/UEP/eval-lab/phase9a_resource_ledger.json)):** `20` calibration requests (`12,172` tokens) + `3,895` confirmatory requests (`2,349,909` known tokens, `207` incomplete-usage timeout series marked `None`) = **`3,915` / `5,500` requests** and **`2,362,081` / `4,500,000` known tokens**. See [`PHASE9A_NVIDIA_EVALUATION.md`](file:///c:/Users/User/UEP/PHASE9A_NVIDIA_EVALUATION.md).
