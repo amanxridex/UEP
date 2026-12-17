@@ -227,6 +227,8 @@ impl RateLimiter {
     }
 }
 
+pub const DEFAULT_MAX_AUDIT_ENTRIES: usize = 16_384;
+
 #[derive(Debug, Clone)]
 pub struct AuditEntry {
     pub seq: u64,
@@ -240,22 +242,32 @@ pub struct AuditEntry {
 }
 
 struct AuditState {
-    entries: Vec<AuditEntry>,
+    entries: VecDeque<AuditEntry>,
+    max_entries: usize,
     seq: u64,
+    total_recorded: u64,
+    evicted_entries: u64,
     last_hash: String,
 }
 
-/// Tamper-evident hash-chained audit log for security and execution events.
+/// Bounded tamper-evident hash-chained audit ring preserving continuous SHA-256 chain state.
 pub struct AuditLogger {
     state: Mutex<AuditState>,
 }
 
 impl AuditLogger {
     pub fn new() -> Self {
+        Self::with_capacity(DEFAULT_MAX_AUDIT_ENTRIES)
+    }
+
+    pub fn with_capacity(max_entries: usize) -> Self {
         Self {
             state: Mutex::new(AuditState {
-                entries: Vec::new(),
+                entries: VecDeque::with_capacity(max_entries.min(4096)),
+                max_entries: max_entries.max(64),
                 seq: 1,
+                total_recorded: 0,
+                evicted_entries: 0,
                 last_hash: "0".repeat(64),
             }),
         }
@@ -282,6 +294,7 @@ impl AuditLogger {
         if let Ok(mut st) = self.state.lock() {
             let seq = st.seq;
             st.seq = seq.saturating_add(1);
+            st.total_recorded = st.total_recorded.saturating_add(1);
             let mut hasher = Sha256::new();
             hasher.update(st.last_hash.as_bytes());
             hasher.update(format!(
@@ -294,7 +307,11 @@ impl AuditLogger {
                 hex.push_str(&format!("{:02x}", b));
             }
             st.last_hash = hex.clone();
-            st.entries.push(AuditEntry {
+            if st.entries.len() >= st.max_entries {
+                st.entries.pop_front();
+                st.evicted_entries = st.evicted_entries.saturating_add(1);
+            }
+            st.entries.push_back(AuditEntry {
                 seq,
                 timestamp_ms,
                 principal_id,
@@ -310,8 +327,20 @@ impl AuditLogger {
     pub fn snapshot(&self) -> Vec<AuditEntry> {
         self.state
             .lock()
-            .map(|g| g.entries.clone())
+            .map(|g| g.entries.iter().cloned().collect())
             .unwrap_or_default()
+    }
+
+    pub fn retained_len(&self) -> usize {
+        self.state.lock().map(|g| g.entries.len()).unwrap_or(0)
+    }
+
+    pub fn total_recorded(&self) -> u64 {
+        self.state.lock().map(|g| g.total_recorded).unwrap_or(0)
+    }
+
+    pub fn evicted_entries(&self) -> u64 {
+        self.state.lock().map(|g| g.evicted_entries).unwrap_or(0)
     }
 }
 

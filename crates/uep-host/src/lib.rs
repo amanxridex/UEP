@@ -6,6 +6,7 @@
 //! JSON-RPC, or external agent orchestration frameworks.
 
 pub mod config;
+pub mod grammar;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Write};

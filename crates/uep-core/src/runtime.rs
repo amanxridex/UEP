@@ -130,6 +130,18 @@ struct AsyncExecutionState {
 
 type CompiledPlanEntry = Arc<(Program, ExecutionPlan)>;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeMemoryStats {
+    pub active_refs: usize,
+    pub plan_cache_entries: usize,
+    pub idempotency_entries: usize,
+    pub async_job_entries: usize,
+    pub active_sessions: usize,
+    pub audit_retained: usize,
+    pub audit_total_recorded: u64,
+    pub audit_evicted: u64,
+}
+
 /// Core UEP Runtime coordinating auth, discovery, compilation, parallel execution, and refs.
 pub struct UepRuntime {
     registry: Arc<RwLock<CapabilityRegistry>>,
@@ -287,6 +299,9 @@ impl UepRuntime {
             _codec: req.requested_codec,
         };
         if let Ok(mut guard) = self.sessions.write() {
+            if guard.len() >= 4_096 {
+                guard.clear();
+            }
             guard.insert(session_id.clone(), session);
         }
         self.audit.record(&principal_id, &tenant, "handshake", &session_id, "ok");
@@ -380,11 +395,29 @@ impl UepRuntime {
                 UepError::new(ErrorCode::Unauthenticated, "Unknown session")
             })?
         };
+        if let Ok(mut idem) = self.idempotency_cache.write() {
+            let prefix = format!("{}:", session_id);
+            idem.retain(|k, _| !k.starts_with(&prefix));
+        }
         Ok(self.refs.drop_session_refs(&session.principal.id, session_id))
     }
 
     pub fn refs_active_count(&self) -> usize {
         self.refs.active_count()
+    }
+
+    /// Snapshot of runtime cache/buffer retention counts for endurance leak auditing.
+    pub fn memory_stats(&self) -> RuntimeMemoryStats {
+        RuntimeMemoryStats {
+            active_refs: self.refs.active_count(),
+            plan_cache_entries: self.plan_cache.read().map(|g| g.len()).unwrap_or(0),
+            idempotency_entries: self.idempotency_cache.read().map(|g| g.len()).unwrap_or(0),
+            async_job_entries: self.async_jobs.read().map(|g| g.len()).unwrap_or(0),
+            active_sessions: self.sessions.read().map(|g| g.len()).unwrap_or(0),
+            audit_retained: self.audit.retained_len(),
+            audit_total_recorded: self.audit.total_recorded(),
+            audit_evicted: self.audit.evicted_entries(),
+        }
     }
 
     /// Registers a session established via an out-of-band UEP Quantum Handshake
@@ -403,6 +436,9 @@ impl UepRuntime {
             .map(|r| r.scoped_digest(&principal))
             .unwrap_or_default();
         if let Ok(mut guard) = self.sessions.write() {
+            if guard.len() >= 4_096 {
+                guard.clear();
+            }
             guard.insert(
                 session_id.clone(),
                 Session {
@@ -680,6 +716,17 @@ impl UepRuntime {
             let controller = Arc::new(BudgetController::new(budget_limit));
             let resp_slot = Arc::new(RwLock::new(None));
             if let Ok(mut jobs) = self.async_jobs.write() {
+                if jobs.len() >= 2_048 {
+                    jobs.retain(|_, st| {
+                        st.response
+                            .read()
+                            .map(|r| r.is_none())
+                            .unwrap_or(false)
+                    });
+                    if jobs.len() >= 2_048 {
+                        jobs.clear();
+                    }
+                }
                 jobs.insert(
                     exec_id.clone(),
                     AsyncExecutionState {
@@ -761,6 +808,9 @@ impl UepRuntime {
             if let Some(ref key) = req.idempotency_key {
                 let cache_key = format!("{}:{}", session.id, key);
                 if let Ok(mut guard) = self.idempotency_cache.write() {
+                    if guard.len() >= 4_096 {
+                        guard.clear();
+                    }
                     guard.insert(cache_key, resp.clone());
                 }
             }

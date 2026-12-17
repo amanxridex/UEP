@@ -1,0 +1,113 @@
+{
+  "duration_requested_s": 180,
+  "clients": 16,
+  "exit_code": 0,
+  "samples": [
+    {
+      "rss_mb": 1.58,
+      "peak_rss_mb": 1.58,
+      "private_mb": 0.41,
+      "cpu_s": 0.0,
+      "t_s": 0.0
+    },
+    {
+      "rss_mb": 504.39,
+      "peak_rss_mb": 504.72,
+      "private_mb": 515.48,
+      "cpu_s": 72.88,
+      "t_s": 15.4
+    },
+    {
+      "rss_mb": 505.85,
+      "peak_rss_mb": 506.22,
+      "private_mb": 516.86,
+      "cpu_s": 139.05,
+      "t_s": 30.6
+    },
+    {
+      "rss_mb": 506.17,
+      "peak_rss_mb": 506.56,
+      "private_mb": 515.91,
+      "cpu_s": 205.67,
+      "t_s": 45.6
+    },
+    {
+      "rss_mb": 506.8,
+      "peak_rss_mb": 507.7,
+      "private_mb": 516.22,
+      "cpu_s": 271.12,
+      "t_s": 60.6
+    },
+    {
+      "rss_mb": 506.85,
+      "peak_rss_mb": 507.7,
+      "private_mb": 517.52,
+      "cpu_s": 325.23,
+      "t_s": 75.6
+    },
+    {
+      "rss_mb": 507.36,
+      "peak_rss_mb": 507.9,
+      "private_mb": 517.52,
+      "cpu_s": 388.39,
+      "t_s": 90.6
+    },
+    {
+      "rss_mb": 509.25,
+      "peak_rss_mb": 509.62,
+      "private_mb": 519.13,
+      "cpu_s": 457.53,
+      "t_s": 105.6
+    },
+    {
+      "rss_mb": 509.33,
+      "peak_rss_mb": 509.83,
+      "private_mb": 519.13,
+      "cpu_s": 520.11,
+      "t_s": 120.6
+    },
+    {
+      "rss_mb": 637.25,
+      "peak_rss_mb": 763.49,
+      "private_mb": 657.21,
+      "cpu_s": 590.44,
+      "t_s": 135.6
+    },
+    {
+      "rss_mb": 545.63,
+      "peak_rss_mb": 763.49,
+      "private_mb": 572.16,
+      "cpu_s": 651.75,
+      "t_s": 150.7
+    },
+    {
+      "rss_mb": 545.52,
+      "peak_rss_mb": 763.49,
+      "private_mb": 585.2,
+      "cpu_s": 712.81,
+      "t_s": 165.7
+    },
+    {
+      "rss_mb": 161.14,
+      "peak_rss_mb": 763.49,
+      "private_mb": 169.33,
+      "cpu_s": 773.58,
+      "t_s": 180.7
+    }
+  ],
+  "rss_start_mb": 1.58,
+  "rss_peak_mb": 763.49,
+  "rss_final_mb": 161.14,
+  "private_start_mb": 0.41,
+  "private_final_mb": 169.33,
+  "total_cpu_s": 773.58,
+  "cli_lines": [
+    "=== UEP Phase 7C Endurance & Reliability Soak (180s x 16 concurrent PQ-mTLS+PqIdentityBind clients) ===",
+    "  [SOAK_WINDOW t=  30s] ok=21773 err=0 active_refs=128 audit_ret=16384/21805 plan_cache=5 rt_restarts=0 prov_cycles=0",
+    "  [SOAK_WINDOW t=  60s] ok=40028 err=0 active_refs=128 audit_ret=16384/40086 plan_cache=5 rt_restarts=0 prov_cycles=1",
+    "  [SOAK_WINDOW t=  91s] ok=56106 err=0 active_refs=0 audit_ret=0/0 plan_cache=0 rt_restarts=1 prov_cycles=1",
+    "  [SOAK_WINDOW t= 121s] ok=74517 err=0 active_refs=0 audit_ret=0/0 plan_cache=0 rt_restarts=1 prov_cycles=2",
+    "  [SOAK_WINDOW t= 152s] ok=92202 err=0 active_refs=128 audit_ret=12300/12300 plan_cache=5 rt_restarts=1 prov_cycles=3",
+    "@endurance PASS dur=180.76s clients=16 ok=106803 err=0 budget_stops=98 rps=590.9 p50=0.526ms p95=150.165ms p99=264.421ms max=752.175ms reconnects=32 rt_restarts=1 prov_cycles=3 max_recovery_ms=127 active_refs_after_gc=0 audit_ret=16384/26917 audit_evicted=10533 plan_cache=5 idem=0 sessions=0"
+  ]
+}

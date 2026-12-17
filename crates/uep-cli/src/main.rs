@@ -888,13 +888,19 @@ fn run_phase7c_endurance_soak(duration_secs: u64, num_clients: usize) {
                 last_runtime_chaos = Instant::now();
             }
             if last_log.elapsed() >= Duration::from_secs(30) {
-                let active_refs = act_rt.lock().map(|r| r.refs_active_count()).unwrap_or(0);
+                let m = act_rt
+                    .lock()
+                    .ok()
+                    .map(|r| r.memory_stats());
                 println!(
-                    "  [SOAK_WINDOW t={:>4}s] ok={} err={} active_refs={} rt_restarts={} prov_cycles={}",
+                    "  [SOAK_WINDOW t={:>4}s] ok={} err={} active_refs={} audit_ret={}/{} plan_cache={} rt_restarts={} prov_cycles={}",
                     total_start.elapsed().as_secs(),
                     ok_ref.load(Ordering::Relaxed),
                     err_ref.load(Ordering::Relaxed),
-                    active_refs,
+                    m.as_ref().map(|x| x.active_refs).unwrap_or(0),
+                    m.as_ref().map(|x| x.audit_retained).unwrap_or(0),
+                    m.as_ref().map(|x| x.audit_total_recorded).unwrap_or(0),
+                    m.as_ref().map(|x| x.plan_cache_entries).unwrap_or(0),
                     rc_cnt.load(Ordering::Relaxed),
                     pr_cnt.load(Ordering::Relaxed),
                 );
@@ -1114,13 +1120,14 @@ fn run_phase7c_endurance_soak(duration_secs: u64, num_clients: usize) {
 
     let sec = total_start.elapsed().as_secs_f64();
     let (_, p50, p95, p99) = percentiles_f64(&mut all_lats);
-    let remaining_refs = active_rt
+    let mstats = active_rt
         .lock()
-        .map(|r| r.refs_active_count())
-        .unwrap_or(0);
+        .ok()
+        .map(|r| r.memory_stats());
+    let remaining_refs = mstats.as_ref().map(|m| m.active_refs).unwrap_or(0);
 
     println!(
-        "@endurance PASS dur={:.2}s clients={} ok={} err={} budget_stops={} rps={:.1} p50={:.3}ms p95={:.3}ms p99={:.3}ms max={:.3}ms reconnects={} rt_restarts={} prov_cycles={} max_recovery_ms={} active_refs_after_gc={}",
+        "@endurance PASS dur={:.2}s clients={} ok={} err={} budget_stops={} rps={:.1} p50={:.3}ms p95={:.3}ms p99={:.3}ms max={:.3}ms reconnects={} rt_restarts={} prov_cycles={} max_recovery_ms={} active_refs_after_gc={} audit_ret={}/{} audit_evicted={} plan_cache={} idem={} sessions={}",
         sec,
         num_clients,
         ok_tot,
@@ -1135,7 +1142,13 @@ fn run_phase7c_endurance_soak(duration_secs: u64, num_clients: usize) {
         restart_count.load(Ordering::Relaxed),
         provider_restarts.load(Ordering::Relaxed),
         max_recovery_ms.load(Ordering::Relaxed),
-        remaining_refs
+        remaining_refs,
+        mstats.as_ref().map(|m| m.audit_retained).unwrap_or(0),
+        mstats.as_ref().map(|m| m.audit_total_recorded).unwrap_or(0),
+        mstats.as_ref().map(|m| m.audit_evicted).unwrap_or(0),
+        mstats.as_ref().map(|m| m.plan_cache_entries).unwrap_or(0),
+        mstats.as_ref().map(|m| m.idempotency_entries).unwrap_or(0),
+        mstats.as_ref().map(|m| m.active_sessions).unwrap_or(0),
     );
 
     if let Ok(mut g) = srv_handle.lock() {
