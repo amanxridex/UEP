@@ -9,7 +9,7 @@
 
 - [x] Zero external npm dependencies on MCP, Cloudflare Code Mode, OpenAPI, JSON-RPC, or proprietary AI frameworks.
 - [x] Explicit `"files"` allowlists inside all 6 `packages/*/package.json` manifests excluding `.git`, `.env`, `crates/`, `formal/`, `eval-lab/`, and `TECHNICAL_DISCLOSURES.md`.
-- [x] Zero lifecycle `postinstall` scripts; zero unverified remote binary downloads (`@uep/runtime` checks bundled `CHECKSUMS.sha256` before spawn).
+- [x] Zero lifecycle `postinstall` scripts; zero unverified remote binary downloads (`@ueprotocol/runtime` checks bundled `CHECKSUMS.sha256` before spawn).
 - [x] Dual ESM (`.mjs`), CommonJS (`.cjs`), and TypeScript declarations (`.d.ts`) built & tested across all 6 workspace suites (`npm test --workspaces`).
 - [x] Tarball member audit + clean outside-workspace `npm install --offline` / execution / uninstall passed (`node tools/validate_npm_packages.mjs`).
 - [x] Workspace & full Git history secret/hygiene scan passed (`python tools/audit_hygiene.py`).
@@ -26,9 +26,9 @@
 3. **Approve Publication Manifest & Clear `private: true` Guard:**
    - Review `NPM_PUBLICATION_MANIFEST.json` (`6` packages, exact byte sizes, SHA-256 digests, and `win32-x64` binary notice).
    - Set `"private": false` (or remove `"private"`) on approved packages only after sign-off, rebuild (`node tools/build_npm_packages.mjs`), inspect `npm pack --dry-run` + `npm publish --dry-run --access public --tag beta`, then publish in topological dependency order:
-     1) `@uep/sdk`, `@uep/provider`, `@uep/runtime`
-     2) `@uep/host`, `@uep/cli`
-     3) `@uep/conformance`
+     1) `@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/runtime`
+     2) `@ueprotocol/host`, `@ueprotocol/cli`
+     3) `@ueprotocol/conformance`
 4. **Post-Publish Live Registry Verification (Step 17):**
    - Run `npm view <pkg>@0.8.0-beta.1` and clean-dir `npm install <pkg>@0.8.0-beta.1`, then record the live `https://www.npmjs.com/package/...` URLs.
 5. **Trusted Publishing / Provenance Note:**

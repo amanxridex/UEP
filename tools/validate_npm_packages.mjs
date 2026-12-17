@@ -131,7 +131,19 @@ function main() {
           : ['any Node >= 20 OS (pure ESM/CJS)'],
         public_tag_when_approved: 'beta',
       });
-      console.log(`[npm-pack] ${pj.name}@${pj.version}: ${fileList.length} files, ${tgzBytes.length}B tgz, sha256=${tgzSha.slice(0, 12)}...`);
+      // Run npm publish --dry-run inside an isolated temp copy (preserving private:true in repo until owner approval!)
+      const pubDryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uep_pub_dry_'));
+      try {
+        cp.spawnSync('tar', ['-xzf', tgzPath, '-C', pubDryDir], { encoding: 'utf8' });
+        const unpk = path.join(pubDryDir, 'package');
+        const upj = JSON.parse(fs.readFileSync(path.join(unpk, 'package.json'), 'utf8'));
+        delete upj.private;
+        fs.writeFileSync(path.join(unpk, 'package.json'), JSON.stringify(upj, null, 2) + '\n', 'utf8');
+        run('npm', ['publish', '--dry-run', '--access', 'public', '--tag', 'beta'], unpk);
+      } finally {
+        fs.rmSync(pubDryDir, { recursive: true, force: true });
+      }
+      console.log(`[npm-pack] ${pj.name}@${pj.version}: ${fileList.length} files, ${tgzBytes.length}B tgz, sha256=${tgzSha.slice(0, 12)}... (publish --dry-run OK)`);
     }
 
     // Install all 6 tarballs into a completely clean outside-workspace directory!
@@ -148,11 +160,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { UepSdkClient, encodeValue, decodeValue } from '@uep/sdk';
-import { defineProvider, UepTable, verifyTsProviderConformance } from '@uep/provider';
-import { resolveRuntimeBinary } from '@uep/runtime';
-import { AdaptiveHost, RepresentationSelector, IncrementalJsonGrammar } from '@uep/host';
-import { runNpmConformance } from '@uep/conformance';
+import { UepSdkClient, encodeValue, decodeValue } from '@ueprotocol/sdk';
+import { defineProvider, UepTable, verifyTsProviderConformance } from '@ueprotocol/provider';
+import { resolveRuntimeBinary } from '@ueprotocol/runtime';
+import { AdaptiveHost, RepresentationSelector, IncrementalJsonGrammar } from '@ueprotocol/host';
+import { runNpmConformance } from '@ueprotocol/conformance';
 
 const bin = resolveRuntimeBinary();
 assert.equal(bin.sha256.length, 64);
@@ -205,11 +217,11 @@ console.log('@clean_consumer PASS');
 
     const cjsConsumer = `
 const assert = require('node:assert/strict');
-const { UepClient, encodeEnvelope } = require('@uep/sdk');
-const { defineProvider, verifyTsProviderConformance } = require('@uep/provider');
-const { resolveRuntimeBinary } = require('@uep/runtime');
-const { AdaptiveHost } = require('@uep/host');
-const { runNpmConformance } = require('@uep/conformance');
+const { UepClient, encodeEnvelope } = require('@ueprotocol/sdk');
+const { defineProvider, verifyTsProviderConformance } = require('@ueprotocol/provider');
+const { resolveRuntimeBinary } = require('@ueprotocol/runtime');
+const { AdaptiveHost } = require('@ueprotocol/host');
+const { runNpmConformance } = require('@ueprotocol/conformance');
 assert.equal(typeof UepClient, 'function');
 assert.equal(typeof encodeEnvelope, 'function');
 assert.equal(typeof defineProvider, 'function');
@@ -222,20 +234,24 @@ console.log('@clean_consumer_cjs PASS');
     console.log(run(process.execPath, ['verify.cjs'], cleanAppDir).trim());
 
     // Verify clean uninstallation
-    run('npm', ['uninstall', '@uep/conformance', '@uep/cli', '@uep/host', '@uep/sdk', '@uep/provider', '@uep/runtime'], cleanAppDir);
-    assert(!fs.existsSync(path.join(cleanAppDir, 'node_modules', '@uep', 'sdk')), 'Uninstall failed');
+    run('npm', ['uninstall', '@ueprotocol/conformance', '@ueprotocol/cli', '@ueprotocol/host', '@ueprotocol/sdk', '@ueprotocol/provider', '@ueprotocol/runtime'], cleanAppDir);
+    assert(!fs.existsSync(path.join(cleanAppDir, 'node_modules', '@ueprotocol', 'sdk')), 'Uninstall failed');
     console.log('@clean_uninstall PASS');
 
     const manifestOut = {
       schema: 'uep-npm-publication-manifest-v1',
       status: 'READY_FOR_OWNER_APPROVAL_NOT_PUBLISHED',
-      npm_account_status: 'ENEEDAUTH_INTERACTIVE_LOGIN_REQUIRED',
-      recommended_scope: '@uep (verified unregistered E404 on npmjs.org) or owner personal scope',
+      npm_whoami_observed: 'amanx9',
+      requested_npm_username: 'ueprotocol',
+      requested_scope: '@ueprotocol',
+      scope_registry_check: 'E404 Not Found on registry.npmjs.org (must create/claim org @ueprotocol or login as ueprotocol)',
       public_tag: 'beta',
       packages: manifestPackages,
     };
-    fs.writeFileSync(path.join(ROOT, 'NPM_PUBLICATION_MANIFEST.json'), JSON.stringify(manifestOut, null, 2) + '\n', 'utf8');
-    console.log('WROTE NPM_PUBLICATION_MANIFEST.json');
+    const mJson = JSON.stringify(manifestOut, null, 2) + '\n';
+    fs.writeFileSync(path.join(ROOT, 'NPM_PUBLICATION_MANIFEST.json'), mJson, 'utf8');
+    fs.writeFileSync(path.join(ROOT, 'PUBLIC_PACKAGE_MANIFEST.json'), mJson, 'utf8');
+    console.log('WROTE NPM_PUBLICATION_MANIFEST.json & PUBLIC_PACKAGE_MANIFEST.json');
   } finally {
     fs.rmSync(stageDir, { recursive: true, force: true });
     fs.rmSync(cleanAppDir, { recursive: true, force: true });

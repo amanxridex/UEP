@@ -1,5 +1,5 @@
 {
-  "name": "@uep/provider",
+  "name": "@ueprotocol/provider",
   "version": "0.8.0-beta.1",
   "private": true,
   "description": "Official TypeScript/Node.js Provider SDK for registering and serving native UEP capabilities over UEP v0.2 wire & TLS",

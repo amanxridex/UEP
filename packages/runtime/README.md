@@ -1,4 +1,4 @@
-# `@uep/runtime` (`0.8.0-beta.1` — Experimental Developer Preview)
+# `@ueprotocol/runtime` (`0.8.0-beta.1` — Experimental Developer Preview)
 
 Native Rust runtime distribution & integrity verifier for the **Universal Execution Protocol (UEP)**. UEP's execution engine, Quantum Guard (`X25519MLKEM768` + `ML-DSA-65`), encrypted `@ref` storage, and compiler remain strictly implemented in compiled Rust—not rewritten in JavaScript.
 
@@ -16,7 +16,7 @@ Native Rust runtime distribution & integrity verifier for the **Universal Execut
 ## Usage
 
 ```ts
-import { resolveRuntimeBinary, runRuntimeCommand } from '@uep/runtime';
+import { resolveRuntimeBinary, runRuntimeCommand } from '@ueprotocol/runtime';
 
 const info = resolveRuntimeBinary();
 console.log(info.path, info.sha256);

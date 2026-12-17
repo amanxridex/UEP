@@ -10,7 +10,7 @@
 
 Probed locally on `Node.js v24.18.0` / `npm 12.0.1` (`registry = https://registry.npmjs.org/`):
 - **`npm whoami`:** `ENEEDAUTH` (owner has created an npm account, but this machine is not yet logged in; never pass credentials or OTPs in chat — run `npm login` interactively).
-- **`@uep/sdk`, `@uep/provider`, `@uep/cli`:** `404 Not Found` (the `@uep` organization scope is currently unregistered on `registry.npmjs.org`).
+- **`@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/cli`:** `404 Not Found` (the `@uep` organization scope is currently unregistered on `registry.npmjs.org`).
 - **Scope Tooling:** If the owner creates/claims the `@uep` npm organization or prefers their personal username scope (`@<username>`), run `python tools/configure_npm_scope.py @<approved-scope>` prior to building and publishing so every package and dependency updates atomically without impersonation.
 
 ---
@@ -21,12 +21,12 @@ Zero third-party npm runtime dependencies in all 6 packages (no MCP, OpenAPI, JS
 
 | Package (`0.8.0-beta.1`) | Archive Files | Tarball Size | Unpacked Size | SHA-256 Digest | Internal Deps |
 | --- | ---: | ---: | ---: | --- | --- |
-| `@uep/sdk` | `9` | `15,816 B` | `69,622 B` | `8de28fa12aa12bf1d1181c0ef6bf516e573ad0b8f989af8855ce83fb776987f0` | `[]` |
-| `@uep/provider` | `9` | `13,441 B` | `57,163 B` | `86bca5e094ffb41e05b3f17cd56a5ae21570efc96231bed5324b2aa6d7982ef7` | `[]` |
-| `@uep/runtime` | `9` | `4,632,853 B` | `13,234,956 B` | `f1e9e462bf039a40c7fec9e498ec6daf039c084167c3ff0f2d5c861b48a30a5d` | `[]` |
-| `@uep/host` | `7` | `2,955 B` | `13,028 B` | `16032cc81e257bcc361d397110737684ff95d083a1e9c6feaf0bc8107eb93482` | `@uep/runtime`, `@uep/sdk` |
-| `@uep/cli` | `9` | `1,903 B` | `4,957 B` | `100a434c5a8544e387120e7337bad444870d802bf3a336057593292aa13a2841` | `@uep/runtime` |
-| `@uep/conformance` | `8` | `3,584 B` | `12,717 B` | `e8c010d7addc486f188ee5ea9bddcd1c9c566eecb28b709c89880fea9b96c99a` | `@uep/host`, `@uep/provider`, `@uep/sdk` |
+| `@ueprotocol/sdk` | `9` | `16,102 B` | `70,831 B` | `4f68164054417651883c074d5a4aec9fb6fa518e830a58c4f0873dc0e663840f` | `[]` |
+| `@ueprotocol/provider` | `9` | `13,476 B` | `57,306 B` | `4271ae89b5e0fb67022409260df0e91478ce6ddfff52c9b92fc2a7e2d7c62880` | `[]` |
+| `@ueprotocol/runtime` | `9` | `4,631,268 B` | `13,225,139 B` | `a3d67cbc6803bb1ef3af73d4cd4489c9dd313c8ba41882e69f46675c1b1d7f3c` | `[]` |
+| `@ueprotocol/host` | `7` | `2,991 B` | `13,387 B` | `be7b37f493dfe721fef22d6dc7b4affe78383c807000e04a023ee6eda23b10c1` | `@ueprotocol/runtime`, `@ueprotocol/sdk` |
+| `@ueprotocol/cli` | `9` | `1,930 B` | `5,219 B` | `cef59f858371b88ea57ef662a972714c393454d2891cd597f38fa8ba50df3d11` | `@ueprotocol/runtime` |
+| `@ueprotocol/conformance` | `8` | `3,648 B` | `13,123 B` | `9d31b96c58f0967ba51643531429d1187b7adb56456434b1187761e377b6dcdc` | `@ueprotocol/host`, `@ueprotocol/provider`, `@ueprotocol/sdk` |
 
 Machine-readable manifest: [`NPM_PUBLICATION_MANIFEST.json`](file:///c:/Users/User/UEP/NPM_PUBLICATION_MANIFEST.json).
 
@@ -35,4 +35,4 @@ Machine-readable manifest: [`NPM_PUBLICATION_MANIFEST.json`](file:///c:/Users/Us
 ## 3. Clean-Environment Verification (`node tools/validate_npm_packages.mjs`)
 
 1. Inspected every packed `.tgz` archive member directly (`tarfile`) verifying strict allowlist compliance (`dist/`, `LICENSE`, `README.md`, `CHANGELOG.md`, `package.json`, `vectors.json`, `bin/win32-x64/{uep-cli.exe, CHECKSUMS.sha256}`) with **zero** `.git`, `.env`, keys, `crates/`, `eval-lab/`, `TECHNICAL_DISCLOSURES.md`, or secret matches.
-2. Installed all 6 tarballs into a fresh isolated temp folder outside the workspace (`npm install --offline`), verified ESM (`@clean_consumer PASS`), CJS (`@clean_consumer_cjs PASS`), CLI `uep init` + `uep execute`, `@uep/host` adaptive `Direct` + `Graph` joins, `@uep/provider` `bindAndStart('127.0.0.1', 0)` / `stop()`, `@uep/conformance`, and clean `npm uninstall` (`@clean_uninstall PASS`).
+2. Installed all 6 tarballs into a fresh isolated temp folder outside the workspace (`npm install --offline`), verified ESM (`@clean_consumer PASS`), CJS (`@clean_consumer_cjs PASS`), CLI `uep init` + `uep execute`, `@ueprotocol/host` adaptive `Direct` + `Graph` joins, `@ueprotocol/provider` `bindAndStart('127.0.0.1', 0)` / `stop()`, `@ueprotocol/conformance`, and clean `npm uninstall` (`@clean_uninstall PASS`).

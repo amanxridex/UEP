@@ -1,6 +1,6 @@
-# `@uep/sdk` (`0.8.0-beta.1` — Experimental Developer Preview)
+# `@ueprotocol/sdk` (`0.8.0-beta.1` — Experimental Developer Preview)
 
-> **Experimental Preview Notice:** `@uep/sdk` is an experimental developer preview. It is **not** production-certified, and an independent third-party cryptographic audit is still pending. See **Security Limitations** below before connecting to sensitive environments.
+> **Experimental Preview Notice:** `@ueprotocol/sdk` is an experimental developer preview. It is **not** production-certified, and an independent third-party cryptographic audit is still pending. See **Security Limitations** below before connecting to sensitive environments.
 
 Official zero-dependency Node.js / TypeScript client for the **Universal Execution Protocol (UEP)** over native `UEP\x02` (`v0.2`) framing and `UBFv2` columnar binary encoding—completely independent of MCP, OpenAPI, JSON-RPC, or third-party agent frameworks.
 
@@ -9,7 +9,7 @@ Official zero-dependency Node.js / TypeScript client for the **Universal Executi
 ## Installation
 
 ```bash
-npm install @uep/sdk@0.8.0-beta.1
+npm install @ueprotocol/sdk@0.8.0-beta.1
 ```
 
 Requires **Node.js `>= 20.0.0`**. Supports ESM (`import`), CommonJS (`require`), and full TypeScript declarations (`index.d.ts`).
@@ -19,7 +19,7 @@ Requires **Node.js `>= 20.0.0`**. Supports ESM (`import`), CommonJS (`require`),
 ## Quick Start
 
 ```ts
-import { UepSdkClient } from '@uep/sdk';
+import { UepSdkClient } from '@ueprotocol/sdk';
 
 const client = new UepSdkClient({
   securityMode: 'dev_loopback', // Use 'tls' for encrypted non-loopback connections
@@ -56,4 +56,4 @@ client.close();
 ## Security Limitations
 
 - Plaintext TCP is restricted strictly to `127.0.0.1` / `localhost` (`securityMode: 'dev_loopback'`) and rejected for remote hosts.
-- Pure Node.js TLS (`securityMode: 'tls'`) provides TLS 1.3 transport confidentiality, **not** native Rust `ML-DSA-65` RFC 8446 exporter identity binding (`PqIdentityBind` `0x23`/`0x24`). For full Quantum Guard enforcement (`X25519MLKEM768` + `ML-DSA-65`), connect through the native runtime bridge in `@uep/runtime`.
+- Pure Node.js TLS (`securityMode: 'tls'`) provides TLS 1.3 transport confidentiality, **not** native Rust `ML-DSA-65` RFC 8446 exporter identity binding (`PqIdentityBind` `0x23`/`0x24`). For full Quantum Guard enforcement (`X25519MLKEM768` + `ML-DSA-65`), connect through the native runtime bridge in `@ueprotocol/runtime`.

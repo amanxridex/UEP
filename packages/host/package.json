@@ -1,5 +1,5 @@
 {
-  "name": "@uep/host",
+  "name": "@ueprotocol/host",
   "version": "0.8.0-beta.1",
   "private": true,
   "description": "UEP Adaptive AI Host for deterministic representation selection, contract budgeting, approval gates, and grammar validation",
@@ -16,8 +16,8 @@
     }
   },
   "dependencies": {
-    "@uep/runtime": "0.8.0-beta.1",
-    "@uep/sdk": "0.8.0-beta.1"
+    "@ueprotocol/runtime": "0.8.0-beta.1",
+    "@ueprotocol/sdk": "0.8.0-beta.1"
   },
   "files": [
     "dist/",

@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { runRuntimeCommand } from '@uep/runtime';
+import { runRuntimeCommand } from '@ueprotocol/runtime';
 
 export function mapCliArgs(argv: string[]): string[] {
   if (argv.length === 0 || argv[0] === '--help' || argv[0] === '-h') {
@@ -25,7 +25,7 @@ export function mapCliArgs(argv: string[]): string[] {
 
 export function runUepCli(argv: string[]): number {
   if (argv[0] === '--version' || argv[0] === '-v') {
-    process.stdout.write('@uep/cli 0.8.0-beta.1 (UEP protocol 0.1 / wire 0.2)\n');
+    process.stdout.write('@ueprotocol/cli 0.8.0-beta.1 (UEP protocol 0.1 / wire 0.2)\n');
     return 0;
   }
   const mapped = mapCliArgs(argv);

@@ -1,5 +1,5 @@
 {
-  "name": "@uep/conformance",
+  "name": "@ueprotocol/conformance",
   "version": "0.8.0-beta.1",
   "private": true,
   "description": "Cross-language conformance suite verifying UEP v0.2 wire framing, provider contracts, and adaptive host profiles",
@@ -16,9 +16,9 @@
     }
   },
   "dependencies": {
-    "@uep/host": "0.8.0-beta.1",
-    "@uep/provider": "0.8.0-beta.1",
-    "@uep/sdk": "0.8.0-beta.1"
+    "@ueprotocol/host": "0.8.0-beta.1",
+    "@ueprotocol/provider": "0.8.0-beta.1",
+    "@ueprotocol/sdk": "0.8.0-beta.1"
   },
   "files": [
     "dist/",

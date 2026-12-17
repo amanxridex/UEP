@@ -3,4 +3,4 @@ const { mapCliArgs, runUepCli } = require('../dist/index.cjs');
 
 assert.deepEqual(mapCliArgs([]), ['help']);
 assert.equal(runUepCli(['conformance', '--profile', 'core']), 0);
-console.log('@uep/cli smoke.cjs PASS');
+console.log('@ueprotocol/cli smoke.cjs PASS');

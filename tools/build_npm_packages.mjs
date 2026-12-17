@@ -120,7 +120,7 @@ function main() {
         buildTsFile(full, distDir, base);
       }
     }
-    console.log(`[npm-build] Built @uep/${name} -> ${path.relative(ROOT, distDir)}`);
+    console.log(`[npm-build] Built @ueprotocol/${name} -> ${path.relative(ROOT, distDir)}`);
   }
   console.log(`[npm-build] Runtime binary SHA-256 (win32-x64): ${binHash}`);
 }

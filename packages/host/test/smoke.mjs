@@ -13,4 +13,4 @@ const host = new AdaptiveHost({ readonly: true });
 const out = host.executeAdaptive({ op: 'memdb.query', table: 'users', where: { country: 'India' }, limit: 1 });
 assert.equal(out.status, 0);
 assert.match(out.output, /Asha/);
-console.log('@uep/host smoke.mjs PASS');
+console.log('@ueprotocol/host smoke.mjs PASS');

@@ -1,4 +1,4 @@
-import { runRuntimeCommand } from '@uep/runtime';
+import { runRuntimeCommand } from '@ueprotocol/runtime';
 
 export interface SelectionSignals {
   relevantCapCount: number;

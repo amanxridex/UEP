@@ -11,4 +11,9 @@ await assert.rejects(
   () => cli.connect('example.com', 9443),
   (e) => e instanceof UepProtocolError && e.code === 'UEP-E303',
 );
-console.log('@uep/sdk smoke.mjs PASS');
+const pqCli = new UepSdkClient({ securityProfile: 'UEP-PQ-Standard' });
+await assert.rejects(
+  () => pqCli.connect('127.0.0.1', 9443),
+  (e) => e instanceof UepProtocolError && e.code === 'UEP-E303',
+);
+console.log('@ueprotocol/sdk smoke.mjs PASS');

@@ -9,9 +9,9 @@ import {
   writeVaruint,
   UepSdkClient,
   UepProtocolError,
-} from '@uep/sdk';
-import { defineProvider, UepTable, verifyTsProviderConformance } from '@uep/provider';
-import { RepresentationSelector, IncrementalJsonGrammar } from '@uep/host';
+} from '@ueprotocol/sdk';
+import { defineProvider, UepTable, verifyTsProviderConformance } from '@ueprotocol/provider';
+import { RepresentationSelector, IncrementalJsonGrammar } from '@ueprotocol/host';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(MODULE_DIR, '..');

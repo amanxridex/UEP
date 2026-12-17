@@ -1,0 +1,182 @@
+{
+  "schema": "uep-npm-publication-manifest-v1",
+  "status": "READY_FOR_OWNER_APPROVAL_NOT_PUBLISHED",
+  "npm_whoami_observed": "amanx9",
+  "requested_npm_username": "ueprotocol",
+  "requested_scope": "@ueprotocol",
+  "scope_registry_check": "E404 Not Found on registry.npmjs.org (must create/claim org @ueprotocol or login as ueprotocol)",
+  "public_tag": "beta",
+  "packages": [
+    {
+      "name": "@ueprotocol/sdk",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/core_client.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/core_client.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-sdk-0.8.0-beta.1.tgz",
+      "tarball_bytes": 16102,
+      "tarball_sha256": "4f68164054417651883c074d5a4aec9fb6fa518e830a58c4f0873dc0e663840f",
+      "unpacked_size_bytes": 70831,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@ueprotocol/provider",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/core_provider.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/core_provider.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-provider-0.8.0-beta.1.tgz",
+      "tarball_bytes": 13476,
+      "tarball_sha256": "4271ae89b5e0fb67022409260df0e91478ce6ddfff52c9b92fc2a7e2d7c62880",
+      "unpacked_size_bytes": 57306,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@ueprotocol/runtime",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "bin/win32-x64/uep-cli.exe",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "bin/win32-x64/CHECKSUMS.sha256",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-runtime-0.8.0-beta.1.tgz",
+      "tarball_bytes": 4631268,
+      "tarball_sha256": "a3d67cbc6803bb1ef3af73d4cd4489c9dd313c8ba41882e69f46675c1b1d7f3c",
+      "unpacked_size_bytes": 13225139,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@ueprotocol/host",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@ueprotocol/runtime",
+        "@ueprotocol/sdk"
+      ],
+      "file_count": 7,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-host-0.8.0-beta.1.tgz",
+      "tarball_bytes": 2991,
+      "tarball_sha256": "be7b37f493dfe721fef22d6dc7b4affe78383c807000e04a023ee6eda23b10c1",
+      "unpacked_size_bytes": 13387,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@ueprotocol/cli",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@ueprotocol/runtime"
+      ],
+      "file_count": 9,
+      "files": [
+        "LICENSE",
+        "dist/bin.cjs",
+        "dist/index.cjs",
+        "package.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/bin.mjs",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-cli-0.8.0-beta.1.tgz",
+      "tarball_bytes": 1930,
+      "tarball_sha256": "cef59f858371b88ea57ef662a972714c393454d2891cd597f38fa8ba50df3d11",
+      "unpacked_size_bytes": 5219,
+      "supported_platforms": [
+        "win32-x64 (verified binary)",
+        "other OS via UEP_RUNTIME_BIN"
+      ],
+      "public_tag_when_approved": "beta"
+    },
+    {
+      "name": "@ueprotocol/conformance",
+      "version": "0.8.0-beta.1",
+      "private_in_repo": true,
+      "license": "MIT OR Apache-2.0",
+      "dependencies": [
+        "@ueprotocol/host",
+        "@ueprotocol/provider",
+        "@ueprotocol/sdk"
+      ],
+      "file_count": 8,
+      "files": [
+        "LICENSE",
+        "dist/index.cjs",
+        "package.json",
+        "vectors.json",
+        "CHANGELOG.md",
+        "README.md",
+        "dist/index.mjs",
+        "dist/index.d.ts"
+      ],
+      "tarball_filename": "ueprotocol-conformance-0.8.0-beta.1.tgz",
+      "tarball_bytes": 3648,
+      "tarball_sha256": "9d31b96c58f0967ba51643531429d1187b7adb56456434b1187761e377b6dcdc",
+      "unpacked_size_bytes": 13123,
+      "supported_platforms": [
+        "any Node >= 20 OS (pure ESM/CJS)"
+      ],
+      "public_tag_when_approved": "beta"
+    }
+  ]
+}

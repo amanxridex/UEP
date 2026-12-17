@@ -154,7 +154,7 @@ pub struct UepRuntime {
     rate_limiter: Option<Arc<RateLimiter>>,
     audit: Arc<AuditLogger>,
     sessions: RwLock<HashMap<String, Session>>,
-    idempotency_cache: RwLock<HashMap<String, ExecuteResponse>>,
+    idempotency_cache: RwLock<HashMap<String, (ExecuteResponse, bool)>>,
     async_jobs: RwLock<HashMap<String, AsyncExecutionState>>,
     seq: AtomicU64,
     auto_offload_rows: Option<usize>,
@@ -299,8 +299,11 @@ impl UepRuntime {
             _codec: req.requested_codec,
         };
         if let Ok(mut guard) = self.sessions.write() {
-            if guard.len() >= 4_096 {
-                guard.clear();
+            if guard.len() >= 4_096 && !guard.contains_key(&session_id) {
+                return Err(UepError::new(
+                    ErrorCode::BudgetExceeded,
+                    "Active session capacity (4096) reached; close idle sessions before creating new ones",
+                ));
             }
             guard.insert(session_id.clone(), session);
         }
@@ -436,8 +439,11 @@ impl UepRuntime {
             .map(|r| r.scoped_digest(&principal))
             .unwrap_or_default();
         if let Ok(mut guard) = self.sessions.write() {
-            if guard.len() >= 4_096 {
-                guard.clear();
+            if guard.len() >= 4_096 && !guard.contains_key(&session_id) {
+                return Err(UepError::new(
+                    ErrorCode::BudgetExceeded,
+                    "Active session capacity (4096) reached",
+                ));
             }
             guard.insert(
                 session_id.clone(),
@@ -699,7 +705,7 @@ impl UepRuntime {
         if let Some(ref key) = req.idempotency_key {
             let cache_key = format!("{}:{}", session.id, key);
             if let Ok(guard) = self.idempotency_cache.read() {
-                if let Some(cached) = guard.get(&cache_key) {
+                if let Some((cached, _is_write)) = guard.get(&cache_key) {
                     let mut replay = cached.clone();
                     replay.request_id = req.request_id.clone();
                     replay.metrics.idempotent_replay = true;
@@ -724,7 +730,16 @@ impl UepRuntime {
                             .unwrap_or(false)
                     });
                     if jobs.len() >= 2_048 {
-                        jobs.clear();
+                        return failed_response(
+                            &req.request_id,
+                            &exec_id,
+                            UepError::new(
+                                ErrorCode::BudgetExceeded,
+                                "Active async job capacity (2048) reached",
+                            )
+                            .with_retryable(true),
+                            ExecutionMetrics::default(),
+                        );
                     }
                 }
                 jobs.insert(
@@ -807,11 +822,22 @@ impl UepRuntime {
         if resp.status == ExecutionStatus::Completed {
             if let Some(ref key) = req.idempotency_key {
                 let cache_key = format!("{}:{}", session.id, key);
+                let is_write = req.script.contains("write ");
                 if let Ok(mut guard) = self.idempotency_cache.write() {
                     if guard.len() >= 4_096 {
-                        guard.clear();
+                        let non_write_keys: Vec<String> = guard
+                            .iter()
+                            .filter(|(_, (_, w))| !*w)
+                            .take(1_024)
+                            .map(|(k, _)| k.clone())
+                            .collect();
+                        for k in non_write_keys {
+                            guard.remove(&k);
+                        }
                     }
-                    guard.insert(cache_key, resp.clone());
+                    if !is_write || guard.len() < 4_096 {
+                        guard.insert(cache_key, (resp.clone(), is_write));
+                    }
                 }
             }
         }

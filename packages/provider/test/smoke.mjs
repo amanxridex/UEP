@@ -18,4 +18,4 @@ const p = defineProvider({
 
 const checks = await verifyTsProviderConformance(p);
 assert.equal(checks, 5);
-console.log('@uep/provider smoke.mjs PASS checks=' + checks);
+console.log('@ueprotocol/provider smoke.mjs PASS checks=' + checks);

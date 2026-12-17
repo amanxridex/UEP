@@ -17,7 +17,7 @@ try {
   assert.match(outCfg, /@config OK/);
   const outExec = execFileSync(process.execPath, ['dist/bin.mjs', 'execute', path.join(proj, 'pipeline.uep')], { encoding: 'utf8' });
   assert.match(outExec, /@uep 0\.1 OK/);
-  console.log('@uep/cli smoke.mjs PASS');
+  console.log('@ueprotocol/cli smoke.mjs PASS');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

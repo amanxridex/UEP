@@ -1,4 +1,4 @@
-# Changelog — `@uep/sdk`
+# Changelog — `@ueprotocol/sdk`
 
 ## 0.8.0-beta.1
 - Initial experimental developer-preview npm package wrapping UEP `UEP\x02` (`v0.2` wire / `UBFv2` / `UCTF`) client.

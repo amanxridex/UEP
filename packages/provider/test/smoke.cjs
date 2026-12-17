@@ -18,5 +18,5 @@ const { defineProvider, UepTable, verifyTsProviderConformance } = require('../di
   });
   const checks = await verifyTsProviderConformance(p);
   assert.equal(checks, 5);
-  console.log('@uep/provider smoke.cjs PASS checks=' + checks);
+  console.log('@ueprotocol/provider smoke.cjs PASS checks=' + checks);
 })();

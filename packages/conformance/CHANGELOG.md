@@ -1,4 +1,4 @@
-# Changelog — `@uep/conformance`
+# Changelog — `@ueprotocol/conformance`
 
 ## 0.8.0-beta.1
-- Initial developer-preview conformance verifier checking `UEP\x02` wire vectors, malformed frame rejection (`UEP-E100`), `@uep/provider` 5-point conformance, `@uep/sdk` client-server interoperability, and `@uep/host` adaptive execution.
+- Initial developer-preview conformance verifier checking `UEP\x02` wire vectors, malformed frame rejection (`UEP-E100`), `@ueprotocol/provider` 5-point conformance, `@ueprotocol/sdk` client-server interoperability, and `@ueprotocol/host` adaptive execution.

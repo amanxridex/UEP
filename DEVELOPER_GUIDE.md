@@ -75,7 +75,7 @@ target\release\uep-cli.exe security
 
 ## 5. Official Experimental npm Packages (`0.8.0-beta.1`, Pre-Publish Local Workspace)
 
-When building with Node.js `>= 20.0.0`, the npm workspace under `packages/*` provides zero-dependency packages (`@uep/sdk`, `@uep/provider`, `@uep/runtime`, `@uep/host`, `@uep/cli`, `@uep/conformance`):
+When building with Node.js `>= 20.0.0`, the npm workspace under `packages/*` provides zero-dependency packages (`@ueprotocol/sdk`, `@ueprotocol/provider`, `@ueprotocol/runtime`, `@ueprotocol/host`, `@ueprotocol/cli`, `@ueprotocol/conformance`):
 
 ```powershell
 # Build & verify all 6 packages locally

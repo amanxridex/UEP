@@ -122,6 +122,7 @@ export function decodeValue(buf: Buffer, offset = 0, depth = 0): [unknown, numbe
 
 export interface UepSdkClientOptions {
   securityMode?: 'tls' | 'dev_loopback';
+  securityProfile?: 'dev_loopback' | 'tls_classical' | 'UEP-PQ-Standard' | 'UEP-PQ-High';
   ca?: string | Buffer;
   cert?: string | Buffer;
   key?: string | Buffer;
@@ -152,6 +153,12 @@ export class UepSdkClient extends core.UepTypeScriptClient {
   }
 
   override async connect(host: string, port: number): Promise<void> {
+    if (this.sdkOpts.securityProfile === 'UEP-PQ-Standard' || this.sdkOpts.securityProfile === 'UEP-PQ-High') {
+      throw new core.UepProtocolError(
+        'UEP-E303',
+        `Pure Node.js @ueprotocol/sdk does not implement native ${this.sdkOpts.securityProfile} (ML-DSA-65 exporter PqIdentityBind). Use @ueprotocol/runtime native bridge instead of silently downgrading.`,
+      );
+    }
     const mode = this.sdkOpts.securityMode ?? (isLoopbackHost(host) ? 'dev_loopback' : 'tls');
     if (mode === 'dev_loopback' && !isLoopbackHost(host)) {
       throw new core.UepProtocolError(

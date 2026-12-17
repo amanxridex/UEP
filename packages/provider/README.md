@@ -1,6 +1,6 @@
-# `@uep/provider` (`0.8.0-beta.1` — Experimental Developer Preview)
+# `@ueprotocol/provider` (`0.8.0-beta.1` — Experimental Developer Preview)
 
-> **Experimental Preview Notice:** `@uep/provider` is an experimental developer preview and has not undergone an independent external security audit.
+> **Experimental Preview Notice:** `@ueprotocol/provider` is an experimental developer preview and has not undergone an independent external security audit.
 
 Build standalone **Universal Execution Protocol (UEP)** providers in Node.js or TypeScript without copying runtime internals or installing MCP/OpenAPI/JSON-RPC dependencies.
 
@@ -9,7 +9,7 @@ Build standalone **Universal Execution Protocol (UEP)** providers in Node.js or 
 ## Installation
 
 ```bash
-npm install @uep/provider@0.8.0-beta.1
+npm install @ueprotocol/provider@0.8.0-beta.1
 ```
 
 ---
@@ -17,7 +17,7 @@ npm install @uep/provider@0.8.0-beta.1
 ## `< 25`-Line Quick Start
 
 ```ts
-import { defineProvider, UepTable, verifyTsProviderConformance } from '@uep/provider';
+import { defineProvider, UepTable, verifyTsProviderConformance } from '@ueprotocol/provider';
 
 const provider = defineProvider({
   namespace: 'tax',
@@ -46,4 +46,4 @@ await verifyTsProviderConformance(provider);
 
 - Validates required/typed parameters (`UEP-E202`), capability IDs (`UEP-E203`), declared scopes (`UEP-E301`), deadlines/budgets, and cancellation (`UEP-E402`).
 - Supports native `bindAndStart(host, port, tlsOpts)` / `stop()` wire hosting and `registerWithRegistry()`.
-- For full post-quantum `ExecutionAuthority` & `PqIdentityBind` transport enforcement, bridge or peer with `@uep/runtime`.
+- For full post-quantum `ExecutionAuthority` & `PqIdentityBind` transport enforcement, bridge or peer with `@ueprotocol/runtime`.

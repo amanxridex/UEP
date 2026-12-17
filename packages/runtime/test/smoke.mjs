@@ -7,4 +7,4 @@ const res = runRuntimeCommand(['conformance', '--profile', 'core']);
 assert.equal(res.status, 0);
 assert.match(res.stdout, /@conformance PASS/);
 assert.equal(typeof UepRuntimeIntegrityError, 'function');
-console.log('@uep/runtime smoke.mjs PASS sha256=' + info.sha256.slice(0, 12));
+console.log('@ueprotocol/runtime smoke.mjs PASS sha256=' + info.sha256.slice(0, 12));

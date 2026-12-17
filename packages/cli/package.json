@@ -1,5 +1,5 @@
 {
-  "name": "@uep/cli",
+  "name": "@ueprotocol/cli",
   "version": "0.8.0-beta.1",
   "private": true,
   "description": "Official npm CLI for the Universal Execution Protocol (init, validate, discover contracts, execute workflows, conformance, and Quantum Guard security verification)",
@@ -19,7 +19,7 @@
     }
   },
   "dependencies": {
-    "@uep/runtime": "0.8.0-beta.1"
+    "@ueprotocol/runtime": "0.8.0-beta.1"
   },
   "files": [
     "dist/",

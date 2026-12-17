@@ -1,4 +1,4 @@
-# Changelog — `@uep/provider`
+# Changelog — `@ueprotocol/provider`
 
 ## 0.8.0-beta.1
 - Initial experimental developer-preview npm package for building standalone native UEP providers in `< 25` lines of TypeScript/JavaScript.

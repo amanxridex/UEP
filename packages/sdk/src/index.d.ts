@@ -69,6 +69,7 @@ export interface ExecuteResponse {
 
 export interface UepSdkClientOptions {
   securityMode?: 'tls' | 'dev_loopback';
+  securityProfile?: 'dev_loopback' | 'tls_classical' | 'UEP-PQ-Standard' | 'UEP-PQ-High';
   ca?: string | Buffer;
   cert?: string | Buffer;
   key?: string | Buffer;

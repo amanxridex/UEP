@@ -1,12 +1,14 @@
 {
   "schema": "uep-npm-publication-manifest-v1",
   "status": "READY_FOR_OWNER_APPROVAL_NOT_PUBLISHED",
-  "npm_account_status": "ENEEDAUTH_INTERACTIVE_LOGIN_REQUIRED",
-  "recommended_scope": "@uep (verified unregistered E404 on npmjs.org) or owner personal scope",
+  "npm_whoami_observed": "amanx9",
+  "requested_npm_username": "ueprotocol",
+  "requested_scope": "@ueprotocol",
+  "scope_registry_check": "E404 Not Found on registry.npmjs.org (must create/claim org @ueprotocol or login as ueprotocol)",
   "public_tag": "beta",
   "packages": [
     {
-      "name": "@uep/sdk",
+      "name": "@ueprotocol/sdk",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
@@ -23,17 +25,17 @@
         "dist/index.mjs",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-sdk-0.8.0-beta.1.tgz",
-      "tarball_bytes": 15816,
-      "tarball_sha256": "8de28fa12aa12bf1d1181c0ef6bf516e573ad0b8f989af8855ce83fb776987f0",
-      "unpacked_size_bytes": 69622,
+      "tarball_filename": "ueprotocol-sdk-0.8.0-beta.1.tgz",
+      "tarball_bytes": 16102,
+      "tarball_sha256": "4f68164054417651883c074d5a4aec9fb6fa518e830a58c4f0873dc0e663840f",
+      "unpacked_size_bytes": 70831,
       "supported_platforms": [
         "any Node >= 20 OS (pure ESM/CJS)"
       ],
       "public_tag_when_approved": "beta"
     },
     {
-      "name": "@uep/provider",
+      "name": "@ueprotocol/provider",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
@@ -50,17 +52,17 @@
         "dist/index.mjs",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-provider-0.8.0-beta.1.tgz",
-      "tarball_bytes": 13441,
-      "tarball_sha256": "86bca5e094ffb41e05b3f17cd56a5ae21570efc96231bed5324b2aa6d7982ef7",
-      "unpacked_size_bytes": 57163,
+      "tarball_filename": "ueprotocol-provider-0.8.0-beta.1.tgz",
+      "tarball_bytes": 13476,
+      "tarball_sha256": "4271ae89b5e0fb67022409260df0e91478ce6ddfff52c9b92fc2a7e2d7c62880",
+      "unpacked_size_bytes": 57306,
       "supported_platforms": [
         "any Node >= 20 OS (pure ESM/CJS)"
       ],
       "public_tag_when_approved": "beta"
     },
     {
-      "name": "@uep/runtime",
+      "name": "@ueprotocol/runtime",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
@@ -77,10 +79,10 @@
         "bin/win32-x64/CHECKSUMS.sha256",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-runtime-0.8.0-beta.1.tgz",
-      "tarball_bytes": 4632853,
-      "tarball_sha256": "f1e9e462bf039a40c7fec9e498ec6daf039c084167c3ff0f2d5c861b48a30a5d",
-      "unpacked_size_bytes": 13234956,
+      "tarball_filename": "ueprotocol-runtime-0.8.0-beta.1.tgz",
+      "tarball_bytes": 4631268,
+      "tarball_sha256": "a3d67cbc6803bb1ef3af73d4cd4489c9dd313c8ba41882e69f46675c1b1d7f3c",
+      "unpacked_size_bytes": 13225139,
       "supported_platforms": [
         "win32-x64 (verified binary)",
         "other OS via UEP_RUNTIME_BIN"
@@ -88,13 +90,13 @@
       "public_tag_when_approved": "beta"
     },
     {
-      "name": "@uep/host",
+      "name": "@ueprotocol/host",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
       "dependencies": [
-        "@uep/runtime",
-        "@uep/sdk"
+        "@ueprotocol/runtime",
+        "@ueprotocol/sdk"
       ],
       "file_count": 7,
       "files": [
@@ -106,10 +108,10 @@
         "dist/index.mjs",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-host-0.8.0-beta.1.tgz",
-      "tarball_bytes": 2955,
-      "tarball_sha256": "16032cc81e257bcc361d397110737684ff95d083a1e9c6feaf0bc8107eb93482",
-      "unpacked_size_bytes": 13028,
+      "tarball_filename": "ueprotocol-host-0.8.0-beta.1.tgz",
+      "tarball_bytes": 2991,
+      "tarball_sha256": "be7b37f493dfe721fef22d6dc7b4affe78383c807000e04a023ee6eda23b10c1",
+      "unpacked_size_bytes": 13387,
       "supported_platforms": [
         "win32-x64 (verified binary)",
         "other OS via UEP_RUNTIME_BIN"
@@ -117,12 +119,12 @@
       "public_tag_when_approved": "beta"
     },
     {
-      "name": "@uep/cli",
+      "name": "@ueprotocol/cli",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
       "dependencies": [
-        "@uep/runtime"
+        "@ueprotocol/runtime"
       ],
       "file_count": 9,
       "files": [
@@ -136,10 +138,10 @@
         "dist/index.mjs",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-cli-0.8.0-beta.1.tgz",
-      "tarball_bytes": 1903,
-      "tarball_sha256": "100a434c5a8544e387120e7337bad444870d802bf3a336057593292aa13a2841",
-      "unpacked_size_bytes": 4957,
+      "tarball_filename": "ueprotocol-cli-0.8.0-beta.1.tgz",
+      "tarball_bytes": 1930,
+      "tarball_sha256": "cef59f858371b88ea57ef662a972714c393454d2891cd597f38fa8ba50df3d11",
+      "unpacked_size_bytes": 5219,
       "supported_platforms": [
         "win32-x64 (verified binary)",
         "other OS via UEP_RUNTIME_BIN"
@@ -147,14 +149,14 @@
       "public_tag_when_approved": "beta"
     },
     {
-      "name": "@uep/conformance",
+      "name": "@ueprotocol/conformance",
       "version": "0.8.0-beta.1",
       "private_in_repo": true,
       "license": "MIT OR Apache-2.0",
       "dependencies": [
-        "@uep/host",
-        "@uep/provider",
-        "@uep/sdk"
+        "@ueprotocol/host",
+        "@ueprotocol/provider",
+        "@ueprotocol/sdk"
       ],
       "file_count": 8,
       "files": [
@@ -167,10 +169,10 @@
         "dist/index.mjs",
         "dist/index.d.ts"
       ],
-      "tarball_filename": "uep-conformance-0.8.0-beta.1.tgz",
-      "tarball_bytes": 3584,
-      "tarball_sha256": "e8c010d7addc486f188ee5ea9bddcd1c9c566eecb28b709c89880fea9b96c99a",
-      "unpacked_size_bytes": 12717,
+      "tarball_filename": "ueprotocol-conformance-0.8.0-beta.1.tgz",
+      "tarball_bytes": 3648,
+      "tarball_sha256": "9d31b96c58f0967ba51643531429d1187b7adb56456434b1187761e377b6dcdc",
+      "unpacked_size_bytes": 13123,
       "supported_platforms": [
         "any Node >= 20 OS (pure ESM/CJS)"
       ],

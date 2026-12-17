@@ -7,4 +7,4 @@ assert.equal(g.validateComplete('{"table":"users"}').valid, false);
 
 const host = new AdaptiveHost({ readonly: true });
 assert.match(host.discoverContracts('query'), /@contracts count=/);
-console.log('@uep/host smoke.cjs PASS');
+console.log('@ueprotocol/host smoke.cjs PASS');
