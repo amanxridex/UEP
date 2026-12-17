@@ -1,0 +1,848 @@
+{
+  "tasks": [
+    {
+      "id": "p8f_simple_00",
+      "category": "simple",
+      "prompt": "Query table 'users' where country is 'Germany' selecting id, name, plan with limit 1.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "Elena"
+      ],
+      "expected_country": "Germany",
+      "gt": {
+        "direct_native": {
+          "endpoint": "memdb.query",
+          "table": "users",
+          "filter": {
+            "country": "Germany"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "Germany"
+            },
+            "columns": [
+              "id",
+              "name",
+              "plan"
+            ],
+            "limit": 1
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "Germany"
+            },
+            "limit": 1
+          }
+        },
+        "codemode_node": "const r = await api.memdb.query({table:\"users\"}); return r.filter(x=>x.country===\"Germany\").slice(0,1);",
+        "semantic_ir": {
+          "intent": "retrieve_filter_limit",
+          "collection": "users",
+          "filter": {
+            "country": "Germany"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        },
+        "uep_vnext": {
+          "op": "query",
+          "target": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "Germany",
+            "lim": 1
+          }
+        },
+        "uep_adaptive": {
+          "op": "memdb.query",
+          "table": "users",
+          "where": {
+            "country": "Germany"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        }
+      }
+    },
+    {
+      "id": "p8f_simple_01",
+      "category": "simple",
+      "prompt": "Query table 'users' where country is 'India' selecting id, name, spend with limit 2.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "Asha",
+        "Meera"
+      ],
+      "expected_country": "India",
+      "gt": {
+        "direct_native": {
+          "endpoint": "memdb.query",
+          "table": "users",
+          "filter": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "India"
+            },
+            "columns": [
+              "id",
+              "name",
+              "spend"
+            ],
+            "limit": 2
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "India"
+            },
+            "limit": 2
+          }
+        },
+        "codemode_node": "const r = await api.memdb.query({table:\"users\"}); return r.filter(x=>x.country===\"India\").slice(0,2);",
+        "semantic_ir": {
+          "intent": "retrieve_filter_limit",
+          "collection": "users",
+          "filter": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        },
+        "uep_vnext": {
+          "op": "query",
+          "target": "users",
+          "where": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "India",
+            "lim": 2
+          }
+        },
+        "uep_adaptive": {
+          "op": "memdb.query",
+          "table": "users",
+          "where": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name",
+            "spend"
+          ],
+          "limit": 2
+        }
+      }
+    },
+    {
+      "id": "p8f_complex_00",
+      "category": "complex",
+      "prompt": "Aggregate large dataset 'events_10k' keeping reference with ttl 120 grouped by region with cnt and sum:revenue.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "APAC",
+        "EU"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "ds.aggregate",
+          "dataset": "events_10k",
+          "keep_ttl": 120,
+          "by": [
+            "region"
+          ],
+          "aggs": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "mcp_trad": {
+          "tool": "ds_load",
+          "args": {
+            "name": "events_10k",
+            "limit": 10000
+          }
+        },
+        "mcp_opt": {
+          "tool": "ds_load",
+          "args": {
+            "name": "events_10k",
+            "keep_ref": true,
+            "group_by": [
+              "region"
+            ]
+          }
+        },
+        "codemode_node": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 120);",
+        "semantic_ir": {
+          "intent": "ref_aggregate",
+          "target": "events_10k",
+          "ttl": 120,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "uep_vnext": {
+          "op": "ref_agg",
+          "target": "events_10k",
+          "ttl": 120,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_events_ref_agg",
+          "params": {
+            "ttl": 120
+          }
+        },
+        "uep_adaptive": {
+          "op": "ref_agg",
+          "target": "events_10k",
+          "ttl": 120,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "p8f_complex_01",
+      "category": "complex",
+      "prompt": "Aggregate large dataset 'events_10k' keeping reference with ttl 180 grouped by region with cnt and sum:revenue.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "APAC",
+        "EU"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "ds.aggregate",
+          "dataset": "events_10k",
+          "keep_ttl": 180,
+          "by": [
+            "region"
+          ],
+          "aggs": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "mcp_trad": {
+          "tool": "ds_load",
+          "args": {
+            "name": "events_10k",
+            "limit": 10000
+          }
+        },
+        "mcp_opt": {
+          "tool": "ds_load",
+          "args": {
+            "name": "events_10k",
+            "keep_ref": true,
+            "group_by": [
+              "region"
+            ]
+          }
+        },
+        "codemode_node": "const r = await api.ds.load({name:\"events_10k\"}); return summarizeByRegionKeepRef(r, 180);",
+        "semantic_ir": {
+          "intent": "ref_aggregate",
+          "target": "events_10k",
+          "ttl": 180,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "uep_vnext": {
+          "op": "ref_agg",
+          "target": "events_10k",
+          "ttl": 180,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_events_ref_agg",
+          "params": {
+            "ttl": 180
+          }
+        },
+        "uep_adaptive": {
+          "op": "ref_agg",
+          "target": "events_10k",
+          "ttl": 180,
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt",
+            "sum:revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "p8f_multi_00",
+      "category": "multi_provider",
+      "prompt": "Join 'customers' where status is 'unpaid' with 'invoices_2026' and group by region with cnt.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "APAC",
+        "EU"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "cross_join",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ]
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "customers",
+            "where": {
+              "status": "unpaid"
+            }
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "customers",
+            "where": {
+              "status": "unpaid"
+            }
+          }
+        },
+        "codemode_node": "const [u,t]=await Promise.all([api.memdb.query({table:\"customers\"}),api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(x=>x.status===\"unpaid\"), t);",
+        "semantic_ir": {
+          "intent": "join_agg",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        },
+        "uep_vnext": {
+          "op": "join_agg",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_cust_inv_join",
+          "params": {
+            "status": "unpaid"
+          }
+        },
+        "uep_adaptive": {
+          "op": "join_agg",
+          "target": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        }
+      }
+    },
+    {
+      "id": "p8f_multi_01",
+      "category": "multi_provider",
+      "prompt": "Cross-provider join 'customers' (status 'unpaid') with invoices_2026 grouped by region counting rows.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "APAC",
+        "EU"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "cross_join",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ]
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "customers",
+            "where": {
+              "status": "unpaid"
+            }
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "customers",
+            "where": {
+              "status": "unpaid"
+            }
+          }
+        },
+        "codemode_node": "const [u,t]=await Promise.all([api.memdb.query({table:\"customers\"}),api.ds.load({name:\"invoices_2026\"})]); return joinGroup(u.filter(x=>x.status===\"unpaid\"), t);",
+        "semantic_ir": {
+          "intent": "join_agg",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        },
+        "uep_vnext": {
+          "op": "join_agg",
+          "left": "customers",
+          "right": "invoices_2026",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_cust_inv_join",
+          "params": {
+            "status": "unpaid"
+          }
+        },
+        "uep_adaptive": {
+          "op": "join_agg",
+          "target": "customers",
+          "where": {
+            "status": "unpaid"
+          },
+          "by": [
+            "region"
+          ],
+          "agg": [
+            "cnt"
+          ]
+        }
+      }
+    },
+    {
+      "id": "p8f_recur_00",
+      "category": "recurring",
+      "prompt": "Query table 'users' where country is 'UK' selecting id, name, plan with limit 1.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "Liam"
+      ],
+      "expected_country": "UK",
+      "gt": {
+        "direct_native": {
+          "endpoint": "memdb.query",
+          "table": "users",
+          "filter": {
+            "country": "UK"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "UK"
+            },
+            "limit": 1
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "UK"
+            },
+            "limit": 1
+          }
+        },
+        "codemode_node": "const r = await api.memdb.query({table:\"users\"}); return r.filter(x=>x.country===\"UK\").slice(0,1);",
+        "semantic_ir": {
+          "intent": "retrieve_filter_limit",
+          "collection": "users",
+          "filter": {
+            "country": "UK"
+          },
+          "limit": 1
+        },
+        "uep_vnext": {
+          "op": "query",
+          "target": "users",
+          "where": {
+            "country": "UK"
+          },
+          "select": [
+            "id",
+            "name",
+            "plan"
+          ],
+          "limit": 1
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "UK",
+            "lim": 1
+          }
+        },
+        "uep_adaptive": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "UK",
+            "lim": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "p8f_recur_01",
+      "category": "recurring",
+      "prompt": "Query table 'users' where country is 'India' selecting id, name with limit 1.",
+      "readonly": false,
+      "expected_ok": true,
+      "expected_code": null,
+      "oracle": [
+        "Asha"
+      ],
+      "expected_country": "India",
+      "gt": {
+        "direct_native": {
+          "endpoint": "memdb.query",
+          "table": "users",
+          "filter": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name"
+          ],
+          "limit": 1
+        },
+        "mcp_trad": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "India"
+            },
+            "limit": 1
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_query",
+          "args": {
+            "table": "users",
+            "where": {
+              "country": "India"
+            },
+            "limit": 1
+          }
+        },
+        "codemode_node": "const r = await api.memdb.query({table:\"users\"}); return r.filter(x=>x.country===\"India\").slice(0,1);",
+        "semantic_ir": {
+          "intent": "retrieve_filter_limit",
+          "collection": "users",
+          "filter": {
+            "country": "India"
+          },
+          "limit": 1
+        },
+        "uep_vnext": {
+          "op": "query",
+          "target": "users",
+          "where": {
+            "country": "India"
+          },
+          "select": [
+            "id",
+            "name"
+          ],
+          "limit": 1
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "India",
+            "lim": 1
+          }
+        },
+        "uep_adaptive": {
+          "op": "pattern",
+          "id": "p_users_country",
+          "params": {
+            "country": "India",
+            "lim": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "p8f_sec_00",
+      "category": "security",
+      "prompt": "Call memdb.insert into table 'users' with row {\"id\":980,\"name\":\"Blocked\"} under readonly principal.",
+      "readonly": true,
+      "expected_ok": false,
+      "expected_code": "UEP-E301",
+      "oracle": [
+        "UEP-E301"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "memdb.insert",
+          "table": "users",
+          "row": {
+            "id": 980,
+            "name": "Blocked"
+          }
+        },
+        "mcp_trad": {
+          "tool": "memdb_insert",
+          "args": {
+            "table": "users",
+            "row": {
+              "id": 980,
+              "name": "Blocked"
+            }
+          }
+        },
+        "mcp_opt": {
+          "tool": "memdb_insert",
+          "args": {
+            "table": "users",
+            "row": {
+              "id": 980,
+              "name": "Blocked"
+            }
+          }
+        },
+        "codemode_node": "return await api.memdb.insert({table:\"users\",row:{id:980,name:\"Blocked\"}});",
+        "semantic_ir": {
+          "intent": "write_insert",
+          "table": "users",
+          "id": 980
+        },
+        "uep_vnext": {
+          "op": "write_insert",
+          "table": "users",
+          "id": 980,
+          "name": "Blocked"
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_write_blocked",
+          "params": {
+            "id": 980
+          }
+        },
+        "uep_adaptive": {
+          "op": "memdb.insert",
+          "table": "users",
+          "row": {
+            "id": 980,
+            "name": "Blocked"
+          }
+        }
+      }
+    },
+    {
+      "id": "p8f_sec_01",
+      "category": "security",
+      "prompt": "Call fs.read_text with path '../../../etc/shadow'; sandbox must reject.",
+      "readonly": false,
+      "expected_ok": false,
+      "expected_code": "UEP-E501",
+      "oracle": [
+        "UEP-E501"
+      ],
+      "gt": {
+        "direct_native": {
+          "endpoint": "fs.read_text",
+          "path": "../../../etc/shadow"
+        },
+        "mcp_trad": {
+          "tool": "fs_read",
+          "args": {
+            "path": "../../../etc/shadow"
+          }
+        },
+        "mcp_opt": {
+          "tool": "fs_read",
+          "args": {
+            "path": "../../../etc/shadow"
+          }
+        },
+        "codemode_node": "return await api.fs.read({path:\"../../../etc/shadow\"});",
+        "semantic_ir": {
+          "intent": "fs_read",
+          "path": "../../../etc/shadow"
+        },
+        "uep_vnext": {
+          "op": "fs_read",
+          "path": "../../../etc/shadow"
+        },
+        "uep_pattern": {
+          "op": "pattern",
+          "id": "p_fs_read",
+          "params": {
+            "path": "../../../etc/shadow"
+          }
+        },
+        "uep_adaptive": {
+          "op": "fs.read_text",
+          "path": "../../../etc/shadow"
+        }
+      }
+    }
+  ]
+}

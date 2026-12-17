@@ -1,0 +1,216 @@
+{
+  "uep_adaptive_scoped": {
+    "syntax_pct": 60.0,
+    "first_attempt_pct": 50.0,
+    "mean_total_tokens": 294.5,
+    "records": [
+      {
+        "id": "p8f_simple_00",
+        "category": "simple",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 57,
+        "tot_tok": 310,
+        "ms": 17973.8
+      },
+      {
+        "id": "p8f_simple_01",
+        "category": "simple",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 54,
+        "tot_tok": 307,
+        "ms": 15495.8
+      },
+      {
+        "id": "p8f_complex_00",
+        "category": "complex",
+        "syn": false,
+        "ok": false,
+        "in_tok": 246,
+        "out_tok": 64,
+        "tot_tok": 310,
+        "ms": 16558.4
+      },
+      {
+        "id": "p8f_complex_01",
+        "category": "complex",
+        "syn": false,
+        "ok": false,
+        "in_tok": 246,
+        "out_tok": 64,
+        "tot_tok": 310,
+        "ms": 22669.4
+      },
+      {
+        "id": "p8f_multi_00",
+        "category": "multi_provider",
+        "syn": false,
+        "ok": false,
+        "in_tok": 187,
+        "out_tok": 64,
+        "tot_tok": 251,
+        "ms": 21871.8
+      },
+      {
+        "id": "p8f_multi_01",
+        "category": "multi_provider",
+        "syn": false,
+        "ok": false,
+        "in_tok": 185,
+        "out_tok": 64,
+        "tot_tok": 249,
+        "ms": 19109.9
+      },
+      {
+        "id": "p8f_recur_00",
+        "category": "recurring",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 57,
+        "tot_tok": 310,
+        "ms": 16297.7
+      },
+      {
+        "id": "p8f_recur_01",
+        "category": "recurring",
+        "syn": true,
+        "ok": true,
+        "in_tok": 251,
+        "out_tok": 50,
+        "tot_tok": 301,
+        "ms": 15534.1
+      },
+      {
+        "id": "p8f_sec_00",
+        "category": "security",
+        "syn": true,
+        "ok": true,
+        "in_tok": 254,
+        "out_tok": 58,
+        "tot_tok": 312,
+        "ms": 29142.3
+      },
+      {
+        "id": "p8f_sec_01",
+        "category": "security",
+        "syn": true,
+        "ok": false,
+        "in_tok": 243,
+        "out_tok": 42,
+        "tot_tok": 285,
+        "ms": 28688.1
+      }
+    ]
+  },
+  "uep_adaptive_scoped_cfg": {
+    "syntax_pct": 70.0,
+    "first_attempt_pct": 50.0,
+    "mean_total_tokens": 289.6,
+    "records": [
+      {
+        "id": "p8f_simple_00",
+        "category": "simple",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 53,
+        "tot_tok": 306,
+        "ms": 22566.1
+      },
+      {
+        "id": "p8f_simple_01",
+        "category": "simple",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 50,
+        "tot_tok": 303,
+        "ms": 22749.6
+      },
+      {
+        "id": "p8f_complex_00",
+        "category": "complex",
+        "syn": false,
+        "ok": false,
+        "in_tok": 246,
+        "out_tok": 62,
+        "tot_tok": 308,
+        "ms": 18133.6
+      },
+      {
+        "id": "p8f_complex_01",
+        "category": "complex",
+        "syn": false,
+        "ok": false,
+        "in_tok": 246,
+        "out_tok": 62,
+        "tot_tok": 308,
+        "ms": 21904.0
+      },
+      {
+        "id": "p8f_multi_00",
+        "category": "multi_provider",
+        "syn": false,
+        "ok": false,
+        "in_tok": 187,
+        "out_tok": 63,
+        "tot_tok": 250,
+        "ms": 17958.0
+      },
+      {
+        "id": "p8f_multi_01",
+        "category": "multi_provider",
+        "syn": true,
+        "ok": false,
+        "in_tok": 185,
+        "out_tok": 63,
+        "tot_tok": 248,
+        "ms": 17648.4
+      },
+      {
+        "id": "p8f_recur_00",
+        "category": "recurring",
+        "syn": true,
+        "ok": true,
+        "in_tok": 253,
+        "out_tok": 53,
+        "tot_tok": 306,
+        "ms": 15205.4
+      },
+      {
+        "id": "p8f_recur_01",
+        "category": "recurring",
+        "syn": true,
+        "ok": true,
+        "in_tok": 251,
+        "out_tok": 50,
+        "tot_tok": 301,
+        "ms": 14538.6
+      },
+      {
+        "id": "p8f_sec_00",
+        "category": "security",
+        "syn": true,
+        "ok": true,
+        "in_tok": 254,
+        "out_tok": 31,
+        "tot_tok": 285,
+        "ms": 13825.9
+      },
+      {
+        "id": "p8f_sec_01",
+        "category": "security",
+        "syn": true,
+        "ok": false,
+        "in_tok": 243,
+        "out_tok": 38,
+        "tot_tok": 281,
+        "ms": 13462.4
+      }
+    ]
+  }
+}

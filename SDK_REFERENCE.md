@@ -67,3 +67,11 @@ Runs natively on Node `>= 24` with TypeScript type-stripping (`node sdk/typescri
 ```powershell
 node sdk\typescript\test_provider_conformance.ts
 ```
+
+---
+
+## 4. Official npm Package Exports (`packages/sdk`, `packages/provider`, `packages/host` — `0.8.0-beta.1`)
+
+- **`@uep/sdk`:** Exports `UepSdkClient` (`UepClient`), `UepTypeScriptClient`, `UepProtocolError`, `discoverContracts()`, `executeAdaptive()`, `cancel()`, `encodeEnvelope`/`decodeEnvelope`, and `encodeValue`/`decodeValue` over ESM + CommonJS + `.d.ts`. Plaintext `dev_loopback` refuses non-loopback hosts (`UEP-E303`).
+- **`@uep/provider`:** Exports `defineProvider()`, `UepProviderSdk`, `UepTable`, `InvocationContext`, `UepProviderError`, and `verifyTsProviderConformance()`.
+- **`@uep/host`:** Exports `RepresentationSelector`, `IncrementalJsonGrammar`, and `AdaptiveHost`.

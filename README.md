@@ -289,17 +289,20 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md), [INDEPENDENT_SECURITY_REVIEW.md](INDEPENDENT_SECURITY_REVIEW.md), [FINAL_COMPARATIVE_EVALUATION.md](FINAL_COMPARATIVE_EVALUATION.md) | Phase 7C `10m`/`30m` PQ-mTLS soaks, Phase 7D security triage, & Phase 7E 48-task AI eval |
 | [DISTRIBUTION.md](DISTRIBUTION.md), [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md), [PRIVATE_BETA_GUIDE.md](PRIVATE_BETA_GUIDE.md) | Phase 7F local private-beta archive, `CHECKSUMS.sha256`, `PROVENANCE.json`, & clean install verify |
 | [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md), [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md), [TECHNICAL_DISCLOSURES.md](TECHNICAL_DISCLOSURES.md) | Phase 7G consolidated spec map, non-Rust `UEP\x02` wire guide, & confidential technical disclosures |
+| [PHASE8A_EVALUATION_AUDIT.md](PHASE8A_EVALUATION_AUDIT.md), [ADAPTIVE_INTERFACE.md](ADAPTIVE_INTERFACE.md), [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) | Phase 8A audit & Phase 8B 4-mode `AdaptiveInterface` + dynamic `100k`-scale operation contracts |
+| [CONSTRAINED_GENERATION.md](CONSTRAINED_GENERATION.md), [MEMORY_PROFILING.md](MEMORY_PROFILING.md), [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) | Phase 8C incremental CFG automaton + bounded memory retention & Phase 8F comparative eval |
+| [NPM_DISTRIBUTION.md](NPM_DISTRIBUTION.md), [NPM_RELEASE_CHECKLIST.md](NPM_RELEASE_CHECKLIST.md), [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) | Phase 8D/8E `0.8.0-beta.1` npm workspace (`packages/*`, pre-publish manifest) & compatibility |
 
 ---
 
-## Compatibility & Operational Verification Matrix (`0.7.0-rc3`)
+## Compatibility & Operational Verification Matrix (`0.8.0-beta.1`)
 
 | Component | Language / Artifact | Verified Offline & Live Check |
 |---|---|---|
-| Core Runtime, Host, Algebra & PQ Guard | Rust (`uep-core`, `uep-host`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet`; `Qwen2.5-0.5B` live host execution (`phase7a_native_host_tests`) |
-| Live Daemons, E2E Workbench & Endurance | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** + **RustFS S3 v1.0.7** + **NTFS** + `Qwen2.5-0.5B` (`phase7b_e2e_workbench_tests`); `30m` (`1800.74s`) PQ-mTLS+`PqIdentityBind` soak (`1,088,778` ok, `0` err) |
-| External SDKs, Raw Wire & Offline Dist | Rust, Python 3, TypeScript, `tools/package_release.py` | `python conformance/run_conformance.py`, `python examples/adoption/verify_adoption.py` (`83`-line raw wire + 3 SDKs), & `@dist_verify PASS` outside workspace |
-| Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`, `formal/UEPCompositionalLiveness.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
+| Core Runtime, Adaptive Interface & Bounded Memory | Rust (`uep-core`, `uep-host`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet`; `phase8b_adaptive_tests` (`10`–`100k` contracts) & `phase8c_grammar_and_memory_tests`; `180.76s` soak final RSS `161.14 MiB` |
+| Official npm Developer Preview Workspace (Pre-Publish) | TypeScript / Node.js `>= 20` (`packages/*`) | `node tools/build_npm_packages.mjs`, `npm test --workspaces`, & `node tools/validate_npm_packages.mjs` (`6` tarballs audited, clean external install + ESM/CJS + CLI + conformance + uninstall) |
+| Live Daemons, E2E Workbench & Endurance | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** + **RustFS S3 v1.0.7** + **NTFS** + `Qwen2.5-0.5B` (`phase7b_e2e_workbench_tests`); `30m` (`1800.74s`) PQ-mTLS soak (`1,088,778` ok, `0` err) |
+| Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
 
 ---
 

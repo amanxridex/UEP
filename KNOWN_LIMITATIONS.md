@@ -1,7 +1,7 @@
 # UEP Known Limitations (`KNOWN_LIMITATIONS.md`)
 
-**Release Baseline:** `0.7.0-rc3` (`phase7-rc3`)  
-**Policy:** Every unverified surface, blocked external integration, partial proof bound, or model-accuracy limit is documented explicitly below.
+**Release Baseline:** `0.8.0-beta.1` (Phase 8 pre-publish local checkpoint `phase8-eval-ready`; packages marked `private: true` awaiting interactive npm login & owner sign-off)  
+**Policy:** Every unverified surface, blocked external integration, partial proof bound, npm distribution boundary, or model-accuracy limit is documented explicitly below.
 
 ---
 
@@ -35,14 +35,15 @@
 1. **Fresh Hosted NVIDIA NIM Evaluation — `BLOCKED_NO_REPLACEMENT_KEY`:**
    - `NVIDIA_API_KEY` is currently **unset** on the host, so fresh multi-model hosted NIM runs did not execute in Phase 5, Phase 6E, or Phase 7E (preserving strict non-reuse of the exposed Phase 4 credential). Historical Phase 4 (`3e1760b`, `720` records) remains preserved in `NVIDIA_EVALUATION.md`.
 2. **Small Open-Weight CPU Accuracy & Protocol Comparison Limits (`FINAL_COMPARATIVE_EVALUATION.md`):**
-   - In Phase 7E (`48` held-out tasks ground truth; `n = 12` live CPU trials per variant × 2 models × 9 protocols), `uep_vnext` and `uep_native_host` achieved **75.0%** (`293.7` mean tokens) on `Qwen/Qwen2.5-0.5B-Instruct`, outperforming `mcp_trad` (**58.3%**, `347.0` tokens) and `mcp_opt` (**25.0%**, `359.6` tokens). However, flat **`direct_native` DTOs achieved 100.0%** (`170.0` tokens) on `Qwen2.5-0.5B-Instruct`, all protocols except `direct_native` and `semantic_ir` scored `0%` on `multi_provider` joins on `Qwen2.5-0.5B`, and on `SmolLM2-135M-Instruct` **Cloudflare Code Mode (`75.0%` recovered)** outperformed `uep_pattern` (`58.3%`) while multi-field JSON/ASG variants scored `0%` without token-level CFG decoding.
-   - `p7e_simple_03` (`India`, `limit=1`) also exhibited a ground-truth oracle quirk expecting `'Meera'` instead of row #1 `'Asha'`, accounting for `47/48` on GT scripts outside `codemode` (`48/48`).
+   - In Phase 7E (`48` held-out tasks ground truth; `n = 12` live CPU trials per variant × 2 models × 9 protocols), `uep_vnext` and `uep_native_host` achieved **75.0%** (`293.7` mean tokens) on `Qwen/Qwen2.5-0.5B-Instruct`, outperforming `mcp_trad` (**58.3%**, `347.0` tokens) and `mcp_opt` (**25.0%**, `359.6` tokens). Phase 8A (`phase7e_corrected_audit.json`) established `48/48` canonical UEP ground truth under deterministic `id ASC` ordering and found Phase 7's `100%` `direct_native` / `75%` `codemode` figures were inflated by loose Python validation.
+   - In Phase 8F (`10` fresh held-out tasks under strict validation, multi-turn MCP, and real `node -e` Code Mode execution), `uep_vnext` led `Qwen2.5-0.5B` (**70.0%**, `279.5` tok, with `multi_provider` rising `0% -> 50%`) and `uep_pattern` led `SmolLM2-135M` (**50.0%**, `365.8` tok, while real Node `codemode_node` fell to `0.0%`). However, unscoped full-catalog `contracts` prompts inflated `uep_adaptive` tokens (`1,006.5`–`1,708.0`), scoped+CFG ablation cuts tokens `-71.2%` (`289.6` tok, `70%` syntax, `50%` 1st-attempt) yet sub-1B models still fail `complex` `ref_agg` without richer grammar/training adaptation.
 
 ---
 
-## 4. Endurance Soak & Multi-Platform Distribution Scope
+## 4. Endurance Soak, Memory & npm Distribution Scope (`MEMORY_PROFILING.md`, `PACKAGE_COMPATIBILITY.md`)
 
-1. **Endurance Soaks Executed & Remaining Horizon (`ENDURANCE_TESTING.md`):**
-   - Both the **10-minute (`600.52s`)** (`350,887` ok, `0` err, `584.3 req/s`, RSS `1.78 -> 990.43 -> 620.62 MiB`) and **30-minute (`1800.74s`)** (`1,088,778` ok, `0` err, `604.6 req/s`, RSS `1.79 -> 1033.19 -> 706.64 MiB`) 16-client PQ-mTLS+`PqIdentityBind` fault-injection soaks **completed cleanly** in Phase 7C with `active_refs_after_gc=0`. Multi-hour/24h production soak behavior beyond `30m` remains unverified.
-2. **Release Binary Target Coverage (`DISTRIBUTION.md`):**
-   - Local distribution archives (`dist/uep-0.7.0-rc3-windows-amd64.zip`) are compiled and verified on `x86_64-pc-windows-gnu` only; `x86_64-pc-windows-msvc`, Linux (`x86_64-unknown-linux-gnu`), and macOS (`aarch64-apple-darwin`) targets were not compiled on this Windows host.
+1. **Endurance Soaks Executed & Remaining Horizon (`ENDURANCE_TESTING.md`, `MEMORY_PROFILING.md`):**
+   - Phase 7C completed **10-minute (`600.52s`)** (`350,887` ok, `0` err, `584.3 req/s`, peak `990.43 MiB`, final `620.62 MiB`) and **30-minute (`1800.74s`)** (`1,088,778` ok, `0` err, `604.6 req/s`, peak `1,033.19 MiB`, final `706.64 MiB`) 16-client PQ-mTLS+`PqIdentityBind` soaks with `active_refs_after_gc=0`. Phase 8C bounded `AuditLogger` (`16,384`), `idempotency_cache` (`4,096`), `async_jobs` (`2,048`), and `sessions` (`4,096`), cutting the `180.76s` soak final RSS to **`161.14 MiB`** (`peak 763.49 MiB`, `301.28s` `188,915` ok / `0` err). Multi-hour (`>= 1h` / 24h) post-fix soaks remain unexecuted on this host.
+2. **Release Binary & npm Publication Status (`NPM_DISTRIBUTION.md`, `PACKAGE_COMPATIBILITY.md`):**
+   - All 6 npm packages (`0.8.0-beta.1`) are built, SHA-256 checksummed, tarball-audited, and verified via clean outside-workspace `npm install --offline`, but are **NOT published on `npmjs.org` yet** (`npm whoami` returns `ENEEDAUTH`, packages retain `"private": true` pending interactive owner login & manifest sign-off).
+   - Native bundled `@uep/runtime` binary covers `win32-x64` (`x86_64-pc-windows-gnu`) only; Linux/macOS/`windows-msvc` fail explicitly (`UEP-E101`) unless `UEP_RUNTIME_BIN` is supplied. Pure Node TLS in `@uep/sdk` lacks native `ML-DSA-65` exporter `PqIdentityBind`.

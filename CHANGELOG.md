@@ -2,6 +2,20 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.8.0-beta.1-phase8] - 2026-12-17
+### Added & Verified
+- **Phase 8A Evaluation Audit (`PHASE8A_EVALUATION_AUDIT.md`, `eval-lab/phase7e_corrected_audit.json`):**
+  - Preserved raw `phase7e_results.json`, fixed `p7e_simple_03` oracle under deterministic `primary_key_id_asc_stable` ordering (`48/48` UEP GT), audited multi-turn MCP (`36 -> 48/48`) and real `node -e` Code Mode (`48/48`), and exposed loose Phase 7 simulator artifacts.
+- **Phase 8B Adaptive Interface & Dynamic Contracts (`crates/uep-core/src/adaptive.rs`, `ADAPTIVE_INTERFACE.md`, `NATIVE_OPERATION_CONTRACTS.md`):**
+  - Implemented 4-mode `AdaptiveInterface` (`Direct`, `Semantic`, `Pattern`, `Graph`), `RepresentationSelector`, selective `NativeContractGenerator` (`0.23ms` @ 100 -> `92.25ms` @ 100k capabilities, zero scope leaks), `CognitiveSchemaGraph::infer_unique_partner`, and CLI `contracts` / `eval-adaptive`.
+- **Phase 8C Constrained Generation & Memory Retention (`crates/uep-host/src/grammar.rs`, `CONSTRAINED_GENERATION.md`, `MEMORY_PROFILING.md`):**
+  - Implemented incremental JSON pushdown automaton token masking (`IncrementalJsonGrammar` / `IncrementalJsonAutomaton`) rejecting malformed syntax & disallowed ops token-by-token outside `uep-core`.
+  - Bounded `AuditLogger` (`16,384` hash-chained ring), `idempotency_cache` (`4,096` + session close purge), `async_jobs` (`2,048`), and `sessions` (`4,096`), verifying `180.76s` soak final RSS drop to `161.14 MiB` and `301.28s` zero-error stability (`188,915` ops).
+- **Phase 8D/8E Official npm Workspace & Clean Validation (`packages/*`, `NPM_DISTRIBUTION.md`, `PACKAGE_COMPATIBILITY.md`, `NPM_RELEASE_CHECKLIST.md`, `NPM_PUBLICATION_MANIFEST.json`):**
+  - Built zero-dependency dual ESM+CJS+`.d.ts` packages (`@uep/sdk`, `@uep/provider`, `@uep/runtime`, `@uep/host`, `@uep/cli`, `@uep/conformance` at `0.8.0-beta.1`, marked `private: true` pre-approval), verified `.tgz` contents/SHA-256s and clean-dir install/uninstall (`node tools/validate_npm_packages.mjs`).
+- **Phase 8F Fresh Evaluation & Controlled Ablation (`PHASE8_EVALUATION.md`, `eval-lab/phase8f_results.json`, `eval-lab/phase8f_ablation.json`):**
+  - Verified `10/10` canonical GT; on `Qwen2.5-0.5B-Instruct`, `uep_vnext` achieved `70.0%` (`multi_provider` `0% -> 50%`) ahead of strict `direct_native` / `mcp` / real Node `codemode_node` (`60.0%`), on `SmolLM2-135M`, `uep_pattern` led (`50.0%` vs `0.0%` real Node `codemode_node`), and scoped+CFG ablation reduced total tokens by `-71.2%` (`289.6` tok) with `70.0%` 1st-attempt syntax validity.
+
 ## [0.7.0-rc3-phase7] - 2026-12-17
 ### Added & Verified
 - **Phase 7A Native AI Host & Canonical Configuration (`crates/uep-host`, `NATIVE_AI_HOST.md`):**

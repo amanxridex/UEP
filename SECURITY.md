@@ -56,9 +56,10 @@ UEP assumes the **caller instructions may come from an untrusted or prompt-injec
 
 ---
 
-## 5. Release-Candidate Security Disclosure Policy (`0.6.0-rc2`)
+## 5. Release-Candidate Security Disclosure Policy (`0.8.0-beta.1`)
 
-- **Vulnerability Reporting:** Report suspected security flaws privately to repository maintainers with reproduction steps and affected crate/protocol version (`0.6.0-rc2`); do not open public issues for exploitable cryptographic, sandbox, or authorization bypasses prior to coordinated remediation.
-- **SBOM & Hygiene Verification:** Verify zero external forbidden protocol deps and zero secret matches across workspace + Git history using `python tools/audit_hygiene.py`.
+- **Vulnerability Reporting:** Report suspected security flaws privately to repository maintainers with reproduction steps and affected crate/package/protocol version; do not open public issues for exploitable cryptographic, sandbox, or authorization bypasses prior to coordinated remediation.
+- **SBOM & Hygiene Verification:** Verify zero external forbidden protocol deps and zero secret matches across workspace + Git history using `python tools/audit_hygiene.py`, and audit every npm `.tgz` archive allowlist cleanly using `node tools/validate_npm_packages.mjs`.
 - **Mandatory PQ App Identity Gate (`Phase 6C`):** `RuntimeServer::with_pq_app_identity_gate` rejects every `Handshake`, `Discover`, `Execute`, or `ControlHealth` frame until bidirectional TLS-exporter-bound `ML-DSA-65` proof (`PqIdentityBind 0x23` / `PqIdentityAck 0x24`) succeeds (`phase6c_security_assurance_tests`).
-- **Cryptographic & Formal Caveats (`KNOWN_LIMITATIONS.md`):** Official `tlc2.TLC` verified `Inv1`–`Inv21` (`38,480,681` states generated on `UEPCombinedReduced.tla`) plus temporal liveness (`UEPCompositionalLiveness.tla`), while symbolic Dolev-Yao proving (`ProVerif`/`Tamarin`) and independent specialist cryptographic audit remain pre-GA requirements (`SECURITY_AUDIT_PACKAGE.md`, `SECURITY_ASSURANCE.md`).
+- **npm Transport Profile Separation (`PACKAGE_COMPATIBILITY.md`):** `@uep/sdk` restricts `dev_loopback` to `127.0.0.1`/`localhost` (`UEP-E303`) and explicitly separates pure Node TLS 1.3 transport encryption from native Rust `@uep/runtime` exporter-bound `ML-DSA-65` (`PqIdentityBind`) identity verification.
+- **Cryptographic & Formal Caveats (`KNOWN_LIMITATIONS.md`):** Official `tlc2.TLC` verified `Inv1`–`Inv21` (`38,480,681` states generated on `UEPCombinedReduced.tla`) plus temporal liveness (`UEPCompositionalLiveness.tla`), while symbolic Dolev-Yao proving (`ProVerif`/`Tamarin`) and independent specialist cryptographic audit remain pre-GA requirements (`SECURITY_AUDIT_PACKAGE.md`, `INDEPENDENT_SECURITY_REVIEW.md`).

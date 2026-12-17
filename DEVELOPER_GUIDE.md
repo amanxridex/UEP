@@ -70,3 +70,18 @@ target\release\uep-cli.exe conformance --profile all
 # Verify Quantum Guard PQC handshake, ML-DSA-65 ExecutionAuthority, and RFC 6962 Merkle audit ledger
 target\release\uep-cli.exe security
 ```
+
+---
+
+## 5. Official Experimental npm Packages (`0.8.0-beta.1`, Pre-Publish Local Workspace)
+
+When building with Node.js `>= 20.0.0`, the npm workspace under `packages/*` provides zero-dependency packages (`@uep/sdk`, `@uep/provider`, `@uep/runtime`, `@uep/host`, `@uep/cli`, `@uep/conformance`):
+
+```powershell
+# Build & verify all 6 packages locally
+node tools/build_npm_packages.mjs
+npm test --workspaces
+node tools/validate_npm_packages.mjs
+```
+
+See [NPM_DISTRIBUTION.md](NPM_DISTRIBUTION.md) and [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) for registry scope status, binary checksum rules, and security boundaries.
