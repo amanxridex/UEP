@@ -188,7 +188,25 @@ class IncrementalJsonAutomaton:
         return False
 
 
-def build_incremental_json_logits_processor(tok, prompt_len: int, schema: dict):
+    def clone(self):
+        c = IncrementalJsonAutomaton()
+        c.allowed_ops = self.allowed_ops
+        c.allowed_keys = self.allowed_keys
+        c.req_keys = self.req_keys
+        c.stack = [list(x) for x in self.stack]
+        c.started = self.started
+        c.finished = self.finished
+        c.in_str = self.in_str
+        c.str_is_key = self.str_is_key
+        c.esc = self.esc
+        c.cur_str = self.cur_str
+        c.prim = self.prim
+        c.seen_keys = set(self.seen_keys)
+        c.last_key = self.last_key
+        return c
+
+
+def build_incremental_json_logits_processor(tok, prompt_len: int, schema: dict, piece_cache=None):
     """Token-by-token incremental parser-state LogitsProcessor (masks invalid syntax & disallowed ops)."""
     from transformers import LogitsProcessor
     import torch
@@ -196,6 +214,9 @@ def build_incremental_json_logits_processor(tok, prompt_len: int, schema: dict):
     allowed_ops = schema.get("allowed_ops", [])
     allowed_keys = schema.get("allowed_top_keys", [])
     req_keys = schema.get("required_top_keys", [])
+    if piece_cache is None:
+        vsize = len(tok)
+        piece_cache = {i: tok.decode([i], skip_special_tokens=False) for i in range(vsize)}
     struct_ids = []
     for s in ("{", "}", '"', ":", ",", "[", "]", "true", "false", "null", " "):
         ids = tok.encode(s, add_special_tokens=False)
@@ -206,28 +227,29 @@ def build_incremental_json_logits_processor(tok, prompt_len: int, schema: dict):
     class _IncrementalJsonProcessor(LogitsProcessor):
         def __call__(self, input_ids, scores):
             gen_ids = input_ids[0][prompt_len:].tolist()
-            prefix = tok.decode(gen_ids, skip_special_tokens=False)
-            top_vals, top_idxs = torch.topk(scores[0], k=min(96, scores.shape[-1]))
+            prefix = "".join(piece_cache.get(gid, "") for gid in gen_ids)
+            top_vals, top_idxs = torch.topk(scores[0], k=min(48, scores.shape[-1]))
             valid = []
-            # Check complete stop condition for EOS first
             base_auto = IncrementalJsonAutomaton(allowed_ops, allowed_keys, req_keys)
-            if prefix and base_auto.feed(prefix) and base_auto.is_complete() and eos_id is not None:
+            prefix_ok = base_auto.feed(prefix) if prefix else True
+            if prefix and prefix_ok and base_auto.is_complete() and eos_id is not None:
                 valid.append(eos_id)
-            for tid in top_idxs.tolist():
-                if tid == eos_id:
-                    continue
-                piece = tok.decode([tid], skip_special_tokens=False)
-                if not piece or "\ufffd" in piece:
-                    continue
-                a = IncrementalJsonAutomaton(allowed_ops, allowed_keys, req_keys)
-                if a.feed(prefix + piece):
-                    valid.append(tid)
-            if not valid:
-                for tid in struct_ids:
-                    piece = tok.decode([tid], skip_special_tokens=False)
-                    a = IncrementalJsonAutomaton(allowed_ops, allowed_keys, req_keys)
-                    if a.feed(prefix + piece):
+            if prefix_ok:
+                for tid in top_idxs.tolist():
+                    if tid == eos_id:
+                        continue
+                    piece = piece_cache.get(tid, "")
+                    if not piece or "\ufffd" in piece:
+                        continue
+                    a = base_auto.clone()
+                    if a.feed(piece):
                         valid.append(tid)
+                if not valid:
+                    for tid in struct_ids:
+                        piece = piece_cache.get(tid, "")
+                        a = base_auto.clone()
+                        if a.feed(piece):
+                            valid.append(tid)
             if valid:
                 mask = torch.full_like(scores, float("-inf"))
                 mask[:, valid] = scores[:, valid]
