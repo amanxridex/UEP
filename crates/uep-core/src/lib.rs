@@ -1,5 +1,6 @@
 //! UEP Core Library — Language, Protocol, Planner, Security, Reference Manager, and Runtime.
 
+pub mod adaptive;
 pub mod ast;
 pub mod authority;
 pub mod budget;

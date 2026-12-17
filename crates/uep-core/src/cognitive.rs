@@ -114,6 +114,40 @@ impl CognitiveSchemaGraph {
             ))
         }
     }
+
+    /// Deterministically resolves a unique foreign-key partner target when the caller omits
+    /// `right` (e.g. `{"op":"join_agg","target":"customers",...}`). Fails closed if zero or >1
+    /// materially different partners exist in the authorized schema graph.
+    pub fn infer_unique_partner(&self, source: &str) -> UepResult<(String, String, String)> {
+        let mut partners = Vec::new();
+        for fk in &self.foreign_keys {
+            if fk.left_target == source {
+                partners.push((
+                    fk.right_target.clone(),
+                    fk.left_col.clone(),
+                    fk.right_col.clone(),
+                ));
+            } else if fk.right_target == source {
+                partners.push((
+                    fk.left_target.clone(),
+                    fk.right_col.clone(),
+                    fk.left_col.clone(),
+                ));
+            }
+        }
+        if partners.len() == 1 {
+            Ok(partners.remove(0))
+        } else {
+            Err(UepError::new(
+                ErrorCode::ValidationError,
+                format!(
+                    "Ambiguous or missing foreign-key partner for '{}' ({} candidate edges)",
+                    source,
+                    partners.len()
+                ),
+            ))
+        }
+    }
 }
 
 /// Typed operation variants of **UEP Semantic Language vNext**.
@@ -249,9 +283,10 @@ impl CognitiveCompiler {
             }
             "join_agg" | "cross_join_agg" => {
                 let left = extract_json_str(trimmed, "left")
-                    .ok_or_else(|| UepError::new(ErrorCode::ParseError, "Missing 'left'"))?;
-                let right = extract_json_str(trimmed, "right")
-                    .ok_or_else(|| UepError::new(ErrorCode::ParseError, "Missing 'right'"))?;
+                    .or_else(|| extract_json_str(trimmed, "target"))
+                    .or_else(|| extract_json_str(trimmed, "from"))
+                    .ok_or_else(|| UepError::new(ErrorCode::ParseError, "Missing 'left' or 'target'"))?;
+                let right = extract_json_str(trimmed, "right").unwrap_or_default();
                 let left_filter = extract_kv_object(trimmed, "where")
                     .into_iter()
                     .chain(extract_kv_object(trimmed, "filter"))
@@ -417,20 +452,31 @@ impl CognitiveCompiler {
                 group_by,
                 agg_exprs,
             } => {
+                let (resolved_right, inferred_lk, inferred_rk) = if right.trim().is_empty() {
+                    let (partner, lk, rk) = schema.infer_unique_partner(left)?;
+                    norms.push(format!("Inferred unique FK partner '{}' from schema graph", partner));
+                    inferred += 1;
+                    (partner, Some(lk), Some(rk))
+                } else {
+                    (right.clone(), None, None)
+                };
                 let lh = schema.targets.get(left).ok_or_else(|| {
                     UepError::new(ErrorCode::ValidationError, format!("Unknown left '{}'", left))
                 })?;
-                let rh = schema.targets.get(right).ok_or_else(|| {
-                    UepError::new(ErrorCode::ValidationError, format!("Unknown right '{}'", right))
+                let rh = schema.targets.get(&resolved_right).ok_or_else(|| {
+                    UepError::new(ErrorCode::ValidationError, format!("Unknown right '{}'", resolved_right))
                 })?;
                 inferred += 2;
                 let (lk, rk) = match join_keys {
                     Some(pair) => pair.clone(),
-                    None => {
-                        inferred += 1;
-                        norms.push("Inferred unique foreign-key join predicate from schema graph".into());
-                        schema.infer_join_keys(left, right)?
-                    }
+                    None => match (inferred_lk, inferred_rk) {
+                        (Some(a), Some(b)) => (a, b),
+                        _ => {
+                            inferred += 1;
+                            norms.push("Inferred unique foreign-key join predicate from schema graph".into());
+                            schema.infer_join_keys(left, &resolved_right)?
+                        }
+                    },
                 };
                 let flt = if left_filter.is_empty() {
                     String::new()
@@ -450,7 +496,7 @@ impl CognitiveCompiler {
                 format!(
                     "l = read {}({}=\"{}\"){}\nr = read {}({}=\"{}\")\nj = join(l, r, on=(l.{} == r.{}), kind=\"inner\")\nreturn j | group(by=[{}]) | agg({})",
                     lh.cap_id, lh.arg_name, left, flt,
-                    rh.cap_id, rh.arg_name, right,
+                    rh.cap_id, rh.arg_name, resolved_right,
                     lk, rk, by_cols, agg_clause
                 )
             }
@@ -545,7 +591,7 @@ impl CognitiveCompiler {
     }
 }
 
-fn format_filter_predicate(col: &str, raw_val: &str) -> String {
+pub(crate) fn format_filter_predicate(col: &str, raw_val: &str) -> String {
     if raw_val == "true"
         || raw_val == "false"
         || raw_val.parse::<i64>().is_ok()
@@ -588,7 +634,7 @@ fn normalize_agg_list(aggs: &[String], hint: &TargetSchemaHint) -> String {
     out.join(", ")
 }
 
-fn extract_json_str(src: &str, key: &str) -> Option<String> {
+pub(crate) fn extract_json_str(src: &str, key: &str) -> Option<String> {
     let needle = format!("\"{}\"", key);
     let pos = src.find(&needle)?;
     let rest = src[pos + needle.len()..].trim_start();
@@ -598,7 +644,7 @@ fn extract_json_str(src: &str, key: &str) -> Option<String> {
     Some(rest[..end].to_string())
 }
 
-fn extract_json_usize(src: &str, key: &str) -> Option<usize> {
+pub(crate) fn extract_json_usize(src: &str, key: &str) -> Option<usize> {
     let needle = format!("\"{}\"", key);
     let pos = src.find(&needle)?;
     let rest = src[pos + needle.len()..].trim_start().strip_prefix(':')?.trim_start();
@@ -606,7 +652,7 @@ fn extract_json_usize(src: &str, key: &str) -> Option<usize> {
     digits.parse().ok()
 }
 
-fn extract_str_array(src: &str, key: &str) -> Vec<String> {
+pub(crate) fn extract_str_array(src: &str, key: &str) -> Vec<String> {
     let needle = format!("\"{}\"", key);
     let Some(pos) = src.find(&needle) else {
         return Vec::new();
@@ -634,7 +680,7 @@ fn extract_str_array(src: &str, key: &str) -> Vec<String> {
     out
 }
 
-fn extract_kv_object(src: &str, key: &str) -> Vec<(String, String)> {
+pub(crate) fn extract_kv_object(src: &str, key: &str) -> Vec<(String, String)> {
     let needle = format!("\"{}\"", key);
     let Some(pos) = src.find(&needle) else {
         return Vec::new();

@@ -159,6 +159,28 @@ fn main() {
                 run_eval_intent_with_token(script, "tok_admin");
             }
         }
+        "contracts" => {
+            let readonly = args.iter().any(|a| a == "--readonly");
+            let q = args
+                .iter()
+                .skip(2)
+                .find(|a| !a.starts_with("--"))
+                .map(String::as_str);
+            run_contracts_cli(if readonly { "tok_readonly" } else { "tok_admin" }, q);
+        }
+        "eval-adaptive" => {
+            if args.get(2).map(String::as_str) == Some("--readonly") {
+                let script = args
+                    .get(3)
+                    .expect("Usage: uep-cli eval-adaptive [--readonly] \"<json_or_script>\"");
+                run_eval_adaptive_with_token(script, "tok_readonly");
+            } else {
+                let script = args
+                    .get(2)
+                    .expect("Usage: uep-cli eval-adaptive [--readonly] \"<json_or_script>\"");
+                run_eval_adaptive_with_token(script, "tok_admin");
+            }
+        }
         "eval-vnext" => {
             if args.get(2).map(String::as_str) == Some("--readonly") {
                 let script = args
@@ -1476,6 +1498,91 @@ fn run_eval_vnext_with_token(raw_vnext: &str, token: &str) {
             println!(
                 "@vnext norms={} canonical={}",
                 comp.normalizations.len(),
+                comp.canonical_script.replace('\n', "; ")
+            );
+            println!("{}", encode_response_uctf(&resp));
+            if resp.status != ExecutionStatus::Completed {
+                std::process::exit(1);
+            }
+        }
+        Err(err) => {
+            println!("@error {} {}", err.code.as_str(), err.message);
+            std::process::exit(1);
+        }
+    }
+}
+
+fn run_contracts_cli(token: &str, query: Option<&str>) {
+    use uep_core::adaptive::NativeContractGenerator;
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_contracts".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: token.into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+    let snap = rt.registry_snapshot().expect("registry snapshot");
+    let principal = if token == "tok_readonly" {
+        Principal::new("reader", "acme", ["memdb:read", "ds:read", "fs:read", "math:read"])
+    } else {
+        Principal::new(
+            "admin",
+            "acme",
+            ["memdb:read", "memdb:write", "ds:read", "fs:read", "fs:write", "math:read"],
+        )
+    };
+    let (digest, _, contracts) =
+        NativeContractGenerator::generate(&snap, &principal, None, query, 16, true);
+    println!(
+        "@contracts count={} digest={} session={}",
+        contracts.len(),
+        digest,
+        ack.session_id
+    );
+    println!("{}", NativeContractGenerator::render_prompt(&contracts));
+}
+
+fn run_eval_adaptive_with_token(raw_input: &str, token: &str) {
+    use uep_core::adaptive::AdaptiveInterface;
+    use uep_core::cognitive::CognitiveSchemaGraph;
+    use uep_core::intent_compiler::SemanticCatalogHints;
+
+    let sandbox = env::temp_dir().join("uep_cli_sandbox");
+    let rt = build_demo_runtime(&sandbox);
+    let ack = rt
+        .handshake(HandshakeRequest {
+            client_id: "cli_adaptive".into(),
+            supported_versions: vec!["0.1".into()],
+            auth_token: token.into(),
+            requested_codec: CodecKind::Uctf,
+            session_id: None,
+        })
+        .expect("handshake failed");
+
+    let snap = rt.registry_snapshot().expect("registry snapshot");
+    let principal = if token == "tok_readonly" {
+        Principal::new("reader", "acme", ["memdb:read", "ds:read", "fs:read", "math:read"])
+    } else {
+        Principal::new(
+            "admin",
+            "acme",
+            ["memdb:read", "memdb:write", "ds:read", "fs:read", "fs:write", "math:read"],
+        )
+    };
+    let schema = CognitiveSchemaGraph::with_default_demo();
+    let hints = SemanticCatalogHints::with_default_demo();
+    match AdaptiveInterface::compile(raw_input, &snap, &principal, &schema, &hints, None, 1) {
+        Ok(comp) => {
+            let resp = rt.execute(ExecuteRequest::new(&ack.session_id, &comp.canonical_script));
+            println!(
+                "@adaptive mode={} in_tok={} canon_tok={} canonical={}",
+                comp.mode.as_str(),
+                comp.input_tokens,
+                comp.canonical_tokens,
                 comp.canonical_script.replace('\n', "; ")
             );
             println!("{}", encode_response_uctf(&resp));
