@@ -279,18 +279,23 @@ All metrics below are directly measured locally via `uep-cli bench-p2`, `bench-p
 | [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md), [CONTEXT_ALGEBRA.md](CONTEXT_ALGEBRA.md), [SEMANTIC_LANGUAGE_VNEXT.md](SEMANTIC_LANGUAGE_VNEXT.md) | Phase 5B Cognitive Efficiency, Context Algebra non-interference, & Semantic Language vNext |
 | [EXECUTION_PATTERNS.md](EXECUTION_PATTERNS.md), [REASONING_EFFICIENCY.md](REASONING_EFFICIENCY.md), [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md) | Phase 5C/5F pattern reuse, reasoning-token analysis, & cost-per-success model |
 | [PQ_IDENTITY_SECURITY.md](PQ_IDENTITY_SECURITY.md), [ADVERSARIAL_TESTING.md](ADVERSARIAL_TESTING.md), [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) | Phase 5A/5D/5E channel-bound PQ auth, adversarial tests, SBOM (`SBOM.json`), & infra boundaries |
-| [ENTERPRISE_ARCHITECTURE.md](ENTERPRISE_ARCHITECTURE.md) & [ENTERPRISE_BENCHMARKS.md](ENTERPRISE_BENCHMARKS.md) | Phase 5E tenant quotas, circuit breaker, & 60s sustained PQ mTLS throughput |
+| [ENTERPRISE_ARCHITECTURE.md](ENTERPRISE_ARCHITECTURE.md) & [ENTERPRISE_BENCHMARKS.md](ENTERPRISE_BENCHMARKS.md) | Phase 5E/6D tenant quotas, circuit breaker, & `1,699.8 req/s` 60s PQ mTLS throughput |
+| [ARCHITECTURE_FREEZE.md](ARCHITECTURE_FREEZE.md) & [PHASE6_AUDIT.md](PHASE6_AUDIT.md) | Phase 6A frozen 9-layer crate boundaries & dependency/security consolidation |
+| [SECURITY_AUDIT_PACKAGE.md](SECURITY_AUDIT_PACKAGE.md) | Phase 6C external cryptographic audit bundle (`Inv1`–`Inv21` combined TLC proof) |
+| [PERFORMANCE_PROFILING.md](PERFORMANCE_PROFILING.md) & [COMPARATIVE_EVALUATION.md](COMPARATIVE_EVALUATION.md) | Phase 6D 12-stage runtime profiling & Phase 6E 104-task / CPU AI evaluation |
+| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [SDK_REFERENCE.md](SDK_REFERENCE.md), [CLI_REFERENCE.md](CLI_REFERENCE.md) | Phase 6F developer workflows, `< 50`-line Rust/Python/TS SDK guides, & CLI docs |
+| [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md), [COMPATIBILITY.md](COMPATIBILITY.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [RELEASE_CANDIDATE.md](RELEASE_CANDIDATE.md) | Phase 6G 6 conformance profiles, wire/ABI stability, transparent blockers, & `0.6.0-rc2` summary |
 
 ---
 
-## Compatibility & Operational Verification Matrix (0.5.0-rc1)
+## Compatibility & Operational Verification Matrix (`0.6.0-rc2`)
 
-| Component | Language / Artifact | Verified Offline Check |
+| Component | Language / Artifact | Verified Offline & Live Check |
 |---|---|---|
-| Core Runtime, Algebra, Cognitive & PQ Guard | Rust (`crates/uep-core`) | `cargo test --workspace --quiet` (`68/68` tests across workspace, zero `NVIDIA_API_KEY`) |
-| Providers, SDK, Fabric, & Native App | Rust (`uep-providers`, `uep-sdk`, `uep-transport`, `uep-app`) | `phase5d_live_validation_tests`, `phase4e_fabric_tests`, `sustained-bench 60 8` (`62,998` ops, `0` errors) |
-| External Language Clients & SDKs | Python 3 (`clients/python/`, `sdk/python/`), TypeScript (`clients/typescript/`, `sdk/typescript/`) | Shared `conformance/vectors.json` + 5-process TCP interop |
-| Formal Assurance & Supply Chain | TLA+ (`formal/UEPPhase5Extensions.tla`), SBOM (`SBOM.json`) | Official `tlc2.TLC` (`77.79M` states, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
+| Core Runtime, Algebra, Cognitive & PQ Guard | Rust (`crates/uep-core`) | `cargo test --workspace --quiet` & `cargo test -p uep-core --all-features --quiet` |
+| Live External Daemons & Distributed PQ mTLS | Rust (`uep-providers`, `uep-transport`, `uep-app`) | Live **PostgreSQL 16.4** (`10k`/`100k`/`1M` pushdown, RLS, TLS, restart recovery) & **RustFS S3 v1.0.7** (`phase6b_live_infra_tests`); `60.08 s` PQ mTLS `1,699.8 req/s` (`102,125` ok, `0` err) |
+| External Language Clients, SDKs & Standalone App | Python 3 (`clients/python/`, `sdk/python/`), TypeScript (`clients/typescript/`, `sdk/typescript/`), `examples/standalone_inventory/` | `python conformance/run_conformance.py` covering all `6` profiles + standalone `< 35`-line Python/TS polyglot join |
+| Formal Assurance & Supply Chain | TLA+ (`formal/UEPCombinedReduced.tla`, `formal/UEPCompositionalLiveness.tla`), `SBOM.json` | Official `tlc2.TLC` (`38.48M` states covering `Inv1`–`Inv21`, `0` violations) & `python tools/audit_hygiene.py` (`0` secrets, `0` forbidden deps) |
 
 ---
 

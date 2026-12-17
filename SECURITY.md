@@ -56,8 +56,9 @@ UEP assumes the **caller instructions may come from an untrusted or prompt-injec
 
 ---
 
-## 5. Release-Candidate Security Disclosure Policy (Phase 5G)
+## 5. Release-Candidate Security Disclosure Policy (`0.6.0-rc2`)
 
-- **Vulnerability Reporting:** Report suspected security flaws privately to repository maintainers with reproduction steps and affected crate/protocol version (`0.5.0-rc1`); do not open public issues for exploitable cryptographic, sandbox, or authorization bypasses prior to coordinated remediation.
-- **SBOM & Hygiene Verification:** Generate [SBOM.json](file:///c:/Users/User/UEP/SBOM.json) and verify zero secret matches across workspace + Git history using `python tools/audit_hygiene.py`.
-- **Cryptographic Caveat:** Independent specialist cryptographic audit and symbolic ProVerif/Tamarin verification are mandatory prerequisites before production multi-tenant deployment. See [PQ_IDENTITY_SECURITY.md](file:///c:/Users/User/UEP/PQ_IDENTITY_SECURITY.md) and [SECURITY_ASSURANCE.md](file:///c:/Users/User/UEP/SECURITY_ASSURANCE.md).
+- **Vulnerability Reporting:** Report suspected security flaws privately to repository maintainers with reproduction steps and affected crate/protocol version (`0.6.0-rc2`); do not open public issues for exploitable cryptographic, sandbox, or authorization bypasses prior to coordinated remediation.
+- **SBOM & Hygiene Verification:** Verify zero external forbidden protocol deps and zero secret matches across workspace + Git history using `python tools/audit_hygiene.py`.
+- **Mandatory PQ App Identity Gate (`Phase 6C`):** `RuntimeServer::with_pq_app_identity_gate` rejects every `Handshake`, `Discover`, `Execute`, or `ControlHealth` frame until bidirectional TLS-exporter-bound `ML-DSA-65` proof (`PqIdentityBind 0x23` / `PqIdentityAck 0x24`) succeeds (`phase6c_security_assurance_tests`).
+- **Cryptographic & Formal Caveats (`KNOWN_LIMITATIONS.md`):** Official `tlc2.TLC` verified `Inv1`–`Inv21` (`38,480,681` states generated on `UEPCombinedReduced.tla`) plus temporal liveness (`UEPCompositionalLiveness.tla`), while symbolic Dolev-Yao proving (`ProVerif`/`Tamarin`) and independent specialist cryptographic audit remain pre-GA requirements (`SECURITY_AUDIT_PACKAGE.md`, `SECURITY_ASSURANCE.md`).

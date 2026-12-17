@@ -2,6 +2,22 @@
 
 All notable changes to the Universal Execution Protocol (UEP) project will be documented in this file.
 
+## [0.6.0-rc2-phase6] - 2026-12-17
+### Added & Refined
+- **Phase 6A Architecture Freeze & Audit (`ARCHITECTURE_FREEZE.md`, `PHASE6_AUDIT.md`):**
+  - Locked `9`-layer workspace boundaries and `UEP\x02` wire semantics; removed unused `sha3` dependency and gated `experimental-privacy` off by default.
+- **Phase 6B Live Infrastructure Validation (`LIVE_PROVIDER_VALIDATION.md`, `scripts/setup_live_infra.ps1`, `phase6b_live_infra_tests`, `phase6b_app_live_workflow_tests`):**
+  - Validated `PostgresProvider` live against **PostgreSQL 16.4** (TLS 1.3 `SSLRequest`, SCRAM-SHA-256, `ENABLE ROW LEVEL SECURITY`, `pg.tx_insert_all` atomic rollback, bounded pool, `pg_ctl restart` recovery, pushdown at `10k` `5.61ms` / `100k` `23.97ms` / `1M` `146.32ms`) and `ObjectStorageProvider` live against **RustFS S3 v1.0.7** (AWS SigV4, S3 XML bucket/version listing, range+SHA-384, retries). Blocked status for Supabase container stack and Google Drive OAuth preserved openly.
+- **Phase 6C Complete Security Assurance (`FORMAL_VERIFICATION.md`, `SECURITY_AUDIT_PACKAGE.md`, `phase6c_security_assurance_tests`):**
+  - Wired mandatory bidirectional exporter-bound `PqIdentityBind` (`0x23`/`0x24`, `ML-DSA-65`) gate blocking all pre-auth ops on `RuntimeServer`.
+  - Official `tlc2.TLC` verified all `21` invariants simultaneously on `formal/UEPCombinedReduced.tla` (`38,480,681` states, `2,476,800` distinct, `0` violations) plus temporal liveness on `formal/UEPCompositionalLiveness.tla` (`29` states).
+- **Phase 6D Extreme Performance Refinement (`PERFORMANCE_PROFILING.md`, `ENTERPRISE_BENCHMARKS.md`):**
+  - Added pre-warmed `RuntimeWorkerPool`, `CompiledPlanCache`, lock-free AEAD ref sealing/opening (`AtomicU64`), and single-mutex `AuditLogger`; 60s PQ-mTLS throughput increased `+61.9%` (`1,049.6 -> 1,699.8 req/s`, `102,125` ok, `0` err, `p50=0.229ms`, `p99=24.207ms`); `W2_CrossJoinAgg` improved `9.06x` (`3,864.7 -> 35,010.2 req/s`).
+- **Phase 6E Fresh Comparative AI Evaluation (`COMPARATIVE_EVALUATION.md`, `eval-lab/run_phase6e_eval.py`, `eval-lab/phase6e_results.json`):**
+  - Fixed `CognitiveCompiler` boolean literal & `fs_read`/`write_insert` security lowering (`104/104` ground truth on all `4` UEP representations), measured HF tokenizer CIs, and evaluated live `Qwen2.5-0.5B-Instruct` & `SmolLM2-135M-Instruct` CPU inference (`uep_pattern` tied top `66.7%` Qwen2.5 with `-11.1%` fewer tokens & led `44.4%` SmolLM2; fresh NIM marked `BLOCKED_NO_REPLACEMENT_KEY`).
+- **Phase 6F/6G Developer Ecosystem, Conformance & RC2 (`DEVELOPER_GUIDE.md`, `SDK_REFERENCE.md`, `CLI_REFERENCE.md`, `CONFORMANCE_PROFILES.md`, `COMPATIBILITY.md`, `KNOWN_LIMITATIONS.md`, `RELEASE_CANDIDATE.md`):**
+  - Added canonical `uep-cli` subcommands (`init`, `runtime`, `provider`, `discover`, `execute`, `validate`, `conformance`, `security`), TextMate `.uep` grammar (`editor/uep.tmLanguage.json`), external polyglot `< 35`-line Python + TS provider example (`examples/standalone_inventory/`), and 6-profile cross-language conformance runner (`conformance/run_conformance.py`).
+
 ## [0.5.0-rc1-phase5] - 2026-12-17
 ### Added
 - **Phase 5A Post-Quantum Identity & Security Assurance (`uep-transport::tls`, `formal/UEPPhase5Extensions.tla`, `tools/audit_hygiene.py`, `SBOM.json`):**

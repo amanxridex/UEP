@@ -56,6 +56,16 @@
 - [x] **5E Enterprise Fabric, Adversarial Security & 60s Sustained Load:** Per-tenant quotas, queueing-weighted placement, cooldown circuit breaker (`ENTERPRISE_ARCHITECTURE.md`), `62,998`-op 60.02s 8-client PQ mTLS sustained load (`1,049.6 req/s`, `0` errors, `ENTERPRISE_BENCHMARKS.md`), and adversarial injection/Merkle/fuzz tests (`ADVERSARIAL_TESTING.md`)
 - [x] **5F/5G Economic & Tokenizer Eval, Prior Art & RC Foundation:** `104` fresh Phase 5 tasks (`104/104` CLI verified, local Qwen2.5/SmolLM2 tokenized), 720-run NIM bootstrap CI & USD-per-success model (`ECONOMIC_EFFICIENCY.md`), expanded `PRIOR_ART.md`, `SBOM.json`, and release disclosure policy (fresh NIM live inference marked blocked awaiting replacement `NVIDIA_API_KEY`)
 
-## Future Ecosystem & External Production Deployment
-- Live external daemon verification (`postgres.exe` / Docker, MinIO S3, local Supabase Docker, and OAuth-authorized test Google Drive) once container/daemon infrastructure and replacement inference/OAuth credentials are provisioned
-- Symbolic protocol proof verification using `ProVerif` / `Tamarin` and external third-party cryptographic audit prior to production deployment
+## Phase 6: Architecture Maturity, Independent Validation & Release Engineering (`0.6.0-rc2` Complete)
+- [x] **6A Architecture Freeze & Audit:** Locked 9-layer subsystem boundaries, removed unused `sha3`, strictly feature-gated `experimental-privacy` (`ARCHITECTURE_FREEZE.md`, `PHASE6_AUDIT.md`)
+- [x] **6B Live Infrastructure Validation:** Provisioned portable **PostgreSQL 16.4** (`10k`/`100k`/`1M` real rows, RLS, TLS, SCRAM-SHA-256, restart recovery) & **RustFS S3 v1.0.7** (SigV4, XML listing, versioning, range + SHA-384, retry); Supabase Docker & Google Drive OAuth explicitly tracked as blocked (`LIVE_PROVIDER_VALIDATION.md`)
+- [x] **6C Complete Security Assurance:** Mandatory `PqIdentityBind` pre-auth transport gate (`phase6c_security_assurance_tests`), unified 21-invariant TLC model `UEPCombinedReduced.tla` (`38.48M` states, `0` violations) + temporal liveness proof (`UEPCompositionalLiveness.tla`), & audit bundle (`FORMAL_VERIFICATION.md`, `SECURITY_AUDIT_PACKAGE.md`)
+- [x] **6D Extreme Performance Refinement:** Pre-warmed `RuntimeWorkerPool`, `CompiledPlanCache`, lock-free AEAD refs, `Mutex` audit sink; 60s PQ-mTLS throughput improved `+61.9%` (`1,049.6 -> 1,699.8 req/s`, `102,125` ok, `0` err, `p50=0.229ms`, `p99=24.207ms`; `W2_CrossJoinAgg` `9.06x`) (`PERFORMANCE_PROFILING.md`, `ENTERPRISE_BENCHMARKS.md`)
+- [x] **6E Fresh Comparative AI Evaluation:** `104/104` ground truth across all 4 UEP forms, exact HuggingFace tokenizer CIs, live Qwen2.5 + SmolLM2 runs (`COMPARATIVE_EVALUATION.md`; fresh NIM live runs marked `BLOCKED_NO_REPLACEMENT_KEY`)
+- [x] **6F Developer Ecosystem & Standalone Example:** Canonical CLI (`init`, `runtime`, `provider`, `discover`, `execute`, `validate`, `conformance`, `security`), TextMate grammar, & external standalone polyglot Python+TS example (`DEVELOPER_GUIDE.md`, `SDK_REFERENCE.md`, `CLI_REFERENCE.md`)
+- [x] **6G Conformance Standard & RC2:** 6 composable conformance profiles, frozen `0.x` wire/ABI compatibility, honest known-limitations & RC2 dossier (`CONFORMANCE_PROFILES.md`, `COMPATIBILITY.md`, `KNOWN_LIMITATIONS.md`, `RELEASE_CANDIDATE.md`, `conformance/run_conformance.py`)
+
+## Pre-GA Production Prerequisites (`1.0.0`)
+- Independent third-party human cryptographic security audit of `SECURITY_AUDIT_PACKAGE.md` and symbolic protocol verification via `ProVerif` / `Tamarin`
+- Full local multi-container Supabase test execution (on Docker/WSL2 host), OAuth-authorized non-production Google Drive live test, fresh replacement-key `NVIDIA_API_KEY` evaluation, and `10m`/`30m` endurance soak execution
+- Upstream `rustls-webpki` ML-DSA X.509 handshake certificate OID standardization to complement application-layer `PqIdentityBind`

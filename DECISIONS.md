@@ -280,5 +280,13 @@ This document records the foundational architectural decisions for the **Univers
 ## ADR-028: Honest Separation of TLS 1.3 Classical Handshake Auth vs. Channel-Bound App PQ Auth (Phase 5A)
 
 - **Status:** Accepted
-- **Decision:** Keep RFC 8446 TLS 1.3 peer handshakes standard via `rustls` (`X25519MLKEM768` + `Ed25519`, reporting `transport_auth_pq_resistant = false`), while layering optional application-level `ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65` identity proofs bound to TLS 1.3 `export_keying_material`.
+- **Decision:** Keep RFC 8446 TLS 1.3 peer handshakes standard via `rustls` (`X25519MLKEM768` + `Ed25519`, reporting `transport_auth_pq_resistant = false`), while layering optional application-layer `ML-DSA-65` / `Hybrid-Ed25519+ML-DSA-65` identity proofs bound to TLS 1.3 `export_keying_material`.
 - **Rationale:** Upholds zero custom TLS extensions while adding verifiable FIPS 204 identity proof-of-possession prior to upstream `rustls-webpki` ML-DSA X.509 OID standardization.
+
+---
+
+## ADR-029: Architecture Freeze, Pre-Auth `PqIdentityBind` Gate & State-Space Reduction (Phase 6)
+
+- **Status:** Accepted
+- **Decision:** Lock the 9-layer crate/module architecture and `UEP\x02` wire compatibility for `0.x` ([ARCHITECTURE_FREEZE.md](file:///c:/Users/User/UEP/ARCHITECTURE_FREEZE.md)); promote `PqIdentityBind` (`0x23`/`0x24`) into a strict pre-auth gate in `uep-transport` blocking all protocol frames before exporter proof succeeds; replace unreduced monolithic TLC configurations with bounded combined (`UEPCombinedReduced.tla`) and compositional liveness (`UEPCompositionalLiveness.tla`) specifications; and standardize conformance into six independently testable profiles ([CONFORMANCE_PROFILES.md](file:///c:/Users/User/UEP/CONFORMANCE_PROFILES.md)).
+- **Rationale:** Fixes pre-auth protocol sequencing before GA, achieves exhaustive 21-invariant TLC termination without unverified abstractions, and gives external adopters clear `0.x` compatibility contracts and modular conformance testing.

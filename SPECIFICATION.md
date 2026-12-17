@@ -212,3 +212,10 @@ See [SEMANTIC_CORE.md](SEMANTIC_CORE.md), [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md)
 - **Standardised Hybrid PQ TLS 1.3 mTLS (`uep-transport::tls`):** RFC 8446 mTLS using `X25519MLKEM768 (0x11EC)` and `MLKEM1024 (0x0202)` across all 5 cluster paths (`Client<->Runtime`, `Runtime<->Provider`, `Provider<->Registry`, `Runtime<->Registry`, `Admin`).
 - **Universal Intent Compiler & Adaptive Semantic Grammar (`UEP-ASG 0.4`):** Deterministic 14-primitive normalization and lowering (`UNIVERSAL_INTENT_COMPILER.md`, `SEMANTIC_GRAMMAR.md`) translating compact model-facing intent pipelines into canonical UEP ASTs without a router LLM.
 - **Distributed Fabric, Locality & Context Synchronisation:** Multi-node health probing, `DataResidencyPolicy` enforcement, idempotent read failover (`UEP_FABRIC.md`), cost-based source pushdown (`DATA_LOCALITY.md`), SHA-384 row/schema delta sync with zero-grace revocation eviction (`CONTEXT_SYNCHRONISATION.md`), and compositional `TransformationCertificate` verification (`DISTRIBUTED_AUTHORITY.md`).
+
+---
+
+## 15. Phase 6 Freeze, PQ App Identity Gate & Conformance Profiles (`v0.6.0-rc2`)
+
+- **Frozen Wire Framing & Opcodes (`COMPATIBILITY.md`):** Adds bidirectional `PqIdentityBind (0x23)` and `PqIdentityAck (0x24)` bound to RFC 8446 TLS 1.3 `export_keying_material`, enforced on every session prior to `Handshake`, `Discover`, `Execute`, or `ControlHealth` when `PqAppIdentityPolicy` is enabled (`uep-transport`).
+- **Modular Conformance Profiles (`CONFORMANCE_PROFILES.md`):** Standardizes conformance verification into six composable profiles (`UEP Core`, `UEP Semantic`, `UEP Distributed`, `UEP Secure`, `UEP Context`, `UEP Provider`), executable via `uep-cli conformance --profile <name>` and `python conformance/run_conformance.py`.
