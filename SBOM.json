@@ -1,6 +1,6 @@
 {
   "schema": "uep-sbom-v1",
-  "workspace_crates": 6,
+  "workspace_crates": 7,
   "external_dependencies": 155,
   "forbidden_protocol_deps_found": [],
   "packages": [
@@ -20,6 +20,13 @@
     },
     {
       "name": "uep-core",
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0",
+      "workspace": true,
+      "source": "workspace"
+    },
+    {
+      "name": "uep-host",
       "version": "0.1.0",
       "license": "MIT OR Apache-2.0",
       "workspace": true,
