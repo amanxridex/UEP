@@ -242,9 +242,10 @@ console.log('@clean_consumer_cjs PASS');
       schema: 'uep-npm-publication-manifest-v1',
       status: 'READY_FOR_OWNER_APPROVAL_NOT_PUBLISHED',
       npm_whoami_observed: 'amanx9',
-      requested_npm_username: 'ueprotocol',
+      npm_org: 'ueprotocol',
+      org_membership_verified: 'amanx9 - owner',
+      registry: 'https://registry.npmjs.org/',
       requested_scope: '@ueprotocol',
-      scope_registry_check: 'E404 Not Found on registry.npmjs.org (must create/claim org @ueprotocol or login as ueprotocol)',
       public_tag: 'beta',
       packages: manifestPackages,
     };

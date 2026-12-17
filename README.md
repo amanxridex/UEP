@@ -2,9 +2,81 @@
 
 **An independent, AI-native communication and deterministic execution protocol designed from first principles.**
 
-UEP replaces tool-driven RPC wrappers (MCP), JSON-RPC/OpenAPI boilerplate, and imperative JS sandboxes (Code Mode) with a compact, capability-typed dataflow language, a deterministic runtime engine, opaque persistent data references, adaptive binary/text wire framing, and multi-process network execution.
-
+> **Release Status (`0.8.0-beta.1`):** **Experimental Developer Preview** published on npm under `--tag beta` (`MIT OR Apache-2.0`). Not production-certified or externally audited — see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md).  
 > **Zero External AI-Framework Dependencies:** UEP's core protocol, language, planner, security engine, and wire specification have zero dependency on Anthropic MCP, Cloudflare Code Mode, OpenAI Agents SDK, Google A2A, LangChain/LangGraph, JSON-RPC, or OpenAPI.
+
+---
+
+## Install from npm (`@ueprotocol/*@beta`)
+
+All six packages are published on `https://registry.npmjs.org/` under `MIT OR Apache-2.0` with **zero third-party npm runtime dependencies**:
+
+```bash
+npm install @ueprotocol/sdk@beta @ueprotocol/provider@beta @ueprotocol/runtime@beta @ueprotocol/host@beta @ueprotocol/conformance@beta
+npx @ueprotocol/cli@beta init my-project
+```
+
+| Package | Version | Purpose | Live npm |
+| --- | --- | --- | --- |
+| `@ueprotocol/sdk` | `0.8.0-beta.1` | Pure Node.js (`>= 20`) ESM/CJS client, `UEP\x02` wire codec, `dev_loopback` & `tls_classical` | https://www.npmjs.com/package/@ueprotocol/sdk |
+| `@ueprotocol/provider` | `0.8.0-beta.1` | Native TypeScript provider SDK (`defineProvider`, `UepTable`, conformance self-test) | https://www.npmjs.com/package/@ueprotocol/provider |
+| `@ueprotocol/runtime` | `0.8.0-beta.1` | Bundled `win32-x64` UEP runtime binary (`CHECKSUMS.sha256` verified) + `UEP_RUNTIME_BIN` hook | https://www.npmjs.com/package/@ueprotocol/runtime |
+| `@ueprotocol/host` | `0.8.0-beta.1` | `AdaptiveHost`, `RepresentationSelector` (`Direct`/`Semantic`/`Pattern`/`Graph`), PDA grammar | https://www.npmjs.com/package/@ueprotocol/host |
+| `@ueprotocol/cli` | `0.8.0-beta.1` | `uep init`, `uep execute`, `uep discover`, `uep conformance` | https://www.npmjs.com/package/@ueprotocol/cli |
+| `@ueprotocol/conformance` | `0.8.0-beta.1` | Cross-package wire, provider, and adaptive-host conformance suite (`runNpmConformance`) | https://www.npmjs.com/package/@ueprotocol/conformance |
+
+> **Platform & Security Notes:**
+> - `@ueprotocol/runtime` (and transitive dependents `@ueprotocol/host`, `@ueprotocol/cli`) bundles a verified `win32-x64` binary; on Linux/macOS, build `uep-cli` from source and set `UEP_RUNTIME_BIN=/path/to/uep-cli`.
+> - Pure Node.js `@ueprotocol/sdk` supports `dev_loopback` and `tls_classical`, and **fails closed (`UEP-E303`)** if `UEP-PQ-Standard` or `UEP-PQ-High` is requested (use `@ueprotocol/runtime` for native Rust PQ-mTLS + `PqIdentityBind`).
+
+### Quick Working Example (Node.js ESM)
+
+```js
+import { defineProvider, verifyTsProviderConformance } from "@ueprotocol/provider";
+import { runRuntimeCommand } from "@ueprotocol/runtime";
+import { AdaptiveHost, RepresentationSelector } from "@ueprotocol/host";
+import { runNpmConformance } from "@ueprotocol/conformance";
+
+const provider = defineProvider({
+  namespace: "demo.math",
+  capabilities: [{
+    id: "demo.math.add",
+    effect: "read",
+    requiredScope: "math.read",
+    params: [{ name: "a", ty: "number" }, { name: "b", ty: "number" }],
+    returnType: "number",
+    summary: "Add two numbers",
+    handler: async (_ctx, args) => Number(args.a) + Number(args.b),
+  }],
+});
+
+console.log("Provider checks:", await verifyTsProviderConformance(provider));
+console.log("Runtime run:", runRuntimeCommand(["run", "my-project/pipeline.uep"]).status);
+console.log("Adaptive mode:", RepresentationSelector.select({ relevantCapCount: 1 }));
+console.log("Conformance:", await runNpmConformance());
+```
+
+---
+
+## Security & Mathematical Foundations (UEP Quantum Guard)
+
+UEP is engineered so that **every capability call, data reference, optimisation pass, and audit record is cryptographically and mathematically bounded outside the AI model**:
+
+| Layer | Mechanism | Mathematical / Cryptographic Foundation | Implementation |
+| --- | --- | --- | --- |
+| **Hybrid PQ Transport** | `X25519MLKEM768` TLS 1.3 mTLS (`rustls` + `aws-lc-rs`) | Classical ECDHE + FIPS 203 **Module-LWE** (`ML-KEM-768`), forward secrecy + KEM-refreshed PCS (`rekey_pcs`) | [`crates/uep-transport`](crates/uep-transport), [`QUANTUM_SECURITY.md`](QUANTUM_SECURITY.md) |
+| **Channel-Bound PQ Identity** | `PqIdentityBind` | FIPS 204 **Module-LWE / Module-SIS** (`ML-DSA-65`) signature over RFC 5705 TLS exporter (`EXPORTER-UEP-IDENTITY-BIND-v1`) preventing identity substitution & downgrade | [`crates/uep-core/src/quantum.rs`](crates/uep-core/src/quantum.rs), [`PQ_IDENTITY_SECURITY.md`](PQ_IDENTITY_SECURITY.md) |
+| **Plan-Bound Execution Authority** | `ExecutionAuthority` + `UEPRPL01` WAL | Canonical `SHA-384` parsed-AST `plan_digest` signed with `ML-DSA-65`/`SLH-DSA`, monotonic authority lattice ($\text{caps}' \subseteq \text{caps}, \text{eff}' \le \text{eff}, \text{budget}' \le \text{budget}$), persistent single-use write nonces | [`crates/uep-core/src/authority.rs`](crates/uep-core/src/authority.rs), [`EXECUTION_AUTHORITY.md`](EXECUTION_AUTHORITY.md) |
+| **Encrypted Persistent `@ref`** | `UEPVLT01` + `SHA-384` Provenance | `AES-256-GCM` with deterministic `[epoch \|\| seq]` nonces, per-tenant `HKDF-SHA384` key derivation, and `SHA-384` snapshot commitments | [`crates/uep-core/src/refs.rs`](crates/uep-core/src/refs.rs), [`REFERENCES.md`](REFERENCES.md) |
+| **Verifiable Merkle Receipts** | `MerkleAuditLog` + `ExecutionReceipt` | Domain-separated `SHA-384` (`0x00` leaf / `0x01` internal) Merkle trees, RFC 6962 consistency proofs, and `ML-DSA-65` signed receipts | [`crates/uep-core/src/receipts.rs`](crates/uep-core/src/receipts.rs), [`VERIFIABLE_EXECUTION.md`](VERIFIABLE_EXECUTION.md) |
+| **Formal Model Checking** | Official TLA+ `tlc2.TLC` | [`formal/UEPCombinedReduced.tla`](formal/UEPCombinedReduced.tla): **`38.48M` states** covering `Inv1`–`Inv21` (**0 violations**); [`formal/UEPQuantumGuard.tla`](formal/UEPQuantumGuard.tla): **`76.87M` states** covering `Inv1`–`Inv11` (**0 violations**) | [`FORMAL_VERIFICATION.md`](FORMAL_VERIFICATION.md), [`SECURITY_AUDIT_PACKAGE.md`](SECURITY_AUDIT_PACKAGE.md) |
+| **Cognitive & Context Algebra** | `AuthorityProofVerifier`, `ContextAlgebra`, PDA Grammar | 5-tuple Pareto `CostVector` ranking gated by AST monotonicity proofs; non-interference context algebra; incremental JSON pushdown automaton (`IncrementalJsonAutomaton`) | [`MATHEMATICAL_FOUNDATIONS.md`](MATHEMATICAL_FOUNDATIONS.md), [`CONTEXT_ALGEBRA.md`](CONTEXT_ALGEBRA.md) |
+
+> **Honest Scope:** Security profile names (`PqStandard`, `PqHybrid`, `PqHighAssurance`) describe internal protocol configurations over NIST-standardized algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`, `AES-256-GCM`, `SHA-384/512`, `SHAKE256`). Independent third-party human cryptographic review, symbolic `ProVerif`/`Tamarin` verification, and upstream `rustls-webpki` ML-DSA X.509 handshake OID standardization remain pre-GA prerequisites ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+
+---
+
+UEP replaces tool-driven RPC wrappers (MCP), JSON-RPC/OpenAPI boilerplate, and imperative JS sandboxes (Code Mode) with a compact, capability-typed dataflow language, a deterministic runtime engine, opaque persistent data references, adaptive binary/text wire framing, and multi-process network execution.
 
 ---
 
