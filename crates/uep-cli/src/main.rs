@@ -105,6 +105,24 @@ fn main() {
             run_conformance_cli(profile);
         }
         "security" => run_security_audit_cli(),
+        "config-validate" => {
+            let p = args.get(2).map(String::as_str).unwrap_or("uep.toml");
+            let raw = fs::read_to_string(p).expect("Failed to read uep.toml");
+            match uep_host::UepProjectConfig::parse_toml(&raw) {
+                Ok(c) => println!(
+                    "@config OK version={} tenant={} profile={:?} providers={}",
+                    c.protocol_version,
+                    c.runtime.tenant,
+                    c.security.profile,
+                    c.providers.len()
+                ),
+                Err(e) => {
+                    eprintln!("@config FAIL {} {}", e.code.as_str(), e.message);
+                    std::process::exit(1);
+                }
+            }
+        }
+        "host" => run_native_host_cli(&args[2..]),
         "demo" => run_demo(),
         "net-demo" => run_net_demo(),
         "bench" => run_benchmarks(),
@@ -210,6 +228,9 @@ fn print_cli_help() {
            conformance [--profile all|core|semantic|distributed|secure|context|provider]\n\
                                                            Run executable conformance suite\n\
            security                                        Verify Quantum Guard PQC, CEA, and Merkle audit gate\n\
+           config-validate <uep.toml>                      Validate canonical uep.toml configuration\n\
+           host --ask \"<prompt>\" [--model <hf_id>] [--http <url>] [--approve-writes]\n\
+                                                           Run conversational UEP Native AI Host turn\n\
          \n\
          Benchmarks & Evaluation Aliases:\n\
            demo | net-demo | eval | eval-intent | eval-vnext | run <file.uep>\n\
@@ -224,11 +245,8 @@ fn run_init_project(dir_str: &str) {
     let manifest_path = dir.join("uep.toml");
     let script_path = dir.join("pipeline.uep");
     if !manifest_path.exists() {
-        fs::write(
-            &manifest_path,
-            "[uep]\nprotocol_version = \"0.1\"\nsecurity_profile = \"UEP-PQ-Standard\"\ncodec = \"ubf2\"\n\n[providers]\nenabled = [\"memdb\", \"ds\", \"math\", \"fs\"]\n",
-        )
-        .expect("Failed to write uep.toml");
+        fs::write(&manifest_path, uep_host::UepProjectConfig::canonical_template())
+            .expect("Failed to write uep.toml");
     }
     if !script_path.exists() {
         fs::write(
@@ -668,6 +686,72 @@ fn run_serve_standalone_runtime(bind: &str) {
     let handle = srv.spawn();
     emit_ready(handle.addr());
     park_forever();
+}
+
+fn run_native_host_cli(raw_args: &[String]) {
+    let question = raw_args
+        .windows(2)
+        .find(|w| w[0] == "--ask")
+        .map(|w| w[1].as_str())
+        .or_else(|| raw_args.iter().find(|a| !a.starts_with('-')).map(String::as_str))
+        .expect("Usage: uep-cli host --ask \"<question>\" [--model <hf_id>] [--http <url>] [--approve-writes]");
+    let model_id = raw_args
+        .windows(2)
+        .find(|w| w[0] == "--model")
+        .map(|w| w[1].as_str())
+        .unwrap_or("Qwen/Qwen2.5-0.5B-Instruct");
+    let http_url = raw_args
+        .windows(2)
+        .find(|w| w[0] == "--http")
+        .map(|w| w[1].as_str());
+    let approve = raw_args.iter().any(|a| a == "--approve-writes");
+
+    let sandbox = env::temp_dir().join("uep_host_cli_sandbox");
+    let rt = Arc::new(build_demo_runtime(&sandbox));
+    let cfg = uep_host::UepProjectConfig::parse_toml(
+        uep_host::UepProjectConfig::canonical_template(),
+    )
+    .unwrap();
+    let gate: Arc<dyn uep_host::ApprovalGate> = if approve {
+        Arc::new(uep_host::CallbackApprovalGate(|_: &uep_host::ApprovalPrompt| {
+            uep_host::ApprovalDecision::Approved {
+                approver_id: "cli_operator".into(),
+            }
+        }))
+    } else {
+        Arc::new(uep_host::DenyWritesGate)
+    };
+    let host = uep_host::UepNativeHost::connect_embedded(rt, "uep-cli-host", "tok_admin", cfg, gate)
+        .expect("host connect failed");
+    let opts = uep_host::HostTurnOptions {
+        preferred_dialect: uep_host::ModelDialect::CognitiveVNext,
+        ..Default::default()
+    };
+    let rep = if let Some(url) = http_url {
+        let be = uep_host::HttpInferenceBackend::new(url, model_id, None)
+            .expect("http inference backend failed");
+        host.run_turn(&be, question, &opts)
+    } else {
+        let be = uep_host::SubprocessInferenceBackend::spawn(
+            "python",
+            &["crates/uep-host/inference_local.py", "--model", model_id],
+            model_id,
+        )
+        .expect("local python inference worker failed");
+        host.run_turn(&be, question, &opts)
+    }
+    .expect("host turn failed");
+    println!(
+        "@host status={:?} receipt_verified={} refs={:?} in_tok={} out_tok={}\n@instruction {}\n@result {}\n@answer {}",
+        rep.execution_status,
+        rep.receipt_verified,
+        rep.created_refs,
+        rep.total_input_tokens,
+        rep.total_output_tokens,
+        rep.canonical_script.replace('\n', "; "),
+        rep.compact_result_text,
+        rep.final_answer
+    );
 }
 
 fn build_demo_runtime(sandbox_dir: &PathBuf) -> UepRuntime {

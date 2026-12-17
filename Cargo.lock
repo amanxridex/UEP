@@ -1332,7 +1332,9 @@ name = "uep-cli"
 version = "0.1.0"
 dependencies = [
  "uep-core",
+ "uep-host",
  "uep-providers",
+ "uep-sdk",
  "uep-transport",
 ]
 
@@ -1355,6 +1357,15 @@ dependencies = [
  "subtle",
  "x25519-dalek",
  "zeroize",
+]
+
+[[package]]
+name = "uep-host"
+version = "0.1.0"
+dependencies = [
+ "uep-core",
+ "uep-providers",
+ "uep-transport",
 ]
 
 [[package]]

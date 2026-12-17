@@ -1,0 +1,11 @@
+[package]
+name = "uep-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UEP Native AI Host: model-independent inference bridge, canonical uep.toml config, approval gates, context budgets, and end-to-end conversational UEP execution."
+
+[dependencies]
+uep-core = { path = "../uep-core" }
+uep-providers = { path = "../uep-providers" }
+uep-transport = { path = "../uep-transport" }

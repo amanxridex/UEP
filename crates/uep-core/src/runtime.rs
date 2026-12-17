@@ -230,6 +230,13 @@ impl UepRuntime {
         Ok(())
     }
 
+    pub fn registry_snapshot(&self) -> UepResult<Arc<CapabilityRegistry>> {
+        self.registry_snap
+            .read()
+            .map(|g| g.clone())
+            .map_err(|_| UepError::new(ErrorCode::ProviderError, "Registry snapshot lock poisoned"))
+    }
+
     pub fn handshake(&self, req: HandshakeRequest) -> UepResult<HandshakeAck> {
         if !req.supported_versions.iter().any(|v| v == PROTOCOL_VERSION) {
             return Err(UepError::new(
