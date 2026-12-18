@@ -20,7 +20,7 @@
 
 ## 2. Official TLA+ TLC Verification Results (Phase 4A Expanded Model)
 
-Verified using the official TLA+ model checker (**`TLC2 Version 2026.12.16.022133`**, 6 workers on 6 CPU cores, JDK 21) against [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla) and [formal/UEPQuantumGuard.cfg](formal/UEPQuantumGuard.cfg):
+Verified using the official TLA+ model checker (**`TLC2 Version 2026.12.16.022133`**, 6 workers on 6 CPU cores, JDK 21) against [formal/UEPQuantumGuard.tla](../formal/UEPQuantumGuard.tla) and [formal/UEPQuantumGuard.cfg](../formal/UEPQuantumGuard.cfg):
 
 - **Bounded Model Instantiation:** `Clients = {"c1", "c2"}`, `Tenants = {"tenant_a", "tenant_b"}`, `Capabilities = {"read_db", "write_db"}`, `Profiles = {0, 2}`, `MaxBudget = 2`, `WriteNonces = {"n1"}`, `RefIds = {"r1"}`, `Providers = {"p1", "p2"}`, `CertSerials = {"s1"}`, `MaxLogLen = 2`, `Cardinality(authorities) <= 2`.
 - **Explored State Space:** **`245,903,873` states generated**, **`16,180,224` distinct states found**, **`0` states left on queue** (graph diameter **16**, fingerprint collision estimate `2.0E-6`, wall time `09min 24s`).

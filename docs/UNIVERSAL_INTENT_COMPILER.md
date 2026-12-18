@@ -35,4 +35,4 @@ Inspection of the 20 raw Phase 3 outputs from `HuggingFaceTB/SmolLM2-135M-Instru
 ## 3. Grammar Export & CLI Verification
 
 - Exports context-free EBNF via `UniversalIntentCompiler::adaptive_semantic_grammar_ebnf()` for external grammar-constrained decoding (`eval-lab` Phase 4F).
-- Exposed via `uep-cli eval-intent [--readonly] "<intent_or_uep>"` and verified in [phase4b_intent_compiler_tests.rs](crates/uep-core/tests/phase4b_intent_compiler_tests.rs).
+- Exposed via `uep-cli eval-intent [--readonly] "<intent_or_uep>"` and verified in [phase4b_intent_compiler_tests.rs](../crates/uep-core/tests/phase4b_intent_compiler_tests.rs).

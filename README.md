@@ -101,7 +101,7 @@ Different AI integration protocols make different architectural trade-offs. UEP 
 | **Wire & Payload Encoding** | JSON-RPC text | JSON + JS source text | JSON / REST / gRPC | **Adaptive `UEP\x02` (`UBFv2` columnar/varint/dict/Zlib & `UCTF`)** |
 | **Execution & Side-Effect Governance** | Host/server auth & OAuth scopes | Sandbox isolate + host capability bindings & API auth | Endpoint/IAM auth | **Static `read`/`write` AST checks + `SHA-384` plan-bound `ExecutionAuthority` + budgets** |
 
-*See [COMPARATIVE_EVALUATION.md](COMPARATIVE_EVALUATION.md), [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md), and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) for controlled methodology and cases where simpler direct interfaces or Code Mode tie or outperform specific UEP variants.*
+*See [COMPARATIVE_EVALUATION.md](docs/COMPARATIVE_EVALUATION.md), [PHASE8_EVALUATION.md](docs/PHASE8_EVALUATION.md), and [BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md) for controlled methodology and cases where simpler direct interfaces or Code Mode tie or outperform specific UEP variants.*
 
 ---
 
@@ -184,7 +184,7 @@ UEP/
 ├── assets/
 │   ├── brand/           # Official UEP logos and amber/gold hero banner
 │   └── diagrams/        # Technical SVG architecture & security illustrations
-└── *.md                 # Specifications, security audits, formal proofs, & benchmark reports
+└── docs/                # Specifications, security audits, formal proofs, & benchmark reports
 ```
 
 ---
@@ -209,7 +209,7 @@ report = joined | group(by=[region]) | agg(cnt=count(), due=sum(amount)) | sort(
 return { ref_handle: saved, summary: report }
 ```
 
-See [GRAMMAR.md](GRAMMAR.md) for the formal EBNF grammar and [SPECIFICATION.md](SPECIFICATION.md) for protocol semantics.
+See [GRAMMAR.md](docs/GRAMMAR.md) for the formal EBNF grammar and [SPECIFICATION.md](docs/SPECIFICATION.md) for protocol semantics.
 
 ---
 
@@ -312,7 +312,7 @@ UEP Quantum Guard enforces five independent runtime and provider verification ga
 2. **Pure Node.js SDK Scope:** `@ueprotocol/sdk` does not yet implement native `ML-DSA-65` exporter-bound `PqIdentityBind` and fails closed (`UEP-E303`) if `UEP-PQ-Standard`/`UEP-PQ-High` is requested.
 3. **Bounded Formal Verification:** TLA+ `tlc2.TLC` proofs cover bounded finite state spaces, not unbounded symbolic Dolev-Yao proofs (`ProVerif`/`Tamarin` remains a pre-GA prerequisite).
 4. **No External Audit Yet:** UEP has not yet undergone an independent third-party human cryptographic security audit and must **not** be described as quantum-proof, unbreakable, or externally certified.
-5. **Experimental Privacy Research:** QKD/QRNG/privacy modules in [QUANTUM_RESEARCH.md](QUANTUM_RESEARCH.md) are isolated research tracks and disabled for production use.
+5. **Experimental Privacy Research:** QKD/QRNG/privacy modules in [QUANTUM_RESEARCH.md](docs/QUANTUM_RESEARCH.md) are isolated research tracks and disabled for production use.
 
 ---
 
@@ -322,14 +322,14 @@ All measurements below are from controlled local runs in this repository, explic
 
 | Workload / Metric | Scope & Provenance | Measured Result | Source |
 | --- | --- | --- | --- |
-| **Hybrid PQ mTLS Pooled Fabric** | Phase 4 microbenchmark (`--release`, `500` req, `5` pooled sockets, `X25519MLKEM768`) | `14.62 ms` (`34,205 req/s`, `p50 = 0.09 ms`) vs `5.51 ms` cold handshake | [BENCHMARKS.md](BENCHMARKS.md) |
-| **Sustained PQ-mTLS + `PqIdentityBind` Soak** | Phase 7C 16-client endurance with restarts/faults (`30m` / `1800.74s`) | `1,088,778` ops, `0` errors, `604.6 req/s`; Phase 8C bounded `180.76s` RSS `161.14 MiB` | [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md), [MEMORY_PROFILING.md](MEMORY_PROFILING.md) |
-| **Adaptive Capability Discovery** | Phase 2 (`N=100,000` caps) & Phase 8B `NativeContractGenerator` (`100`–`100k` caps) | Warm `p50 = 8.20 ms` (`490 B` payload); contract gen `0.232 ms` (`100`) to `92.253 ms` (`100k`) | [DISCOVERY.md](DISCOVERY.md), [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) |
-| **Adaptive Wire Encoding (`UBFv2`)** | Phase 2 5,000-row sparse/dict table (wire bytes, not LLM tokens) | `JSON: 322,222 B` · `CBOR: 219,720 B` · `UBFv2: 18,974 B` · `UBFv2+Zlib: 9,225 B` | [ENCODING.md](ENCODING.md) |
-| **Persistent `@ref` (`1M` rows)** | Phase 2 in-memory reference store + selective `filter + limit(50)` | Stored in `44.75 ms` (`105.14 MiB`); filtered query in `0.20 ms` (`240 B` wire) | [REFERENCES.md](REFERENCES.md) |
-| **Formal Verification (`tlc2.TLC`)** | Official TLA+ model checker (`UEPCombinedReduced.tla` / `UEPQuantumGuard.tla`) | `38.48M` states (`Inv1`–`Inv21`, `0` violations) / `76.87M` states (`Inv1`–`Inv11`, `0` violations) | [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) |
-| **Historical Phase 4 NVIDIA Eval** | `720` runs across `5` NIM models × `8` protocols × `18` tasks (pre-Phase 8) | `729,140` tokens (`373,461` reasoning); `Semantic IR` `88.9%` on `laguna-xs-2.1` | [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) |
-| **Phase 8F Live CPU Eval (`n=10`)** | `Qwen2.5-0.5B` & `SmolLM2-135M` vs strict `direct_native`, multi-turn `mcp`, & real `node -e` `codemode_node` | `10/10` GT; Qwen: `uep_vnext` `70.0%` (`279.5` tok) vs `60.0%` competitors; SmolLM2: `uep_pattern` `50.0%` vs `0.0%` `codemode_node`; scoped+CFG ablation `-71.2%` tokens | [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) |
+| **Hybrid PQ mTLS Pooled Fabric** | Phase 4 microbenchmark (`--release`, `500` req, `5` pooled sockets, `X25519MLKEM768`) | `14.62 ms` (`34,205 req/s`, `p50 = 0.09 ms`) vs `5.51 ms` cold handshake | [BENCHMARKS.md](docs/BENCHMARKS.md) |
+| **Sustained PQ-mTLS + `PqIdentityBind` Soak** | Phase 7C 16-client endurance with restarts/faults (`30m` / `1800.74s`) | `1,088,778` ops, `0` errors, `604.6 req/s`; Phase 8C bounded `180.76s` RSS `161.14 MiB` | [ENDURANCE_TESTING.md](docs/ENDURANCE_TESTING.md), [MEMORY_PROFILING.md](docs/MEMORY_PROFILING.md) |
+| **Adaptive Capability Discovery** | Phase 2 (`N=100,000` caps) & Phase 8B `NativeContractGenerator` (`100`–`100k` caps) | Warm `p50 = 8.20 ms` (`490 B` payload); contract gen `0.232 ms` (`100`) to `92.253 ms` (`100k`) | [DISCOVERY.md](docs/DISCOVERY.md), [NATIVE_OPERATION_CONTRACTS.md](docs/NATIVE_OPERATION_CONTRACTS.md) |
+| **Adaptive Wire Encoding (`UBFv2`)** | Phase 2 5,000-row sparse/dict table (wire bytes, not LLM tokens) | `JSON: 322,222 B` · `CBOR: 219,720 B` · `UBFv2: 18,974 B` · `UBFv2+Zlib: 9,225 B` | [ENCODING.md](docs/ENCODING.md) |
+| **Persistent `@ref` (`1M` rows)** | Phase 2 in-memory reference store + selective `filter + limit(50)` | Stored in `44.75 ms` (`105.14 MiB`); filtered query in `0.20 ms` (`240 B` wire) | [REFERENCES.md](docs/REFERENCES.md) |
+| **Formal Verification (`tlc2.TLC`)** | Official TLA+ model checker (`UEPCombinedReduced.tla` / `UEPQuantumGuard.tla`) | `38.48M` states (`Inv1`–`Inv21`, `0` violations) / `76.87M` states (`Inv1`–`Inv11`, `0` violations) | [FORMAL_VERIFICATION.md](docs/FORMAL_VERIFICATION.md) |
+| **Historical Phase 4 NVIDIA Eval** | `720` runs across `5` NIM models × `8` protocols × `18` tasks (pre-Phase 8) | `729,140` tokens (`373,461` reasoning); `Semantic IR` `88.9%` on `laguna-xs-2.1` | [NVIDIA_EVALUATION.md](docs/NVIDIA_EVALUATION.md) |
+| **Phase 8F Live CPU Eval (`n=10`)** | `Qwen2.5-0.5B` & `SmolLM2-135M` vs strict `direct_native`, multi-turn `mcp`, & real `node -e` `codemode_node` | `10/10` GT; Qwen: `uep_vnext` `70.0%` (`279.5` tok) vs `60.0%` competitors; SmolLM2: `uep_pattern` `50.0%` vs `0.0%` `codemode_node`; scoped+CFG ablation `-71.2%` tokens | [PHASE8_EVALUATION.md](docs/PHASE8_EVALUATION.md) |
 
 ### Phase 9A NVIDIA NIM Evaluation (`0.8.0-beta.1` Published Baseline)
 
@@ -337,7 +337,7 @@ All measurements below are from controlled local runs in this repository, explic
 - **Stage B Confirmatory (Completed — `2,500` Series across `5` Models × `5` Strategies × `100` Frozen Held-Out Tasks, `max_tokens=4096`, `timeout=90s`):**
   - **`uep_adaptive` (`0.8.0-beta.1`):** **`77.8%` exact (`389/500`, 95% CI `[74.0%, 81.2%]`; `84.7%` infra-adjusted)**, **`66.4%` 1st-attempt**, **`1.26` mean interactions**, **`1,180.2` tok/success**, **`553.4` reasoning tok/success** (paired McNemar `p < 1e-23` vs all 4 baselines).
   - **Baselines (`n=500` each):** `direct_native` `54.4%` (`59.3%` adj, `1,625.3` t/ok), `mcp_opt` `53.8%` (`58.7%` adj, `1,513.1` t/ok), `mcp_trad` `53.6%` (`58.5%` adj, `1,595.8` t/ok), `codemode_node` local Node.js simulation `38.4%` (`41.8%` adj, `3,219.6` t/ok).
-  - **Where UEP Wins vs Loses:** UEP leads in `persistent_ref` (`92%` vs `2–20%`), `failure_recovery` (`92%` vs `0%`), and `complex_aggregation` (`78%` vs `26–36%`), and enables compact `poolside/laguna-xs-2.1` (`85%`, `582.3` t/ok) to beat 550B `direct_native` (`59%`); `codemode_node` wins `multi_provider_join` (`66%` vs `18%`, where `0.8.0-beta.1` `eval-adaptive` lacks range predicates in `join_agg`) and `conditional_execution` (`64%` vs `44%`). See [PHASE9A_NVIDIA_EVALUATION.md](PHASE9A_NVIDIA_EVALUATION.md), [REASONING_EFFICIENCY_REPORT.md](REASONING_EFFICIENCY_REPORT.md), and [ECONOMIC_BENCHMARKS.md](ECONOMIC_BENCHMARKS.md).
+  - **Where UEP Wins vs Loses:** UEP leads in `persistent_ref` (`92%` vs `2–20%`), `failure_recovery` (`92%` vs `0%`), and `complex_aggregation` (`78%` vs `26–36%`), and enables compact `poolside/laguna-xs-2.1` (`85%`, `582.3` t/ok) to beat 550B `direct_native` (`59%`); `codemode_node` wins `multi_provider_join` (`66%` vs `18%`, where `0.8.0-beta.1` `eval-adaptive` lacks range predicates in `join_agg`) and `conditional_execution` (`64%` vs `44%`). See [PHASE9A_NVIDIA_EVALUATION.md](docs/PHASE9A_NVIDIA_EVALUATION.md), [REASONING_EFFICIENCY_REPORT.md](docs/REASONING_EFFICIENCY_REPORT.md), and [ECONOMIC_BENCHMARKS.md](docs/ECONOMIC_BENCHMARKS.md).
 
 ---
 
@@ -349,7 +349,7 @@ All measurements below are from controlled local runs in this repository, explic
 | **RustFS S3 (`v1.0.7`)** | Live-verified | Scoped object discovery, streaming read/write, range requests, & SHA-384 integrity |
 | **Sandboxed Filesystem** | Live-verified | Component-wise path canonicalization blocking traversal (`UEP-E501`) & TOCTOU guards |
 | **`DatasetProvider` & `MathProvider`** | Live-verified | In-memory `events_10k` / `invoices_2026` datasets & deterministic vector/scalar ops |
-| **Supabase & Google Drive** | Scoped / Conditional | Local multi-container Supabase requires Docker/WSL2; Drive requires OAuth test credentials ([LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md)) |
+| **Supabase & Google Drive** | Scoped / Conditional | Local multi-container Supabase requires Docker/WSL2; Drive requires OAuth test credentials ([LIVE_PROVIDER_VALIDATION.md](docs/LIVE_PROVIDER_VALIDATION.md)) |
 
 ---
 
@@ -363,42 +363,42 @@ python clients/python/test_conformance.py
 node -e "import('@ueprotocol/conformance').then(async m => console.log(await m.runNpmConformance()))"
 ```
 
-See [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) and [PACKAGE_COMPATIBILITY.md](PACKAGE_COMPATIBILITY.md) for frozen `0.x` wire/ABI rules.
+See [CONFORMANCE_PROFILES.md](docs/CONFORMANCE_PROFILES.md) and [PACKAGE_COMPATIBILITY.md](docs/PACKAGE_COMPATIBILITY.md) for frozen `0.x` wire/ABI rules.
 
 ---
 
 ## 16. Documentation
 
 ### Getting Started
-- [GETTING_STARTED.md](GETTING_STARTED.md) · [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · [SDK_REFERENCE.md](SDK_REFERENCE.md) · [CLI_REFERENCE.md](CLI_REFERENCE.md) · [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) · [BRAND.md](BRAND.md)
+- [GETTING_STARTED.md](docs/GETTING_STARTED.md) · [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) · [SDK_REFERENCE.md](docs/SDK_REFERENCE.md) · [CLI_REFERENCE.md](docs/CLI_REFERENCE.md) · [INTEGRATION_GUIDE.md](docs/INTEGRATION_GUIDE.md) · [BRAND.md](docs/BRAND.md)
 
 ### Protocol Specification
-- [SPECIFICATION.md](SPECIFICATION.md) · [GRAMMAR.md](GRAMMAR.md) · [ENCODING.md](ENCODING.md) · [TRANSPORT.md](TRANSPORT.md) · [DISCOVERY.md](DISCOVERY.md) · [PROTOCOL_VERSIONING.md](PROTOCOL_VERSIONING.md) · [IMPLEMENTER_GUIDE.md](IMPLEMENTER_GUIDE.md)
+- [SPECIFICATION.md](docs/SPECIFICATION.md) · [GRAMMAR.md](docs/GRAMMAR.md) · [ENCODING.md](docs/ENCODING.md) · [TRANSPORT.md](docs/TRANSPORT.md) · [DISCOVERY.md](docs/DISCOVERY.md) · [PROTOCOL_VERSIONING.md](docs/PROTOCOL_VERSIONING.md) · [IMPLEMENTER_GUIDE.md](docs/IMPLEMENTER_GUIDE.md)
 
 ### Architecture
-- [ARCHITECTURE.md](ARCHITECTURE.md) · [ARCHITECTURE_FREEZE.md](ARCHITECTURE_FREEZE.md) · [ADAPTIVE_INTERFACE.md](ADAPTIVE_INTERFACE.md) · [NATIVE_OPERATION_CONTRACTS.md](NATIVE_OPERATION_CONTRACTS.md) · [SEMANTIC_CORE.md](SEMANTIC_CORE.md) · [CONTEXT_ALGEBRA.md](CONTEXT_ALGEBRA.md) · [REFERENCES.md](REFERENCES.md) · [UEP_FABRIC.md](UEP_FABRIC.md)
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [ARCHITECTURE_FREEZE.md](docs/ARCHITECTURE_FREEZE.md) · [ADAPTIVE_INTERFACE.md](docs/ADAPTIVE_INTERFACE.md) · [NATIVE_OPERATION_CONTRACTS.md](docs/NATIVE_OPERATION_CONTRACTS.md) · [SEMANTIC_CORE.md](docs/SEMANTIC_CORE.md) · [CONTEXT_ALGEBRA.md](docs/CONTEXT_ALGEBRA.md) · [REFERENCES.md](docs/REFERENCES.md) · [UEP_FABRIC.md](docs/UEP_FABRIC.md)
 
 ### Security
-- [SECURITY.md](SECURITY.md) · [THREAT_MODEL.md](THREAT_MODEL.md) · [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) · [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) · [MATHEMATICAL_FOUNDATIONS.md](MATHEMATICAL_FOUNDATIONS.md) · [EXECUTION_AUTHORITY.md](EXECUTION_AUTHORITY.md) · [VERIFIABLE_EXECUTION.md](VERIFIABLE_EXECUTION.md) · [FORMAL_VERIFICATION.md](FORMAL_VERIFICATION.md) · [SECURITY_AUDIT_PACKAGE.md](SECURITY_AUDIT_PACKAGE.md)
+- [SECURITY.md](SECURITY.md) · [THREAT_MODEL.md](docs/THREAT_MODEL.md) · [QUANTUM_SECURITY.md](docs/QUANTUM_SECURITY.md) · [CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md) · [MATHEMATICAL_FOUNDATIONS.md](docs/MATHEMATICAL_FOUNDATIONS.md) · [EXECUTION_AUTHORITY.md](docs/EXECUTION_AUTHORITY.md) · [VERIFIABLE_EXECUTION.md](docs/VERIFIABLE_EXECUTION.md) · [FORMAL_VERIFICATION.md](docs/FORMAL_VERIFICATION.md) · [SECURITY_AUDIT_PACKAGE.md](docs/SECURITY_AUDIT_PACKAGE.md)
 
 ### Integrations
-- [LIVE_PROVIDER_VALIDATION.md](LIVE_PROVIDER_VALIDATION.md) · [NATIVE_UEP_APPLICATION.md](NATIVE_UEP_APPLICATION.md) · [NATIVE_PROVIDER_SDK.md](NATIVE_PROVIDER_SDK.md) · [PROVIDER_POSTGRESQL.md](PROVIDER_POSTGRESQL.md) · [PROVIDER_OBJECT_STORAGE.md](PROVIDER_OBJECT_STORAGE.md) · [PROVIDER_FILESYSTEM.md](PROVIDER_FILESYSTEM.md) · [PROVIDER_SUPABASE.md](PROVIDER_SUPABASE.md) · [PROVIDER_GOOGLE_DRIVE.md](PROVIDER_GOOGLE_DRIVE.md)
+- [LIVE_PROVIDER_VALIDATION.md](docs/LIVE_PROVIDER_VALIDATION.md) · [NATIVE_UEP_APPLICATION.md](docs/NATIVE_UEP_APPLICATION.md) · [NATIVE_PROVIDER_SDK.md](docs/NATIVE_PROVIDER_SDK.md) · [PROVIDER_POSTGRESQL.md](docs/PROVIDER_POSTGRESQL.md) · [PROVIDER_OBJECT_STORAGE.md](docs/PROVIDER_OBJECT_STORAGE.md) · [PROVIDER_FILESYSTEM.md](docs/PROVIDER_FILESYSTEM.md) · [PROVIDER_SUPABASE.md](docs/PROVIDER_SUPABASE.md) · [PROVIDER_GOOGLE_DRIVE.md](docs/PROVIDER_GOOGLE_DRIVE.md)
 
 ### Research and Performance
-- [PHASE9A_NVIDIA_EVALUATION.md](PHASE9A_NVIDIA_EVALUATION.md) · [REASONING_EFFICIENCY_REPORT.md](REASONING_EFFICIENCY_REPORT.md) · [ECONOMIC_BENCHMARKS.md](ECONOMIC_BENCHMARKS.md) · [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md) · [MODEL_COMPATIBILITY.md](MODEL_COMPATIBILITY.md) · [BENCHMARKS.md](BENCHMARKS.md) · [SECURITY_BENCHMARKS.md](SECURITY_BENCHMARKS.md) · [NVIDIA_EVALUATION.md](NVIDIA_EVALUATION.md) · [PHASE8_EVALUATION.md](PHASE8_EVALUATION.md) · [COGNITIVE_EFFICIENCY.md](COGNITIVE_EFFICIENCY.md) · [MATHEMATICAL_OPTIMISATION.md](MATHEMATICAL_OPTIMISATION.md) · [ECONOMIC_EFFICIENCY.md](ECONOMIC_EFFICIENCY.md)
+- [PHASE9A_NVIDIA_EVALUATION.md](docs/PHASE9A_NVIDIA_EVALUATION.md) · [REASONING_EFFICIENCY_REPORT.md](docs/REASONING_EFFICIENCY_REPORT.md) · [ECONOMIC_BENCHMARKS.md](docs/ECONOMIC_BENCHMARKS.md) · [BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md) · [MODEL_COMPATIBILITY.md](docs/MODEL_COMPATIBILITY.md) · [BENCHMARKS.md](docs/BENCHMARKS.md) · [SECURITY_BENCHMARKS.md](docs/SECURITY_BENCHMARKS.md) · [NVIDIA_EVALUATION.md](docs/NVIDIA_EVALUATION.md) · [PHASE8_EVALUATION.md](docs/PHASE8_EVALUATION.md) · [COGNITIVE_EFFICIENCY.md](docs/COGNITIVE_EFFICIENCY.md) · [MATHEMATICAL_OPTIMISATION.md](docs/MATHEMATICAL_OPTIMISATION.md) · [ECONOMIC_EFFICIENCY.md](docs/ECONOMIC_EFFICIENCY.md)
 
 ### Development
-- [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [NPM_RELEASE_REPORT.md](NPM_RELEASE_REPORT.md)
+- [CONFORMANCE_PROFILES.md](docs/CONFORMANCE_PROFILES.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](docs/ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [NPM_RELEASE_REPORT.md](docs/NPM_RELEASE_REPORT.md)
 
 <details>
 <summary>Extended Technical & Audit Document Index</summary>
 
-- [AUDIT.md](AUDIT.md) · [PHASE6_AUDIT.md](PHASE6_AUDIT.md) · [PHASE8A_EVALUATION_AUDIT.md](PHASE8A_EVALUATION_AUDIT.md) · [INDEPENDENT_SECURITY_REVIEW.md](INDEPENDENT_SECURITY_REVIEW.md)
-- [PQ_IDENTITY_SECURITY.md](PQ_IDENTITY_SECURITY.md) · [SECURITY_ASSURANCE.md](SECURITY_ASSURANCE.md) · [ADVERSARIAL_TESTING.md](ADVERSARIAL_TESTING.md) · [AUTHORITY_PRESERVING_EXECUTION.md](AUTHORITY_PRESERVING_EXECUTION.md)
-- [OPTIMISER.md](OPTIMISER.md) · [CONTEXT_ENGINE.md](CONTEXT_ENGINE.md) · [EXECUTION_MEMORY.md](EXECUTION_MEMORY.md) · [EXECUTION_PATTERNS.md](EXECUTION_PATTERNS.md) · [EXECUTION_RECOVERY.md](EXECUTION_RECOVERY.md)
-- [UNIVERSAL_INTENT_COMPILER.md](UNIVERSAL_INTENT_COMPILER.md) · [SEMANTIC_GRAMMAR.md](SEMANTIC_GRAMMAR.md) · [SEMANTIC_LANGUAGE_VNEXT.md](SEMANTIC_LANGUAGE_VNEXT.md) · [CONSTRAINED_GENERATION.md](CONSTRAINED_GENERATION.md)
-- [NATIVE_AI_HOST.md](NATIVE_AI_HOST.md) · [ENDURANCE_TESTING.md](ENDURANCE_TESTING.md) · [MEMORY_PROFILING.md](MEMORY_PROFILING.md) · [PERFORMANCE_PROFILING.md](PERFORMANCE_PROFILING.md)
-- [END_TO_END_EVALUATION.md](END_TO_END_EVALUATION.md) · [FINAL_COMPARATIVE_EVALUATION.md](FINAL_COMPARATIVE_EVALUATION.md) · [REAL_WORLD_EVALUATION.md](REAL_WORLD_EVALUATION.md) · [PRIOR_ART.md](PRIOR_ART.md) · [DECISIONS.md](DECISIONS.md)
+- [AUDIT.md](docs/AUDIT.md) · [PHASE6_AUDIT.md](docs/PHASE6_AUDIT.md) · [PHASE8A_EVALUATION_AUDIT.md](docs/PHASE8A_EVALUATION_AUDIT.md) · [INDEPENDENT_SECURITY_REVIEW.md](docs/INDEPENDENT_SECURITY_REVIEW.md)
+- [PQ_IDENTITY_SECURITY.md](docs/PQ_IDENTITY_SECURITY.md) · [SECURITY_ASSURANCE.md](docs/SECURITY_ASSURANCE.md) · [ADVERSARIAL_TESTING.md](docs/ADVERSARIAL_TESTING.md) · [AUTHORITY_PRESERVING_EXECUTION.md](docs/AUTHORITY_PRESERVING_EXECUTION.md)
+- [OPTIMISER.md](docs/OPTIMISER.md) · [CONTEXT_ENGINE.md](docs/CONTEXT_ENGINE.md) · [EXECUTION_MEMORY.md](docs/EXECUTION_MEMORY.md) · [EXECUTION_PATTERNS.md](docs/EXECUTION_PATTERNS.md) · [EXECUTION_RECOVERY.md](docs/EXECUTION_RECOVERY.md)
+- [UNIVERSAL_INTENT_COMPILER.md](docs/UNIVERSAL_INTENT_COMPILER.md) · [SEMANTIC_GRAMMAR.md](docs/SEMANTIC_GRAMMAR.md) · [SEMANTIC_LANGUAGE_VNEXT.md](docs/SEMANTIC_LANGUAGE_VNEXT.md) · [CONSTRAINED_GENERATION.md](docs/CONSTRAINED_GENERATION.md)
+- [NATIVE_AI_HOST.md](docs/NATIVE_AI_HOST.md) · [ENDURANCE_TESTING.md](docs/ENDURANCE_TESTING.md) · [MEMORY_PROFILING.md](docs/MEMORY_PROFILING.md) · [PERFORMANCE_PROFILING.md](docs/PERFORMANCE_PROFILING.md)
+- [END_TO_END_EVALUATION.md](docs/END_TO_END_EVALUATION.md) · [FINAL_COMPARATIVE_EVALUATION.md](docs/FINAL_COMPARATIVE_EVALUATION.md) · [REAL_WORLD_EVALUATION.md](docs/REAL_WORLD_EVALUATION.md) · [PRIOR_ART.md](docs/PRIOR_ART.md) · [DECISIONS.md](docs/DECISIONS.md)
 
 </details>
 
@@ -406,13 +406,13 @@ See [CONFORMANCE_PROFILES.md](CONFORMANCE_PROFILES.md) and [PACKAGE_COMPATIBILIT
 
 ## 17. Development Roadmap
 
-Phases 1–8 (protocol core, `UEP\x02` wire codec, Quantum Guard, Semantic/Adaptive Interface, live PostgreSQL/RustFS S3 E2E, `30m` endurance soaks, and `0.8.0-beta.1` official npm publication) are complete. Phase 9A (published-baseline NVIDIA NIM multi-model evaluation) is in progress, followed by pre-GA cryptographic review, symbolic `ProVerif`/`Tamarin` verification, and multi-OS binary builds. See [ROADMAP.md](ROADMAP.md).
+Phases 1–8 (protocol core, `UEP\x02` wire codec, Quantum Guard, Semantic/Adaptive Interface, live PostgreSQL/RustFS S3 E2E, `30m` endurance soaks, and `0.8.0-beta.1` official npm publication) are complete. Phase 9A (published-baseline NVIDIA NIM multi-model evaluation) is in progress, followed by pre-GA cryptographic review, symbolic `ProVerif`/`Tamarin` verification, and multi-OS binary builds. See [ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
 ## 18. Known Limitations
 
-`0.8.0-beta.1` is an **Experimental Developer Preview**. Bundled runtime binaries target `win32-x64` (`UEP_RUNTIME_BIN` required elsewhere), pure Node.js `@ueprotocol/sdk` does not implement native `PqIdentityBind` (failing closed with `UEP-E303`), and independent third-party cryptographic review and symbolic `ProVerif`/`Tamarin` proofs remain open. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the complete transparency matrix.
+`0.8.0-beta.1` is an **Experimental Developer Preview**. Bundled runtime binaries target `win32-x64` (`UEP_RUNTIME_BIN` required elsewhere), pure Node.js `@ueprotocol/sdk` does not implement native `PqIdentityBind` (failing closed with `UEP-E303`), and independent third-party cryptographic review and symbolic `ProVerif`/`Tamarin` proofs remain open. See [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for the complete transparency matrix.
 
 ---
 
@@ -424,7 +424,7 @@ Please report suspected vulnerabilities responsibly following [SECURITY.md](SECU
 
 ## 20. Licence
 
-Dual-licensed under **`MIT OR Apache-2.0`**. See [Cargo.toml](Cargo.toml) and [BRAND.md](BRAND.md) for licensing and brand asset guidelines.
+Dual-licensed under **`MIT OR Apache-2.0`**. See [Cargo.toml](Cargo.toml) and [BRAND.md](docs/BRAND.md) for licensing and brand asset guidelines.
 
 ---
 

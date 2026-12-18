@@ -38,10 +38,10 @@ $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"; cargo test --workspace
 
 Both non-Rust clients implement the UEP Binary Wire v0.2 (`UEP\x02` / `UBFv2`) specification independently from scratch using zero Rust bindings or shared internal libraries.
 
-1. **Python 3 Standard-Library Client** ([clients/python/uep_client.py](clients/python/uep_client.py), [clients/python/test_conformance.py](clients/python/test_conformance.py))
+1. **Python 3 Standard-Library Client** ([clients/python/uep_client.py](../clients/python/uep_client.py), [clients/python/test_conformance.py](../clients/python/test_conformance.py))
    - Command: `python clients/python/test_conformance.py` -> Exit code **`0`** (`PY_EXIT=0`).
    - Verified: `Wire vectors & malformed frames passed (8 checks)` + `Live 5-process cross-language TCP conformance passed!`.
-2. **TypeScript (Node.js v24.18.0) Client** ([clients/typescript/uep_client.ts](clients/typescript/uep_client.ts), [clients/typescript/test_conformance.ts](clients/typescript/test_conformance.ts))
+2. **TypeScript (Node.js v24.18.0) Client** ([clients/typescript/uep_client.ts](../clients/typescript/uep_client.ts), [clients/typescript/test_conformance.ts](../clients/typescript/test_conformance.ts))
    - Command: `node clients/typescript/test_conformance.ts` -> Exit code **`0`** (`TS_EXIT=0`).
    - Verified: `Wire vectors & malformed frames passed (8 checks)` + `Live 5-process cross-language TCP interoperability passed!`.
 3. **Rust Live 5-Process Demo (`uep-cli net-demo`)**
@@ -57,7 +57,7 @@ java -XX:+UseParallelGC -cp "target\tools\tla2tools.jar" tlc2.TLC -workers auto 
 ```
 
 - **Verifier:** Official `TLC2 Version 2026.12.16.022133 (rev: 7c00e6c)`, `6 workers on 6 cores`.
-- **Specification & Config:** [formal/UEPQuantumGuard.tla](formal/UEPQuantumGuard.tla), [formal/UEPQuantumGuard.cfg](formal/UEPQuantumGuard.cfg).
+- **Specification & Config:** [formal/UEPQuantumGuard.tla](../formal/UEPQuantumGuard.tla), [formal/UEPQuantumGuard.cfg](../formal/UEPQuantumGuard.cfg).
 - **States Generated:** **`76,874,753`**
 - **Distinct States Found:** **`2,653,056`**
 - **Remaining Queue:** **`0`** (exhaustive finite-model exploration)
@@ -116,7 +116,7 @@ Reproducible command:
 python eval-lab/run_eval.py --run-model --models "HuggingFaceTB/SmolLM2-135M-Instruct,Qwen/Qwen2.5-0.5B-Instruct" --limit 10
 ```
 
-Configuration: Local CPU (`device="cpu"`, `torch.float32`), greedy decoding (`do_sample=False`), `max_new_tokens=64`, unconstrained (no grammar/CFG logit masking), 5 diverse `dev`-only few-shot examples (`simple_query_00`, `multi_provider_00`, `large_dataset_00`, `aggregation_00`, `conditional_execution_00` or first 5 categories seen in dev split), tested on `10` held-out tasks (`2` per category). Raw file preserved at [eval-lab/results.json](eval-lab/results.json).
+Configuration: Local CPU (`device="cpu"`, `torch.float32`), greedy decoding (`do_sample=False`), `max_new_tokens=64`, unconstrained (no grammar/CFG logit masking), 5 diverse `dev`-only few-shot examples (`simple_query_00`, `multi_provider_00`, `large_dataset_00`, `aggregation_00`, `conditional_execution_00` or first 5 categories seen in dev split), tested on `10` held-out tasks (`2` per category). Raw file preserved at [eval-lab/results.json](../eval-lab/results.json).
 
 ### 5.1 Complete `HuggingFaceTB/SmolLM2-135M-Instruct` Outputs (All 10 Cases Included)
 

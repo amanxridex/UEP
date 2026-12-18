@@ -38,7 +38,7 @@ assert!(report.checks_passed >= 5);
 
 ## 2. Python SDK (`sdk/python/uep_provider_sdk.py`)
 
-See working `< 35`-line example in [`examples/standalone_inventory/inventory_provider.py`](examples/standalone_inventory/inventory_provider.py) and conformance suite [`sdk/python/test_provider_conformance.py`](sdk/python/test_provider_conformance.py):
+See working `< 35`-line example in [`examples/standalone_inventory/inventory_provider.py`](../examples/standalone_inventory/inventory_provider.py) and conformance suite [`sdk/python/test_provider_conformance.py`](../sdk/python/test_provider_conformance.py):
 
 - Core classes: `UepProviderSdk`, `ParamSpec`, `InvocationContext`, `UepTable`, `UepProviderError`, `ProviderProvenance`.
 - Lifecycle & Wire:
@@ -55,7 +55,7 @@ python sdk\python\test_provider_conformance.py
 
 ## 3. TypeScript SDK (`sdk/typescript/uep_provider_sdk.ts`)
 
-Runs natively on Node `>= 24` with TypeScript type-stripping (`node sdk/typescript/test_provider_conformance.ts`). See [`examples/standalone_inventory/pricing_provider.ts`](examples/standalone_inventory/pricing_provider.ts) (`< 30` lines):
+Runs natively on Node `>= 24` with TypeScript type-stripping (`node sdk/typescript/test_provider_conformance.ts`). See [`examples/standalone_inventory/pricing_provider.ts`](../examples/standalone_inventory/pricing_provider.ts) (`< 30` lines):
 
 - Core exports: `UepProviderSdk`, `InvocationContext`, `UepTable`, `UepProviderError`, `verifyTsProviderConformance`.
 - Lifecycle & Wire:

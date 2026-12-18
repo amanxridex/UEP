@@ -23,10 +23,10 @@ This document is the central reference for **UEP — Universal Execution Protoco
 
 | Asset | Purpose | Background / Mode |
 | --- | --- | --- |
-| [`assets/brand/uep-banner-gold.jpg`](assets/brand/uep-banner-gold.jpg) | Official primary amber/gold hero banner | Full-bleed gradient |
-| [`assets/brand/uep-logo-dark.png`](assets/brand/uep-logo-dark.png) | Original supplied transparent white wordmark + emblem | Dark backgrounds |
-| [`assets/brand/uep-logo-dark-tight.png`](assets/brand/uep-logo-dark-tight.png) | Tight-cropped transparent white wordmark + emblem (`606×756`) | GitHub Dark Mode (`prefers-color-scheme: dark`) |
-| [`assets/brand/uep-logo-light-tight.png`](assets/brand/uep-logo-light-tight.png) | Tight-cropped transparent `#0F172A` dark-ink wordmark + emblem (`606×756`) | GitHub Light Mode (`prefers-color-scheme: light`) |
+| [`assets/brand/uep-banner-gold.jpg`](../assets/brand/uep-banner-gold.jpg) | Official primary amber/gold hero banner | Full-bleed gradient |
+| [`assets/brand/uep-logo-dark.png`](../assets/brand/uep-logo-dark.png) | Original supplied transparent white wordmark + emblem | Dark backgrounds |
+| [`assets/brand/uep-logo-dark-tight.png`](../assets/brand/uep-logo-dark-tight.png) | Tight-cropped transparent white wordmark + emblem (`606×756`) | GitHub Dark Mode (`prefers-color-scheme: dark`) |
+| [`assets/brand/uep-logo-light-tight.png`](../assets/brand/uep-logo-light-tight.png) | Tight-cropped transparent `#0F172A` dark-ink wordmark + emblem (`606×756`) | GitHub Light Mode (`prefers-color-scheme: light`) |
 
 ---
 

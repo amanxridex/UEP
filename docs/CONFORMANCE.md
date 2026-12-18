@@ -8,14 +8,14 @@ Verify that **independent software implementations** in distinct programming lan
 
 ## 2. Conformance Artifacts
 
-- **Test Vectors & Fixtures:** [conformance/vectors.json](conformance/vectors.json)
+- **Test Vectors & Fixtures:** [conformance/vectors.json](../conformance/vectors.json)
   - Exact binary hex wire vectors (`Ping`, `FlowCredit`, `Close`)
   - Malformed wire vectors (`bad_magic`, `truncated_header`, `trailing_byte`, `oversized_frame_length`, `unknown_msg_type`)
   - Valid UEP Language v0.1 script fixtures (cross-source parallel join + agg, arithmetic/records)
   - Invalid script fixtures (`UEP-E200` lex error, `UEP-E201` parse error, `UEP-E202` type error, `UEP-E203` effect mismatch, `UEP-E301` permission denied)
-- **Rust Conformance Test:** [crates/uep-core/tests/conformance_tests.rs](crates/uep-core/tests/conformance_tests.rs)
-- **Independent Python 3 Client:** [clients/python/uep_client.py](clients/python/uep_client.py) (pure Python stdlib `socket`, `struct`, `zlib` — zero Rust imports)
-- **Cross-Language Live Conformance Runner:** [clients/python/test_conformance.py](clients/python/test_conformance.py)
+- **Rust Conformance Test:** [crates/uep-core/tests/conformance_tests.rs](../crates/uep-core/tests/conformance_tests.rs)
+- **Independent Python 3 Client:** [clients/python/uep_client.py](../clients/python/uep_client.py) (pure Python stdlib `socket`, `struct`, `zlib` — zero Rust imports)
+- **Cross-Language Live Conformance Runner:** [clients/python/test_conformance.py](../clients/python/test_conformance.py)
 
 ---
 

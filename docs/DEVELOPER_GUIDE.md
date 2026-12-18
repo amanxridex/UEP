@@ -47,7 +47,7 @@ UEP supports independent OS processes across languages communicating over `UBFv2
    ```
 4. Connect with Rust (`UepTcpClient` / `UepMtlsClient`), Python (`UepPythonClient` in `clients/python/uep_client.py`), or TypeScript (`UepTypeScriptClient` in `clients/typescript/uep_client.ts`).
 
-See the complete working standalone external polyglot example in [`examples/standalone_inventory/run_standalone.py`](examples/standalone_inventory/run_standalone.py) (`< 35`-line Python provider + `< 30`-line TypeScript provider + parallel join over `UBFv2`):
+See the complete working standalone external polyglot example in [`examples/standalone_inventory/run_standalone.py`](../examples/standalone_inventory/run_standalone.py) (`< 35`-line Python provider + `< 30`-line TypeScript provider + parallel join over `UBFv2`):
 
 ```powershell
 python examples\standalone_inventory\run_standalone.py

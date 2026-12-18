@@ -1,6 +1,6 @@
 # UEP Threat Model (`THREAT_MODEL.md`)
 
-> Supplements [SECURITY.md](SECURITY.md) and [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) with classical, post-quantum, network, cryptographic, and adversarial guarantees.
+> Supplements [SECURITY.md](../SECURITY.md) and [QUANTUM_SECURITY.md](QUANTUM_SECURITY.md) with classical, post-quantum, network, cryptographic, and adversarial guarantees.
 
 ---
 
@@ -41,9 +41,9 @@
 ## 4. Adversarial Regression & Verification Coverage
 
 Verified continuously by:
-- [audit_regressions.rs](crates/uep-core/tests/audit_regressions.rs) (OOM frames, trailing bytes, deep nesting, integer overflow, ragged tables, WAW races, CSPRNG ref IDs)
-- [property_fuzz_tests.rs](crates/uep-core/tests/property_fuzz_tests.rs) (1,000+ mutated scripts & corrupted binary frames without panics)
-- [phase2_subsystem_tests.rs](crates/uep-core/tests/phase2_subsystem_tests.rs) (expired tokens, rate limiting, cross-tenant ref isolation, immediate revocation)
-- [quantum_adversarial_tests.rs](crates/uep-core/tests/quantum_adversarial_tests.rs) (downgrade rejection, forged/replayed ExecutionAuthority & receipts, corrupted ML-KEM/ML-DSA artifacts, cross-tenant encrypted ref tampering, nonce rotation, malicious provider responses)
-- [formal_invariants.rs](crates/uep-core/tests/formal_invariants.rs) (exhaustive state-space verification of the 10 Quantum Guard security invariants)
-- [network_tests.rs](crates/uep-transport/tests/network_tests.rs) (multi-process auth, unprivileged provider rejection, zero-credit backpressure, remote cancel, PQ handshake over TCP).
+- [audit_regressions.rs](../crates/uep-core/tests/audit_regressions.rs) (OOM frames, trailing bytes, deep nesting, integer overflow, ragged tables, WAW races, CSPRNG ref IDs)
+- [property_fuzz_tests.rs](../crates/uep-core/tests/property_fuzz_tests.rs) (1,000+ mutated scripts & corrupted binary frames without panics)
+- [phase2_subsystem_tests.rs](../crates/uep-core/tests/phase2_subsystem_tests.rs) (expired tokens, rate limiting, cross-tenant ref isolation, immediate revocation)
+- [quantum_adversarial_tests.rs](../crates/uep-core/tests/quantum_adversarial_tests.rs) (downgrade rejection, forged/replayed ExecutionAuthority & receipts, corrupted ML-KEM/ML-DSA artifacts, cross-tenant encrypted ref tampering, nonce rotation, malicious provider responses)
+- [formal_invariants.rs](../crates/uep-core/tests/formal_invariants.rs) (exhaustive state-space verification of the 10 Quantum Guard security invariants)
+- [network_tests.rs](../crates/uep-transport/tests/network_tests.rs) (multi-process auth, unprivileged provider rejection, zero-credit backpressure, remote cancel, PQ handshake over TCP).
